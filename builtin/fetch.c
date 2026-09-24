@@ -487,7 +487,7 @@ static void find_non_local_tags(const struct ref *refs,
 	oidset_clear(&fetch_oids);
 }
 
-static void filter_prefetch_refspec(struct refspec *rs)
+static void filter_prefetch_refspec(struct refspec *rs, bool keep_without_dst)
 {
 	int i;
 
@@ -501,7 +501,7 @@ static void filter_prefetch_refspec(struct refspec *rs)
 
 		if (rs->items[i].negative)
 			continue;
-		if (!rs->items[i].dst ||
+		if ((!rs->items[i].dst && !keep_without_dst) ||
 		    (rs->items[i].src &&
 		     starts_with(rs->items[i].src,
 				 ref_namespace[NAMESPACE_TAGS].ref))) {
@@ -515,6 +515,8 @@ static void filter_prefetch_refspec(struct refspec *rs)
 			i--;
 			continue;
 		}
+		if (!rs->items[i].dst)
+			continue;
 
 		old_dst = rs->items[i].dst;
 		strbuf_addstr(&new_dst, ref_namespace[NAMESPACE_PREFETCH].ref);
@@ -544,6 +546,13 @@ static struct ref *get_ref_map(struct remote *remote,
 	struct ref *rm;
 	struct ref *ref_map = NULL;
 	struct ref **tail = &ref_map;
+	/*
+	 * The --refmap command line option, if given, takes precedence
+	 * over remote.<name>.fetchRefmap.
+	 */
+	struct refspec *effective_refmap =
+		refmap.nr ? &refmap : remote ? &remote->refmap : NULL;
+	bool has_refmap;
 
 	/* opportunistically-updated references: */
 	struct ref *orefs = NULL, **oref_tail = &orefs;
@@ -551,9 +560,12 @@ static struct ref *get_ref_map(struct remote *remote,
 	struct hashmap existing_refs;
 	int existing_refs_populated = 0;
 
-	filter_prefetch_refspec(rs);
+	if (effective_refmap)
+		filter_prefetch_refspec(effective_refmap, true);
+	has_refmap = effective_refmap && effective_refmap->nr;
+	filter_prefetch_refspec(rs, has_refmap);
 	if (remote)
-		filter_prefetch_refspec(&remote->fetch);
+		filter_prefetch_refspec(&remote->fetch, has_refmap);
 
 	if (rs->nr) {
 		for (i = 0; i < rs->nr; i++) {
@@ -586,10 +598,11 @@ static struct ref *get_ref_map(struct remote *remote,
 		 * opportunistic entries with FETCH_HEAD_IGNORE.
 		 *
 		 * A refspec that names its own destination is not
-		 * mapped through --refmap.
+		 * mapped through the refmap.
 		 */
-		if (refmap.nr)
-			map_refs_without_dst(ref_map, &refmap, &oref_tail);
+		if (effective_refmap && effective_refmap->nr)
+			map_refs_without_dst(ref_map, effective_refmap,
+					     &oref_tail);
 		else
 			for (i = 0; i < remote->fetch.nr; i++)
 				get_fetch_map(ref_map, &remote->fetch.items[i],
@@ -631,12 +644,13 @@ static struct ref *get_ref_map(struct remote *remote,
 			tail = &ref_map->next;
 		}
 
-		if (refmap.nr) {
+		if (refmap.nr)
 			drop_destinations(ref_map);
-			map_refs_without_dst(ref_map, &refmap, &oref_tail);
-			if (orefs)
-				*autotags = 1;
-		}
+		if (effective_refmap && effective_refmap->nr)
+			map_refs_without_dst(ref_map, effective_refmap,
+					     &oref_tail);
+		if (orefs)
+			*autotags = 1;
 	}
 
 	if (tags == TAGS_SET) {
