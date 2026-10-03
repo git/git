@@ -897,8 +897,29 @@ static bool is_push_of_head(const struct ref *ref, const char *head)
 				 !strcmp(ref->peer_ref->name, head));
 }
 
-void transport_print_push_status(const char *dest, struct ref *refs,
-				  int verbose, int porcelain, unsigned int *reject_reasons)
+/* Is the remote-tracking branch of "ref" at the tip the remote has? */
+static bool tracking_ref_is_current(struct remote *remote,
+				    const struct ref *ref)
+{
+	struct object_id oid;
+	char *tracking;
+	bool current;
+
+	if (!remote)
+		return false;
+	remote = repo_remote_for_push_tracking(the_repository, remote);
+	tracking = remote_tracking_refname(remote, ref->name);
+	current = tracking &&
+		  !refs_read_ref(get_main_ref_store(the_repository),
+				 tracking, &oid) &&
+		  oideq(&oid, &ref->old_oid);
+	free(tracking);
+	return current;
+}
+
+void transport_print_push_status(struct remote *remote, const char *dest,
+				  struct ref *refs, int verbose, int porcelain,
+				  unsigned int *reject_reasons)
 {
 	struct ref *ref;
 	int n = 0;
@@ -932,9 +953,13 @@ void transport_print_push_status(const char *dest, struct ref *refs,
 						   porcelain, summary_width);
 		if (ref->status == REF_STATUS_REJECT_NONFASTFORWARD) {
 			if (head != NULL && !strcmp(head, ref->name) &&
-			    is_push_of_head(ref, head))
+			    is_push_of_head(ref, head)) {
 				*reject_reasons |= REJECT_NON_FF_HEAD;
-			else
+				if (local_ref_used_to_be_at(head, &ref->old_oid))
+					*reject_reasons |= REJECT_NON_FF_HEAD_REWRITE;
+				if (tracking_ref_is_current(remote, ref))
+					*reject_reasons |= REJECT_NON_FF_HEAD_TRACKED;
+			} else
 				*reject_reasons |= REJECT_NON_FF_OTHER;
 		} else if (ref->status == REF_STATUS_REJECT_ALREADY_EXISTS) {
 			*reject_reasons |= REJECT_ALREADY_EXISTS;
@@ -1600,8 +1625,8 @@ int transport_push(struct repository *r,
 	ret = push_ret | err;
 
 	if (!quiet || err)
-		transport_print_push_status(transport->url, remote_refs,
-				verbose | porcelain, porcelain,
+		transport_print_push_status(transport->remote, transport->url,
+				remote_refs, verbose | porcelain, porcelain,
 				reject_reasons);
 
 	if (flags & TRANSPORT_PUSH_SET_UPSTREAM)

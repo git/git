@@ -963,6 +963,26 @@ test_expect_success 'push to the upstream branch' '
 	hint: use ${SQ}git pull${SQ} before pushing again.
 	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
 	EOF
+	test_cmp expect actual &&
+	(
+		cd test &&
+		git pull --rebase &&
+		git push &&
+		echo amended >mine21 &&
+		git commit -a --amend --no-edit &&
+		test_must_fail git push 2>../actual
+	) &&
+	pushed=$(git -C test rev-parse --short origin/feature21) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        feature21 -> feature21 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because ${SQ}origin/feature21${SQ} has diverged
+	hint: from your current branch. Use ${SQ}git pull origin feature21${SQ}
+	hint: to integrate the remote changes, or replace them with
+	hint: ${SQ}git push --force-with-lease=feature21:$pushed origin feature21${SQ}.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
+	EOF
 	test_cmp expect actual
 '
 
@@ -985,6 +1005,60 @@ test_expect_success 'push of another branch to the name of the current branch' '
 	hint: Updates were rejected because a pushed branch tip is behind its remote
 	hint: counterpart. If you want to integrate the remote changes, use ${SQ}git pull${SQ}
 	hint: before pushing again.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'push after rewriting pushed commits without the remote-tracking branch' '
+	(
+		cd test &&
+		git checkout -b feature23 origin/main &&
+		advance work23 &&
+		git push -u origin feature23 &&
+		echo amended >work23 &&
+		git commit -a --amend --no-edit &&
+		git branch -dr origin/feature23 &&
+		test_must_fail git push 2>../actual
+	) &&
+	url=$(git -C test config remote.origin.url) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        feature23 -> feature23 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because the tip of your current branch is behind
+	hint: its remote counterpart. If you want to integrate the remote changes,
+	hint: use ${SQ}git pull${SQ} before pushing again.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'push after rewriting pushed commits with a stale remote-tracking branch' '
+	(
+		cd test &&
+		git checkout -b feature24 origin/main &&
+		advance work24 &&
+		git push -u origin feature24 &&
+		advance more24 &&
+		git push
+	) &&
+	git branch -f feature24 feature24^ &&
+	(
+		cd test &&
+		git reset --hard HEAD^ &&
+		echo amended >work24 &&
+		git commit -a --amend --no-edit &&
+		test_must_fail git push 2>../actual
+	) &&
+	url=$(git -C test config remote.origin.url) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        feature24 -> feature24 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because the tip of your current branch is behind
+	hint: its remote counterpart. If you want to integrate the remote changes,
+	hint: use ${SQ}git pull${SQ} before pushing again.
 	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
 	EOF
 	test_cmp expect actual
