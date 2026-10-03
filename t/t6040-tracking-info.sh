@@ -806,6 +806,32 @@ test_expect_success 'status.compareBranches after a clean rebase of the push bra
 
 	nothing to commit, working tree clean
 	EOF
+	test_cmp expect actual &&
+	(
+		cd test &&
+		test_must_fail git push 2>../push.err &&
+		git push --force-with-lease origin feature19 &&
+		git status >../actual
+	) &&
+	url=$(git -C test config remote.origin.url) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        feature19 -> feature19 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because ${SQ}origin/feature19${SQ} has diverged
+	hint: from your current branch, which was rebased cleanly on ${SQ}origin/main${SQ}.
+	hint: Use ${SQ}git push --force-with-lease origin feature19${SQ} to replace it.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
+	EOF
+	test_cmp expect push.err &&
+	cat >expect <<-EOF &&
+	On branch feature19
+	Your branch is ahead of ${SQ}origin/main${SQ} by 1 commit.
+
+	Your branch is up to date with ${SQ}origin/feature19${SQ}.
+
+	nothing to commit, working tree clean
+	EOF
 	test_cmp expect actual
 '
 
@@ -929,6 +955,40 @@ test_expect_success 'push after rewriting pushed commits without the remote-trac
 	hint: Updates were rejected because the tip of your current branch is behind
 	hint: its remote counterpart. If you want to integrate the remote changes,
 	hint: use ${SQ}git pull${SQ} before pushing again.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'push after a clean rebase with a stale remote-tracking branch' '
+	test_config -C test push.default current &&
+	(
+		cd test &&
+		git checkout -b feature24 origin/main &&
+		advance work24 &&
+		git push
+	) &&
+	git checkout main &&
+	advance main24 &&
+	git checkout - &&
+	git checkout feature24 &&
+	advance other24 &&
+	git branch other24 &&
+	git checkout - &&
+	(
+		cd test &&
+		git fetch origin main other24 &&
+		git rebase origin/main &&
+		test_must_fail git push 2>../actual
+	) &&
+	url=$(git -C test config remote.origin.url) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        feature24 -> feature24 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because ${SQ}origin/feature24${SQ} has diverged
+	hint: from your current branch. Use ${SQ}git pull origin feature24${SQ}
+	hint: to integrate the remote changes.
 	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
 	EOF
 	test_cmp expect actual
