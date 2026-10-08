@@ -97,6 +97,12 @@ struct remote {
 	struct refspec refmap;
 
 	/*
+	 * Whether a fetch without refspecs on the command line also
+	 * fetches the upstreams that local branches have on this remote.
+	 */
+	bool fetch_upstreams;
+
+	/*
 	 * The setting for whether to fetch tags (as a separate rule from the
 	 * configured refspecs);
 	 * -1 to never fetch tags
@@ -310,6 +316,12 @@ struct ref *get_remote_ref(const struct ref *remote_refs, const char *name);
  */
 int remote_find_tracking(struct remote *remote, struct refspec_item *refspec);
 
+/*
+ * Return the remote-tracking ref that refname on the remote is stored
+ * at, or NULL if there is none. The caller frees the result.
+ */
+char *remote_tracking_refname(struct remote *remote, const char *refname);
+
 /**
  * struct branch holds the configuration for a branch. It can be looked up with
  * branch_get(name) for "refs/heads/{name}", or with branch_get(NULL) for HEAD.
@@ -369,6 +381,11 @@ void collect_upstream_from_remote(struct repository *repo,
 				   const struct remote *remote,
 				   const char *refname,
 				   struct strvec *tracked);
+
+/* Same as collect_upstream_from_remote(), but checked for every local branch. */
+void branches_tracking_remote(struct repository *repo,
+			       const struct remote *remote,
+			       struct strvec *tracked);
 
 /* list of the remote in a group as configured */
 struct remote_group_data {

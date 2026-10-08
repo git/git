@@ -548,6 +548,8 @@ static int handle_config(const char *key, const char *value,
 			return -1;
 		refspec_append(&remote->refmap, v);
 		free(v);
+	} else if (!strcmp(subkey, "fetchupstreams")) {
+		remote->fetch_upstreams = git_config_bool(key, value);
 	} else if (!strcmp(subkey, "receivepack")) {
 		char *v;
 		if (git_config_string(&v, key, value))
@@ -1023,6 +1025,15 @@ int remote_find_tracking(struct remote *remote, struct refspec_item *refspec)
 		return -1;
 	}
 	return 0;
+}
+
+char *remote_tracking_refname(struct remote *remote, const char *refname)
+{
+	struct refspec_item query = { .src = (char *)refname };
+
+	if (remote_find_tracking(remote, &query))
+		return NULL;
+	return query.dst;
 }
 
 static struct ref *alloc_ref_with_prefix(const char *prefix, size_t prefixlen,
@@ -1990,6 +2001,31 @@ void collect_upstream_from_remote(struct repository *repo,
 		strvec_push(tracked, branch->merge[i]->src);
 }
 
+struct branches_tracking_remote_cb_data {
+	struct repository *repo;
+	const struct remote *remote;
+	struct strvec *tracked;
+};
+
+static int add_if_tracking_remote(const struct reference *ref, void *cb_data)
+{
+	struct branches_tracking_remote_cb_data *data = cb_data;
+
+	collect_upstream_from_remote(data->repo, data->remote, ref->name,
+				      data->tracked);
+	return 0;
+}
+
+void branches_tracking_remote(struct repository *repo,
+			       const struct remote *remote,
+			       struct strvec *tracked)
+{
+	struct branches_tracking_remote_cb_data data = { repo, remote, tracked };
+
+	refs_for_each_branch_ref(get_main_ref_store(repo),
+				  add_if_tracking_remote, &data);
+}
+
 __attribute__((format (printf,2,3)))
 static char *error_buf(struct strbuf *err, const char *fmt, ...)
 {
@@ -2068,7 +2104,7 @@ static char *tracking_for_push_dest(struct repository *repo,
 	char *ret;
 
 	remote = repo_remote_for_push_tracking(repo, remote);
-	ret = apply_refspecs(&remote->fetch, refname);
+	ret = remote_tracking_refname(remote, refname);
 	if (!ret)
 		return error_buf(err,
 				 _("push destination '%s' on remote '%s' has no local tracking branch"),
@@ -2904,7 +2940,7 @@ static int remote_tracking(struct remote *remote, const char *refname,
 
 	if (!remote)
 		BUG("remote_tracking() called with NULL remote");
-	dst = apply_refspecs(&remote->fetch, refname);
+	dst = remote_tracking_refname(remote, refname);
 	if (!dst)
 		return -1; /* no tracking ref for refname at remote */
 	if (refs_read_ref(get_main_ref_store(the_repository), dst, oid)) {
