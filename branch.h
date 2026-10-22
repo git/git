@@ -183,6 +183,7 @@ enum delete_branch_flags {
 	DELETE_BRANCH_SKIP_UNMERGED = (1 << 2),
 	DELETE_BRANCH_NO_HEAD_FALLBACK = (1 << 3),
 	DELETE_BRANCH_DRY_RUN = (1 << 4),
+	DELETE_BRANCH_INTEGRATED = (1 << 5),
 };
 
 /*
@@ -201,9 +202,10 @@ int delete_branches(int argc, const char **argv, int kinds,
 
 /*
  * Delete the local branches that are merged to their upstream, for the
- * branches whose upstream matches one of the patterns in 'upstreams'. 'argv'
- * is a NULL-terminated list of patterns that limits which branches are
- * looked at.
+ * branches whose upstream matches one of the patterns in 'upstreams'. With
+ * DELETE_BRANCH_INTEGRATED, also delete those whose changes landed there in
+ * another form. 'argv' is a NULL-terminated list of patterns that limits
+ * which branches are looked at.
  *
  * Returns 0 on success, or 1 if any of the branches could not be deleted.
  */
