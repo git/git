@@ -3,6 +3,7 @@
 
 struct repository;
 struct strbuf;
+struct strmap;
 struct strvec;
 
 enum branch_track {
@@ -189,10 +190,14 @@ enum delete_branch_flags {
  * branches (FILTER_REFS_BRANCHES) or remote-tracking ones
  * (FILTER_REFS_REMOTES). 'flags' is a combination of delete_branch_flags.
  *
+ * 'landed_commits' maps the name of a branch whose changes are already
+ * upstream to the commit they landed as. Such a branch is deleted even if it
+ * is not merged. It can be NULL.
+ *
  * Returns 0 on success, or 1 if any of the branches could not be deleted.
  */
 int delete_branches(int argc, const char **argv, int kinds,
-		    unsigned int flags);
+		    unsigned int flags, struct strmap *landed_commits);
 
 /*
  * Delete the local branches that are merged to their upstream, for the
