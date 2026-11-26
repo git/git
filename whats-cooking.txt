@@ -1,10 +1,10 @@
 To: git@vger.kernel.org
-Subject: What's cooking in git.git (Nov 2026, #09)
+Subject: What's cooking in git.git (Nov 2026, #10)
 X-master-at: acba8bf9753134d9bde89f94369f775838a8c5fe
 X-next-at: 3316cbe6df1a4f0fddfb492ae6ed0434ee4c2579
 Bcc: lwn@lwn.net, gitster@pobox.com
 
-What's cooking in git.git (Nov 2026, #09)
+What's cooking in git.git (Nov 2026, #10)
 -----------------------------------------
 
 Here are the topics that have been cooking in my tree.  Commits
@@ -48,211 +48,21 @@ Release tarballs are available at:
 	https://www.kernel.org/pub/software/scm/git/
 
 --------------------------------------------------
-[Graduated to 'master']
+[New Topics]
 
-* aa/for-each-ref-no-format-fix (2026-11-14) 1 commit
-  (merged to 'next' on 2026-11-17 at 720f3f5937)
- + for-each-ref: avoid segfault on --no-format
+* dm/graph-left-skewed-merge (2026-11-24) 1 commit
+ - graph: do not fuse merge parents with the column to their left
 
- The command-line parser for 'git for-each-ref' has been updated to
- assign the default format string after parsing options instead of
- before, preventing a segmentation fault when the '--no-format'
- option clears the format.
+ Left-skewed octopus merges in 'git log --graph' have been fixed so that
+ graph_insert_into_new_columns() no longer fuses a merge parent with the
+ column to its left, preventing lost edges in 3-parent merges and
+ out-of-bounds reads in graph_draw_octopus_merge() for 4+ parents.
 
- Graduated to 'master'.
- cf. <avqmmRF9tbFLvlM8@pks.im>
- source: <20261114183718.57552-1-agab0323@gmail.com>
-
-
-* ak/root-refs-vs-pseudorefs (2026-11-12) 5 commits
-  (merged to 'next' on 2026-11-17 at aefc9f3fe8)
- + t: stop calling root refs pseudorefs
- + refs: stop calling root refs pseudorefs
- + doc: stop calling root refs pseudorefs
- + doc: glossary: update per-worktree refs
- + doc: glossary: add root ref and clarify pseudorefs
-
- The terminology in the documentation and tests has been updated to
- consistently distinguish between root refs (like 'HEAD' and
- 'ORIG_HEAD' that are stored in the ref backends) and pseudorefs
- (like 'FETCH_HEAD' and 'MERGE_HEAD' that are not).
-
- Graduated to 'master'.
- cf. <xmqqzevlehgx.fsf@gitster.g>
- cf. <xmqqzevdfyn1.fsf@gitster.g>
- cf. <avq6I8J2DGXRzNWl@pks.im>
- source: <cover.1794520948.git.andy.koppe@gmail.com>
-
-
-* ar/ls-remote-show-object-format (2026-11-12) 1 commit
-  (merged to 'next' on 2026-11-19 at df16b6b92d)
- + ls-remote: add --show-object-format
-
- 'git ls-remote' has been taught a new '--show-object-format' option
- to output the hash algorithm learned from the remote during the
- handshake, helping to identify the object format of empty
- repositories.
-
- Graduated to 'master'.
- cf. <ava7178U9hXzPy1Y@pks.im>
- cf. <xmqqfqx5kjoq.fsf@gitster.g>
- source: <20261112085205.452463-1-adrian.ratiu@collabora.com>
-
-
-* dt/t0410-missing-tree-test (2026-10-20) 2 commits
-  (merged to 'next' on 2026-11-19 at b13aab5c43)
- + t0410: keep git's exit code in test_grep calls
- + t0410: use rev-parse to get the subtree OID
-
- The missing-tree test in 't0410' has been cleaned up to avoid
- dropped exit codes and hardcoded assumptions about the length of
- object names.
-
- Graduated to 'master'.
- cf. <20261114203718.38000-1-laveeshb@laveeshbansal.com>
- cf. <20261114203854.38111-1-laveeshb@laveeshbansal.com>
- source: <20261020160127.29096-1-dorine.a.tipo@gmail.com>
-
-
-* hk/use-test-must-fail-for-negation (2026-11-15) 1 commit
-  (merged to 'next' on 2026-11-19 at 093572170c)
- + t: use test_must_fail instead of NOT operator
-
- Various tests have been updated to use 'test_must_fail' instead of
- the '!' operator for git commands. This ensures that crashes are
- correctly reported as test failures rather than being treated as
- expected command failures.
-
- Graduated to 'master'.
- cf. <xmqqcxs4n4k0.fsf@gitster.g>
- source: <20261115-t-tmf-refactor-v1-1-d7a95cdeaedd@gmail.com>
-
-
-* kj/repo-info-more-path-keys (2026-11-14) 5 commits
-  (merged to 'next' on 2026-11-18 at 22a8290db9)
- + repo: add path.prefix
- + repo: add path.index with absolute and relative suffixes
- + repo: add path.superprojectworkingtree with absolute and relative suffixes
- + submodule: use repository to find superproject
- + repo: add path.workingtree with absolute and relative suffix formatting
-
- The 'git repo info' command has been taught more keys to output paths
- of various repository components, such as the working tree,
- superproject working tree, index, and prefix, supporting both absolute
- and relative path formats.
-
- Graduated to 'master'.
- cf. <89511e61-4646-45df-b5ac-b52c9424072e@gmail.com>
- source: <20261114163715.257705-1-jayatheerthkulkarni2005@gmail.com>
-
-
-* kk/commit-struct-padding (2026-11-15) 1 commit
-  (merged to 'next' on 2026-11-18 at 9b0553ee00)
- + commit: remove padding from struct commit
-
- The layout of 'struct commit' has been rearranged to eliminate padding
- bytes, reducing its memory footprint by 8 bytes per allocated commit
- on 64-bit platforms.
-
- Graduated to 'master'.
- cf. <60c1d61e-777d-4c5a-b5a1-10c6530aa0d5@gmail.com>
- cf. <xmqq7bigfydc.fsf@gitster.g>
- source: <pull.2309.v3.git.1794746862501.gitgitgadget@gmail.com>
-
-
-* mb/ref-filter-missing-object-double-free (2026-11-12) 1 commit
-  (merged to 'next' on 2026-11-19 at 5b4fc4cdcc)
- + ref-filter: fix double free when an object is missing
-
- When a ref points to a missing object, 'git for-each-ref' could
- abort with a double free if a previous iteration had successfully
- parsed an object.  This has been corrected by resetting the buffer
- pointer to NULL at the start of each iteration.
-
- Graduated to 'master'.
- cf. <xmqqqzgphjyb.fsf@gitster.g>
- cf. <CAOLa=ZQuT5+x-Rvxcv1CSYka3aGG2nV_hPFRDTYJEGgjbLhJwA@mail.gmail.com>
- source: <20261112-mb-ref-filter-missing-object-double-free-maint-v1-1-d6d56a3c8dbe@gitlab.com>
-
-
-* mv/log-follow-merge-opt-in (2026-11-15) 1 commit
-  (merged to 'next' on 2026-11-19 at ff96505680)
- + log: make --follow following renames for non-linear history optional
-
- The performance of 'git log --follow' was severely degraded by a
- recent enhancement to follow renames across non-linear history.
- The expensive per-parent rename detection has been made opt-in,
- enabled via '--follow=merges' or 'log.follow=merges'.
-
- Graduated to 'master'.
- cf. <avq4QewLSGVLkCjv@pks.im>
- source: <avqyVuMvKeQshZYS@collabora.com>
-
-
-* ps/odb-loose-stale-cache (2026-11-04) 2 commits
-  (merged to 'next' on 2026-11-17 at 63ea518202)
- + odb/source-loose: fix existence checks for newly written objects
- + odb/source-loose: extract logic to retrieve subdirectory bitmap
-
- The loose object cache has been updated to track newly written loose
- objects to prevent stale cache entries from causing existence checks
- to fail, which previously caused issues when lazy-fetching missing
- objects during a partial clone.
-
- Graduated to 'master'.
- cf. <CAL71e4ONN4OQUZ2S==0TRWqZgA8ogT0smRL3Rk46voTm+0Tihw@mail.gmail.com>
- cf. <87v7613uyb.fsf@dev.null.iotcl.com.invalid>
- source: <20261104-pks-odb-loose-stale-cache-v1-0-a00d5cdb5e7d@pks.im>
-
-
-* ps/repo-count-objects-speedup (2026-11-16) 2 commits
-  (merged to 'next' on 2026-11-19 at 25629f90ff)
- + builtin/repo: don't fully parse trees
- + builtin/repo: only parse objects as needed
-
- The object graph traversal in 'git repo structure' unnecessarily
- parsed blobs and tags, and cached fully parsed tree objects in
- memory.  The object counting logic has been optimized to only parse
- needed objects and read raw tree buffers for entry counting,
- drastically reducing its memory footprint and runtime.
-
- Graduated to 'master'.
- cf. <aacc4357-7f8c-4e5f-8cb2-1d2bdec767e4@gmail.com>
- cf. <CAL71e4OcVOS4LPeNmLmF-92PMB_NC5NNZieAdGB15g4Yr7n01g@mail.gmail.com>
- source: <20261116-pks-repo-count-objects-speedup-v2-0-9c8be218eaff@pks.im>
-
-
-* yh/http-backend-drop-presizing (2026-11-15) 1 commit
-  (merged to 'next' on 2026-11-19 at 58f7de14bd)
- + http-backend: drop strbuf pre-sizing from get_info_packs()
-
- The code in 'http-backend.c' used to make a preliminary pass to
- count the number of packs in the repository to optimize the size of
- a buffer allocation, which has been removed as the size computation
- undercounted for SHA-256 repositories and the buffer grows itself
- just fine.
-
- Graduated to 'master'.
- cf. <avqi2Jpd-QT5iNU9@pks.im>
- cf. <xmqqy0asn6j0.fsf@gitster.g>
- source: <20261115-http-backend-drop-strbuf-presizing-v2-1-b7ffe1be4482@gmail.com>
-
-
-* yh/refs-drop-peel-iterated-oid (2026-11-11) 1 commit
-  (merged to 'next' on 2026-11-19 at 5dd55b736e)
- + refs: drop unused `peel_iterated_oid()` declaration
-
- The unused declaration of peel_iterated_oid() and its associated
- comment have been removed from the 'refs.h' header, as the function
- itself was dropped in an earlier commit.
-
- Graduated to 'master'.
- cf. <xmqqv761j3df.fsf@gitster.g>
- cf. <ava2ejke3jl7Bv5S@pks.im>
- source: <20261112-refs-drop-peel-iterated-oid-v1-1-7df1c313e293@gmail.com>
+ Will merge to 'next'?
+ source: <20261124180557.70212-1-dmnk@google.com>
 
 --------------------------------------------------
-[New Topics]
+[Cooking]
 
 * ag/bundle-uri-relative-url-gently (2026-11-22) 3 commits
  - bundle-uri: do not die on unresolvable relative URIs
@@ -380,8 +190,6 @@ Release tarballs are available at:
  cf. <qE2F9rf_tOQLNozkn9xXkfvNYq_9M7ZGhSqCtUJ_Z3n9YMD-3J28upfMF7XE2D2i5YD0XfCckhs1Lb_7nZ1uOPMXzdRJPzmffOuNdvwmX9Q=@proton.me>
  source: <pull.2328.git.1795595886592.gitgitgadget@gmail.com>
 
---------------------------------------------------
-[Cooking]
 
 * js/coverity-overflow-fixes (2026-11-25) 5 commits
  - date: avoid overflow in approxidate relative-time multiplication
@@ -395,7 +203,8 @@ Release tarballs are available at:
  read_in_full_or_error(), changing write_in_full() to return status,
  and preventing overflow in relative date parsing.
 
- Needs review.
+ Waiting for response.
+ cf. <xmqqpkvsy374.fsf@gitster.g>
  source: <pull.2253.v3.git.1795640149.gitgitgadget@gmail.com>
 
 

@@ -1,0 +1,6 @@
+#!/bin/sh
+
+Meta/CheckPush
+Meta/redo-jch.sh -d
+Meta/redo-seen.sh -d
+git -C Meta status whats-cooking.txt
