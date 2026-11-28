@@ -1,6 +1,8 @@
 #!/bin/sh
 
-Meta/CheckPush
+Meta/V
+Meta/KO --no-fetch
+Meta/mergecheck.sh
 Meta/redo-jch.sh -d
 Meta/redo-seen.sh -d
 git -C Meta status whats-cooking.txt
