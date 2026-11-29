@@ -405,6 +405,30 @@ static int is_merge(struct rebase_options *opts)
 	return opts->type == REBASE_MERGE;
 }
 
+static int rebase_whitespace_uses_apply_backend(
+	const struct rebase_options *opts, const char *strategy_opt)
+{
+	if (opts->type == REBASE_APPLY)
+		return 1;
+	if (opts->type != REBASE_UNSPECIFIED)
+		return 0;
+	return !strcmp(opts->default_backend, "apply") &&
+		!(opts->flags & REBASE_INTERACTIVE_EXPLICIT) &&
+		!(opts->root && !opts->onto_name) &&
+		opts->rebase_merges != 1 &&
+		opts->config_rebase_merges != 1 &&
+		!opts->strategy &&
+		!strategy_opt &&
+		!opts->strategy_opts.nr &&
+		!opts->exec.nr &&
+		opts->empty == EMPTY_UNSPECIFIED &&
+		opts->autosquash != 1 &&
+		opts->update_refs != 1 &&
+		opts->config_update_refs != 1 &&
+		!opts->trailer_args.nr &&
+		opts->reapply_cherry_picks != 1;
+}
+
 static void imply_merge(struct rebase_options *opts, const char *option)
 {
 	switch (opts->type) {
@@ -1119,6 +1143,8 @@ int cmd_rebase(int argc,
 	struct strbuf buf = STRBUF_INIT;
 	struct object_id branch_base;
 	int ignore_whitespace = 0;
+	int whitespace_uses_apply_backend = 0;
+	const char *whitespace = NULL;
 	const char *gpg_sign = NULL;
 	struct object_id squash_onto;
 	char *squash_onto_name = NULL;
@@ -1166,8 +1192,8 @@ int cmd_rebase(int argc,
 				  N_("passed to 'git apply'"), 0),
 		OPT_BOOL(0, "ignore-whitespace", &ignore_whitespace,
 			 N_("ignore changes in whitespace")),
-		OPT_PASSTHRU_ARGV(0, "whitespace", &options.git_am_opts,
-				  N_("action"), N_("passed to 'git apply'"), 0),
+		OPT_STRING(0, "whitespace", &whitespace, N_("action"),
+			   N_("specify how to handle whitespace errors")),
 		OPT_BIT('f', "force-rebase", &options.flags,
 			N_("cherry-pick all commits, even if unchanged"),
 			REBASE_FORCE),
@@ -1488,6 +1514,16 @@ int cmd_rebase(int argc,
 	}
 	if (options.committer_date_is_author_date || options.ignore_date)
 		options.flags |= REBASE_FORCE;
+	if (whitespace) {
+		if (strcmp(whitespace, "fix") && strcmp(whitespace, "warn") &&
+		    strcmp(whitespace, "nowarn") &&
+		    strcmp(whitespace, "error") && strcmp(whitespace, "error-all"))
+			die("Invalid whitespace option: '%s'", whitespace);
+		if (!strcmp(whitespace, "fix")) {
+			allow_preemptive_ff = 0;
+			options.flags |= REBASE_FORCE;
+		}
+	}
 
 	for (i = 0; i < options.git_am_opts.nr; i++) {
 		const char *option = options.git_am_opts.v[i], *p;
@@ -1499,10 +1535,6 @@ int cmd_rebase(int argc,
 				if (!isdigit(*(p++)))
 					die(_("switch `C' expects a "
 					      "numerical value"));
-		} else if (skip_prefix(option, "--whitespace=", &p)) {
-			if (*p && strcmp(p, "warn") && strcmp(p, "nowarn") &&
-			    strcmp(p, "error") && strcmp(p, "error-all"))
-				die("Invalid whitespace option: '%s'", p);
 		}
 	}
 
@@ -1544,6 +1576,11 @@ int cmd_rebase(int argc,
 	if (options.exec.nr)
 		imply_merge(&options, "--exec");
 
+	whitespace_uses_apply_backend =
+		rebase_whitespace_uses_apply_backend(&options, strategy_opt);
+	if (whitespace && whitespace_uses_apply_backend)
+		strvec_pushf(&options.git_am_opts, "--whitespace=%s", whitespace);
+
 	if (options.type == REBASE_APPLY) {
 		if (ignore_whitespace)
 			strvec_push(&options.git_am_opts,
@@ -1555,6 +1592,12 @@ int cmd_rebase(int argc,
 			strvec_push(&options.git_am_opts, "--ignore-date");
 	} else {
 		/* REBASE_MERGE */
+		if (whitespace && !whitespace_uses_apply_backend &&
+		    !strcmp(whitespace, "fix"))
+			string_list_append(&options.strategy_opts, "whitespace=fix");
+		else if (whitespace && !whitespace_uses_apply_backend)
+			die(_("--whitespace=%s is not supported with the merge backend"),
+			    whitespace);
 		if (ignore_whitespace) {
 			string_list_append(&options.strategy_opts,
 					   "ignore-space-change");

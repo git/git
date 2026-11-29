@@ -1091,7 +1091,7 @@ __git_compute_merge_strategies ()
 __git_merge_strategy_options="ours theirs subtree subtree= patience
 	histogram diff-algorithm= ignore-space-change ignore-all-space
 	ignore-space-at-eol renormalize no-renormalize no-renames
-	find-renames find-renames= rename-threshold="
+	find-renames find-renames= rename-threshold= whitespace=fix"
 
 __git_complete_revlist_file ()
 {
