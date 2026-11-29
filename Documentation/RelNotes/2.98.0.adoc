@@ -225,6 +225,43 @@ UI, Workflows & Features
    handshake, helping to identify the object format of empty
    repositories.
 
+ * A few API around a tree object have been upgraded to use size_t
+   instead of unsigned long to express its size.
+
+ * The "files" object database transaction backend has been updated to
+   create its temporary object directory eagerly when a transaction
+   starts, rather than lazily on the first loose object write when
+   batched fsync is enabled.
+
+ * check_removed() in 'diff-lib.c' has been taught to return early
+   after fake_lstat() when 'CE_FSMONITOR_VALID' is set, skipping the
+   redundant has_symlink_leading_path() check just like preload_index()
+   and refresh_cache_ent() already do.
+
+ * The guideline in 'Documentation/CodingGuidelines' discouraging
+   "clever tricks" such as using the '!!' operator with arithmetic
+   constructs has been removed, as normalizing a value to 0/1 with '!!'
+   is standard practice across the codebase.
+
+ * A stale reference in 'Documentation/MyFirstContribution.adoc' has
+   been updated from 'po/README' to 'po/README.md'.
+
+ * A Markdown-formatted link has been converted to AsciiDoc URL macro
+   syntax in 'Documentation/MyFirstContribution.adoc'.
+
+ * A missing closing parenthesis in the usage example comment of
+   'compat/win32/lazyload.h' has been added.
+
+ * A code comment above verify_filename() in 'setup.c' has been
+   updated to replace the incorrect word "inexisting" with
+   "non-existent".
+
+ * The configuration variable credentialStore.lockTimeoutMS has been
+   renamed to credentialStore.lockTimeout because the time unit is
+   redundant in the context of lock timeout variables, since all the
+   other lock timeout variables consistently measure their duration in
+   milliseconds.
+
 
 Performance, Internal Implementation, Development Support etc.
 --------------------------------------------------------------
@@ -951,6 +988,22 @@ Fixes since v2.56
    needed objects and read raw tree buffers for entry counting,
    drastically reducing its memory footprint and runtime.
    (merge f5959787cb ps/repo-count-objects-speedup later to maint).
+
+ * get_uname_info() assumed any non-zero return from uname(2) was an
+   error, which has been corrected to diagnose only negative returns
+   as errors.
+   (merge eb02a1f84a jk/uname-errors-are-negative later to maint).
+
+ * Two variable redirection targets in 't1017' have been double-quoted
+   and formatted without a space after '>' to follow the coding
+   guidelines and fix failures under non-POSIX shells caused by the
+   whitespace in the trash directory path.
+   (merge 7d78739eee jk/t1017-quote-redirection-target later to maint).
+
+ * 'git ls-tree --format' has been updated to honor '-z' and emit the
+   '%(path)' placeholder verbatim instead of C-quoting it, matching
+   'git ls-files --format' and the documented behavior.
+   (merge 70da19118c nc/ls-tree-format-z later to maint).
 
  * Other code cleanup, docfix, build fix, etc.
    (merge e638de60bc kz/doc-add-rm-typofix later to maint).
