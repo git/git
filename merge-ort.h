@@ -67,6 +67,7 @@ struct merge_options {
 
 	/* xdiff-related options (patience, ignore whitespace, ours/theirs) */
 	long xdl_opts;
+	unsigned whitespace_fix : 1;
 	int conflict_style;
 	enum {
 		MERGE_VARIANT_NORMAL = 0,
