@@ -18,6 +18,7 @@
 #include "strbuf.h"
 #include "gettext.h"
 #include "tempfile.h"
+#include "ws.h"
 
 struct ll_merge_driver;
 
@@ -101,6 +102,152 @@ static enum ll_merge_result ll_binary_merge(const struct ll_merge_driver *drv UN
 	return ret;
 }
 
+struct whitespace_fix_data {
+	unsigned char *changed;
+	int line_nr;
+};
+
+struct whitespace_transform_data {
+	unsigned ws_rule;
+};
+
+static int transform_whitespace_record(const char *line, long len, int is_eof,
+				       char **transformed,
+				       long *transformed_len, void *data)
+{
+	struct whitespace_transform_data *transform = data;
+	struct strbuf fixed = STRBUF_INIT;
+	size_t size;
+
+	if (is_eof && (transform->ws_rule & WS_BLANK_AT_EOF) &&
+	    ws_blank_line(line, len)) {
+		*transformed = xstrdup("");
+		*transformed_len = 0;
+		return 0;
+	}
+	ws_fix_copy(&fixed, line, len,
+		    transform->ws_rule & ~WS_BLANK_AT_EOF, NULL);
+	*transformed = strbuf_detach(&fixed, &size);
+	*transformed_len = size;
+	return 0;
+}
+
+static int mark_whitespace_fix_hunk(void *data_, long old_begin UNUSED,
+				    long old_nr UNUSED, long new_begin,
+				    long new_nr, const char *func UNUSED,
+				    long funclen UNUSED)
+{
+	struct whitespace_fix_data *data = data_;
+	long start = new_nr ? new_begin - 1 : new_begin;
+	long i;
+
+	for (i = start; i < start + new_nr && i < data->line_nr; i++)
+		if (data->changed && i >= 0)
+			data->changed[i] = 1;
+	return 0;
+}
+
+static int no_op_diff_line(void *data UNUSED, mmfile_t *mb UNUSED,
+			   int nbuf UNUSED)
+{
+	return 0;
+}
+
+static size_t trim_blank_lines_at_eof(mmfile_t *file)
+{
+	size_t end = file->size;
+
+	while (end) {
+		size_t start = end;
+		if (file->ptr[start - 1] == '\n')
+			start--;
+		while (start && file->ptr[start - 1] != '\n')
+			start--;
+		if (!ws_blank_line(file->ptr + start, end - start))
+			break;
+		end = start;
+	}
+	return end;
+}
+
+static mmfile_t *trimmed_copy(mmfile_t *file, size_t size, mmfile_t *copy)
+{
+	if (size == file->size)
+		return file;
+	copy->ptr = xmalloc(size ? size : 1);
+	memcpy(copy->ptr, file->ptr, size);
+	copy->size = size;
+	return copy;
+}
+
+int ll_merge_fix_whitespace(mmfile_t *result, mmfile_t *ours,
+			    unsigned ws_rule)
+{
+	struct whitespace_fix_data data = { 0 };
+	struct strbuf fixed = STRBUF_INIT;
+	xpparam_t xpp = { 0 };
+	xdemitconf_t xecfg = { .ctxlen = 0 };
+	xdemitcb_t ecb = {
+		.out_hunk = mark_whitespace_fix_hunk,
+		.out_line = no_op_diff_line,
+		.priv = &data,
+	};
+	size_t pos = 0, cut = result->size;
+	int ret = -1, i = 0;
+
+	for (pos = 0; pos < result->size; pos++)
+		if (result->ptr[pos] == '\n')
+			i++;
+	if (result->size && result->ptr[result->size - 1] != '\n')
+		i++;
+	data.line_nr = i;
+	CALLOC_ARRAY(data.changed, data.line_nr);
+	if (xdi_diff(ours, result, &xpp, &xecfg, &ecb))
+		goto out;
+
+	if (ws_rule & WS_BLANK_AT_EOF) {
+		int line = data.line_nr;
+		pos = result->size;
+		while (line > 0 && data.changed[line - 1]) {
+			size_t start = pos;
+			if (start > 0 && result->ptr[start - 1] == '\n')
+				start--;
+			while (start > 0 && result->ptr[start - 1] != '\n')
+				start--;
+			if (!ws_blank_line(result->ptr + start, pos - start))
+				break;
+			cut = start;
+			pos = start;
+			line--;
+		}
+	}
+
+	strbuf_init(&fixed, result->size);
+	pos = 0;
+	for (i = 0; i < data.line_nr; i++) {
+		size_t end = pos;
+		while (end < cut && result->ptr[end] != '\n')
+			end++;
+		if (end < cut)
+			end++;
+		if (data.changed[i])
+			ws_fix_copy(&fixed, result->ptr + pos, end - pos,
+				    ws_rule, NULL);
+		else
+			strbuf_add(&fixed, result->ptr + pos, end - pos);
+		pos = end;
+	}
+	if (pos < cut)
+		strbuf_add(&fixed, result->ptr + pos, cut - pos);
+	free(result->ptr);
+	result->ptr = strbuf_detach(&fixed, &result->size);
+	ret = 0;
+out:
+	strbuf_release(&fixed);
+	free(data.changed);
+	return ret;
+}
+
 static enum ll_merge_result ll_xdl_merge(const struct ll_merge_driver *drv_unused,
 			mmfile_t *result,
 			const char *path,
@@ -112,8 +259,14 @@ static enum ll_merge_result ll_xdl_merge(const struct ll_merge_driver *drv_unuse
 {
 	enum ll_merge_result ret;
 	xmparam_t xmp;
+	mmfile_t orig_copy = { 0 }, src1_copy = { 0 }, src2_copy = { 0 };
+	mmfile_t *merge_orig = orig, *merge_src1 = src1, *merge_src2 = src2;
+	size_t src1_size;
 	int status;
+	struct whitespace_transform_data transform_data;
 	assert(opts);
+	src1_size = src1->size;
+	transform_data.ws_rule = opts->whitespace_rule;
 
 	if (orig->size > MAX_XDIFF_SIZE ||
 	    src1->size > MAX_XDIFF_SIZE ||
@@ -133,6 +286,19 @@ static enum ll_merge_result ll_xdl_merge(const struct ll_merge_driver *drv_unuse
 	xmp.level = XDL_MERGE_ZEALOUS;
 	xmp.favor = opts->variant;
 	xmp.xpp.flags = opts->xdl_opts;
+	if (opts->whitespace_fix) {
+		xmp.xpp.line_transform = transform_whitespace_record;
+		xmp.xpp.line_transform_data = &transform_data;
+		if (opts->whitespace_rule & WS_BLANK_AT_EOF) {
+			merge_orig = trimmed_copy(orig,
+				trim_blank_lines_at_eof(orig), &orig_copy);
+			merge_src1 = trimmed_copy(src1,
+				trim_blank_lines_at_eof(src1), &src1_copy);
+			merge_src2 = trimmed_copy(src2,
+				trim_blank_lines_at_eof(src2), &src2_copy);
+			src1_size = merge_src1->size;
+		}
+	}
 	if (opts->conflict_style >= 0)
 		xmp.style = opts->conflict_style;
 	else if (git_xmerge_style >= 0)
@@ -142,8 +308,22 @@ static enum ll_merge_result ll_xdl_merge(const struct ll_merge_driver *drv_unuse
 	xmp.ancestor = orig_name;
 	xmp.file1 = name1;
 	xmp.file2 = name2;
-	status = xdl_merge(orig, src1, src2, &xmp, result);
+	status = xdl_merge(merge_orig, merge_src1, merge_src2, &xmp, result);
 	ret = (status > 0) ? LL_MERGE_CONFLICT : status;
+	if (opts->whitespace_fix && status >= 0) {
+		if (src1_size < src1->size) {
+			size_t suffix_size = src1->size - src1_size;
+			result->ptr = xrealloc(result->ptr, result->size + suffix_size);
+			memcpy(result->ptr + result->size,
+			       src1->ptr + src1_size, suffix_size);
+			result->size += suffix_size;
+		}
+		if (ll_merge_fix_whitespace(result, src1, opts->whitespace_rule))
+			ret = LL_MERGE_ERROR;
+	}
+	free(orig_copy.ptr);
+	free(src1_copy.ptr);
+	free(src2_copy.ptr);
 	return ret;
 }
 

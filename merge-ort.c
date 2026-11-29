@@ -52,6 +52,7 @@
 #include "trace2.h"
 #include "tree.h"
 #include "unpack-trees.h"
+#include "ws.h"
 #include "xdiff-interface.h"
 
 /*
@@ -1260,6 +1261,11 @@ static void collect_rename_info(struct merge_options *opt,
 	}
 }
 
+static int fix_blob_whitespace(struct merge_options *opt,
+			       const struct object_id *base_oid,
+			       struct object_id *result_oid,
+			       const char *path);
+
 static int collect_merge_info_callback(int n,
 				       unsigned long mask,
 				       unsigned long dirmask,
@@ -1385,6 +1391,11 @@ static int collect_merge_info_callback(int n,
 	 * destinations within side2.
 	 */
 	if (side1_matches_mbase && filemask == 0x07) {
+		if (opt->whitespace_fix && S_ISREG(names[2].mode)) {
+			if (fix_blob_whitespace(opt, &names[0].oid, &names[2].oid,
+						fullpath))
+				return -1;
+		}
 		/* use side2 version as resolution */
 		if (setup_path_info(opt, &pi, dirname, info->pathlen, fullpath,
 				    names, names+2, side2_null, 0,
@@ -2128,6 +2139,10 @@ static int merge_3way(struct merge_options *opt,
 	ll_opts.renormalize = opt->renormalize;
 	ll_opts.extra_marker_size = extra_marker_size;
 	ll_opts.xdl_opts = opt->xdl_opts;
+	ll_opts.whitespace_fix = opt->whitespace_fix;
+	if (ll_opts.whitespace_fix)
+		ll_opts.whitespace_rule = whitespace_rule(opt->repo->index,
+							  path);
 	ll_opts.conflict_style = opt->conflict_style;
 
 	if (opt->priv->call_depth) {
@@ -2178,6 +2193,30 @@ static int merge_3way(struct merge_options *opt,
 	free(src1.ptr);
 	free(src2.ptr);
 	return merge_status;
+}
+
+static int fix_blob_whitespace(struct merge_options *opt,
+			       const struct object_id *base_oid,
+			       struct object_id *result_oid,
+			       const char *path)
+{
+	mmfile_t base = { 0 }, result;
+	struct object_id fixed_oid;
+	int ret;
+
+	if (!is_null_oid(base_oid))
+		read_mmblob(&base, opt->repo->objects, base_oid);
+	read_mmblob(&result, opt->repo->objects, result_oid);
+	ret = ll_merge_fix_whitespace(&result, &base,
+				      whitespace_rule(opt->repo->index, path));
+	if (!ret)
+		ret = odb_write_object(opt->repo->objects, result.ptr, result.size,
+					OBJ_BLOB, &fixed_oid);
+	if (!ret)
+		oidcpy(result_oid, &fixed_oid);
+	free(base.ptr);
+	free(result.ptr);
+	return ret;
 }
 
 static int handle_content_merge(struct merge_options *opt,
@@ -4222,6 +4261,12 @@ static int process_entry(struct merge_options *opt,
 			if (ci->merged.is_null)
 				ci->merged.clean = 1;
 			oidcpy(&ci->merged.result.oid, &ci->stages[side].oid);
+			if (side == 2 && opt->whitespace_fix &&
+			    S_ISREG(ci->merged.result.mode)) {
+				if (fix_blob_whitespace(opt, &ci->stages[0].oid,
+							&ci->merged.result.oid, path))
+					return -1;
+			}
 
 			assert(othermask == 2 || othermask == 4);
 			assert(ci->merged.is_null ==
@@ -4428,6 +4473,11 @@ static int process_entry(struct merge_options *opt,
 		int side = (ci->filemask == 4) ? 2 : 1;
 		ci->merged.result.mode = ci->stages[side].mode;
 		oidcpy(&ci->merged.result.oid, &ci->stages[side].oid);
+		if (side == 2 && opt->whitespace_fix &&
+		    S_ISREG(ci->merged.result.mode) &&
+		    fix_blob_whitespace(opt, null_oid(opt->repo->hash_algo),
+					&ci->merged.result.oid, path))
+			return -1;
 		ci->merged.clean = !ci->df_conflict && !ci->path_conflict;
 	} else if (ci->filemask == 1) {
 		/* Deleted on both sides */
@@ -5598,6 +5648,8 @@ int parse_merge_opt(struct merge_options *opt, const char *s)
 		DIFF_XDL_SET(opt, IGNORE_WHITESPACE_AT_EOL);
 	else if (!strcmp(s, "ignore-cr-at-eol"))
 		DIFF_XDL_SET(opt, IGNORE_CR_AT_EOL);
+	else if (!strcmp(s, "whitespace=fix"))
+		opt->whitespace_fix = 1;
 	else if (!strcmp(s, "renormalize"))
 		opt->renormalize = 1;
 	else if (!strcmp(s, "no-renormalize"))
