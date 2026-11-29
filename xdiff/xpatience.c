@@ -307,6 +307,8 @@ static int fall_back_to_classic_diff(struct hashmap *map,
 
 	memset(&xpp, 0, sizeof(xpp));
 	xpp.flags = map->xpp->flags & ~XDF_DIFF_ALGORITHM_MASK;
+	xpp.line_transform = map->xpp->line_transform;
+	xpp.line_transform_data = map->xpp->line_transform_data;
 
 	return xdl_fall_back_diff(map->env, &xpp,
 				  line1, count1, line2, count2);
