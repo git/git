@@ -184,8 +184,7 @@ test_expect_success EXPENSIVE,SIZE_T_IS_64BIT,LONG_IS_64BIT \
 		git mktree >tree
 	) &&
 	overlong_tree=$(cat overlong/tree) &&
-	echo "fatal: index entry path is too long" \
-		"(4294967298 bytes)" >expect-overlong
+	echo "fatal: too-long filename in tree entry" >expect-overlong
 '
 
 test_expect_success EXPENSIVE,SIZE_T_IS_64BIT,LONG_IS_64BIT \

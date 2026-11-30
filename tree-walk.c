@@ -17,7 +17,7 @@
 static int decode_tree_entry(struct tree_desc *desc, const char *buf, size_t size, struct strbuf *err)
 {
 	const char *path;
-	unsigned int len;
+	size_t len;
 	uint16_t mode;
 	const unsigned hashsz = desc->algo->rawsz;
 
@@ -36,6 +36,10 @@ static int decode_tree_entry(struct tree_desc *desc, const char *buf, size_t siz
 		return -1;
 	}
 	len = strlen(path) + 1;
+	if (len - 1 > INT_MAX) {
+		strbuf_addstr(err, _("too-long filename in tree entry"));
+		return -1;
+	}
 
 	/* Initialize the descriptor entry */
 	desc->entry.path = path;
