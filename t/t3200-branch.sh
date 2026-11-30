@@ -2661,6 +2661,27 @@ test_expect_success '--delete-integrated honours branch.<name>.deleteMerged=fals
 	)
 '
 
+test_expect_success '--delete-merged names the worktree that keeps a merged branch' '
+	test_when_finished "rm -rf merged-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch merged &&
+	(
+		cd repo &&
+		git checkout --detach &&
+		git worktree add ../merged-wt merged &&
+		merged_wt=$(git -C ../merged-wt rev-parse --show-toplevel) &&
+
+		git branch --delete-merged origin/next >actual 2>&1 &&
+
+		echo "Skipping ${SQ}merged${SQ} (checked out in ${SQ}$merged_wt${SQ})" >expect &&
+		test_cmp expect actual &&
+		check_branches <<-\EOF
+		main
+		merged
+		EOF
+	)
+'
+
 test_expect_success "branch -d still deletes a deleteMerged=false branch" '
 	setup_repo_for_delete_merged &&
 	create_merged_branch kept &&
