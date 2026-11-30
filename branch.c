@@ -1569,8 +1569,6 @@ int delete_merged_branches(const struct strvec *upstreams,
 	size_t searches_nr = 0, searches_alloc = 0;
 	struct strvec branches_to_delete = STRVEC_INIT;
 	struct strbuf key = STRBUF_INIT;
-	struct hashmap_iter iter;
-	struct strmap_entry *entry;
 	int ret = 0;
 
 	for (size_t i = 0; i < upstreams->nr; i++)
@@ -1637,8 +1635,14 @@ int delete_merged_branches(const struct strvec *upstreams,
 	protect_stacked_branch_bases(refs, &deletable_branch_names,
 				     &protected_branch_names);
 
-	strset_for_each_entry(&deletable_branch_names, &iter, entry)
-		strvec_push(&branches_to_delete, entry->key);
+	for (int i = 0; i < candidates.nr; i++) {
+		const char *branch_name;
+
+		if (skip_prefix(candidates.items[i]->refname, "refs/heads/",
+				&branch_name) &&
+		    strset_contains(&deletable_branch_names, branch_name))
+			strvec_push(&branches_to_delete, branch_name);
+	}
 
 	if (branches_to_delete.nr)
 		ret = delete_branches(branches_to_delete.nr, branches_to_delete.v,
