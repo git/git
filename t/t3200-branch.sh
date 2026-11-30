@@ -2050,6 +2050,35 @@ test_expect_success '--delete-merged deletes only selected merged branches' '
 	)
 '
 
+test_expect_success '--delete-merged lists branches in name order' '
+	setup_repo_for_delete_merged &&
+	create_merged_branch alpha &&
+	create_merged_branch bravo &&
+	create_merged_branch charlie &&
+	create_merged_branch delta &&
+	create_merged_branch echo &&
+	(
+		cd repo &&
+		git checkout --detach &&
+		alpha=$(git rev-parse --short alpha) &&
+		bravo=$(git rev-parse --short bravo) &&
+		charlie=$(git rev-parse --short charlie) &&
+		delta=$(git rev-parse --short delta) &&
+		echo=$(git rev-parse --short echo) &&
+
+		git branch --dry-run --delete-merged origin/next >actual 2>&1 &&
+
+		cat >expect <<-EOF &&
+		Would delete branch alpha (was $alpha).
+		Would delete branch bravo (was $bravo).
+		Would delete branch charlie (was $charlie).
+		Would delete branch delta (was $delta).
+		Would delete branch echo (was $echo).
+		EOF
+		test_cmp expect actual
+	)
+'
+
 push_topic () {
 	branch=$1 &&
 	shift &&
