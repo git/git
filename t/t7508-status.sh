@@ -1853,7 +1853,8 @@ test_expect_success 'slow status advice when core.untrackedCache true, but not f
 		cat >expected <<-\EOF &&
 		On branch main
 
-		It took 3.25 seconds to enumerate untracked files.
+		It took 3.25 seconds to enumerate untracked files,
+		but the results were cached, and subsequent runs may be faster.
 		See '\''git help status'\'' for information on how to improve this.
 
 		nothing to commit, working tree clean
@@ -1878,6 +1879,38 @@ test_expect_success 'slow status advice when core.untrackedCache true, and fsmon
 		nothing to commit, working tree clean
 		EOF
 		test_cmp expected actual
+	)
+'
+
+test_expect_success 'slow status advice when fsmonitor, but not core.untrackedCache' '
+	(
+		cd slowstatus &&
+		git config core.untrackedCache false &&
+		git config core.fsmonitor true &&
+		GIT_TEST_UF_DELAY_WARNING=1 git status >actual &&
+		cat >expected <<-\EOF &&
+		On branch main
+
+		It took 3.25 seconds to enumerate untracked files.
+		See '\''git help status'\'' for information on how to improve this.
+
+		nothing to commit, working tree clean
+		EOF
+		test_cmp expected actual
+	)
+'
+
+test_expect_success 'slow status advice when the untracked cache is not used' '
+	(
+		cd slowstatus &&
+		git config core.untrackedCache true &&
+		git config core.fsmonitor true &&
+		GIT_TEST_UF_DELAY_WARNING=1 git status --ignored >actual &&
+		test_grep "^It took 3.25 seconds to enumerate untracked files\.$" actual &&
+		test_grep ! "results were cached" actual &&
+		GIT_TEST_UF_DELAY_WARNING=1 git status -- .gitignore >actual &&
+		test_grep "^It took 3.25 seconds to enumerate untracked files\.$" actual &&
+		test_grep ! "results were cached" actual
 	)
 '
 
