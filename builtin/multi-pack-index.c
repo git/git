@@ -1,6 +1,5 @@
 #define USE_THE_REPOSITORY_VARIABLE
 #include "builtin.h"
-#include "abspath.h"
 #include "config.h"
 #include "environment.h"
 #include "gettext.h"
@@ -64,7 +63,7 @@ static char const * const builtin_multi_pack_index_usage[] = {
 };
 
 static struct opts_multi_pack_index {
-	char *object_dir;
+	const char *object_dir;
 	const char *preferred_pack;
 	const char *incremental_base;
 	char *refs_snapshot;
@@ -73,33 +72,24 @@ static struct opts_multi_pack_index {
 	int stdin_packs;
 } opts;
 
-
-static int parse_object_dir(const struct option *opt, const char *arg,
-			    int unset)
-{
-	char **value = opt->value;
-	free(*value);
-	if (unset)
-		*value = xstrdup(the_repository->objects->source->path);
-	else
-		*value = real_pathdup(arg, 1);
-	return 0;
-}
-
 static struct odb_source_packed *handle_object_dir_option(struct repository *repo)
 {
-	struct odb_files_dir *dir = odb_source_files_find_dir(repo->objects, opts.object_dir);
+	const char *object_dir = opts.object_dir;
+	struct odb_files_dir *dir;
+
+	if (!object_dir)
+		object_dir = repo->objects->source->path;
+
+	dir = odb_source_files_find_dir(repo->objects, object_dir);
 	if (!dir)
 		die(_("object directory is not an alternate of the current repository: '%s'"),
-		    opts.object_dir);
+		    object_dir);
 	return dir->packed;
 }
 
 static struct option common_opts[] = {
-	OPT_CALLBACK(0, "object-dir", &opts.object_dir,
-	  N_("directory"),
-	  N_("object directory containing set of packfile and pack-index pairs"),
-	  parse_object_dir),
+	OPT_STRING(0, "object-dir", &opts.object_dir, N_("directory"),
+	  N_("object directory containing set of packfile and pack-index pairs")),
 	OPT_BIT(0, "progress", &opts.flags, N_("force progress reporting"),
 		MIDX_PROGRESS),
 	OPT_END(),
@@ -424,17 +414,11 @@ int cmd_multi_pack_index(int argc,
 
 	repo_config(the_repository, git_default_config, NULL);
 
-	if (the_repository &&
-	    the_repository->objects &&
-	    the_repository->objects->source)
-		opts.object_dir = xstrdup(the_repository->objects->source->path);
-
 	argc = parse_options(argc, argv, prefix, options,
 			     builtin_multi_pack_index_usage, 0);
 	FREE_AND_NULL(options);
 
 	res = fn(argc, argv, prefix, repo);
 
-	free(opts.object_dir);
 	return res;
 }
