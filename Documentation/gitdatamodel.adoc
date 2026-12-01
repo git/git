@@ -85,7 +85,8 @@ tree::
     It can contain files or other trees (which are subdirectories).
     It lists, for each item in the tree:
 +
-1. The *filename*, for example `hello.py`
+1. The *filename*, for example `hello.py`. Names longer than 4096 bytes
+   are not portable across all systems.
 2. The *file type*, which must be one of these five types:
   - *regular file*
   - *executable file*
