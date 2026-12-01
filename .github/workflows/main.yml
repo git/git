@@ -444,6 +444,8 @@ jobs:
           && 'ubuntu-24.04' || 'ubuntu-latest' }}
     container:
       image: ${{ matrix.vector.image }}
+      volumes:
+        - /etc/ssl/certs/ca-certificates.crt:/etc/apt/runner-ca-bundle.crt:ro
       options: ${{ github.repository_visibility == 'private' && '--pids-limit 16384 --ulimit nproc=16384:16384 --ulimit nofile=32768:32768' || '' }}
     steps:
     - name: prepare libc6 for actions
@@ -461,6 +463,18 @@ jobs:
         then
           dnf -yq update && dnf -yq install git
         else
+          for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources
+          do
+            test -f "$source" || continue
+            sed -i \
+              -e 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+              -e 's|http://security.ubuntu.com/ubuntu|https://security.ubuntu.com/ubuntu|g' \
+              "$source"
+          done
+          printf 'Acquire::https::CaInfo "/etc/apt/runner-ca-bundle.crt";\n' \
+            > /etc/apt/apt.conf.d/99runner-ca
+          printf 'Acquire::Retries "5";\n' \
+            > /etc/apt/apt.conf.d/99runner-retries
           apt-get -q update && apt-get -q -y install git
         fi
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -499,7 +513,10 @@ jobs:
       jobname: RustAnalysis
       CI_JOB_IMAGE: ubuntu:rolling
     runs-on: ubuntu-latest
-    container: ubuntu:rolling
+    container:
+      image: ubuntu:rolling
+      volumes:
+        - /etc/ssl/certs/ca-certificates.crt:/etc/apt/runner-ca-bundle.crt:ro
     concurrency:
       group: rust-analysis-${{ github.ref }}
       cancel-in-progress: ${{ needs.ci-config.outputs.skip_concurrent == 'yes' }}

@@ -8,7 +8,7 @@
 begin_group "Install dependencies"
 
 P4WHENCE=https://cdist2.perforce.com/perforce/r23.2
-LFSWHENCE=https://github.com/github/git-lfs/releases/download/v$LINUX_GIT_LFS_VERSION
+LFSWHENCE=https://github.com/git-lfs/git-lfs/releases/download/v$LINUX_GIT_LFS_VERSION
 JGITWHENCE=https://repo1.maven.org/maven2/org/eclipse/jgit/org.eclipse.jgit.pgm/6.8.0.202311291450-r/org.eclipse.jgit.pgm-6.8.0.202311291450-r.sh
 CARGO_MSRV_VERSION=0.18.4
 CARGO_MSRV_WHENCE=https://github.com/foresterre/cargo-msrv/releases/download/v$CARGO_MSRV_VERSION/cargo-msrv-x86_64-unknown-linux-musl-v$CARGO_MSRV_VERSION.tgz
@@ -45,6 +45,22 @@ ubuntu-*|i386/debian-*|debian-*)
 
 	case "$distro" in
 	ubuntu-*)
+		for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources
+		do
+			test -f "$source" || continue
+			sudo sed -i \
+				-e 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+				-e 's|http://security.ubuntu.com/ubuntu|https://security.ubuntu.com/ubuntu|g' \
+				"$source"
+		done
+		if test -r /etc/apt/runner-ca-bundle.crt
+		then
+			printf 'Acquire::https::CaInfo "/etc/apt/runner-ca-bundle.crt";\n' |
+				sudo tee /etc/apt/apt.conf.d/99runner-ca >/dev/null
+		fi
+		printf 'Acquire::Retries "5";\n' |
+			sudo tee /etc/apt/apt.conf.d/99runner-retries >/dev/null
+
 		SVN='libsvn-perl subversion'
 		LANGUAGES='language-pack-is'
 		;;
@@ -57,7 +73,7 @@ ubuntu-*|i386/debian-*|debian-*)
 	sudo apt-get -q update
 	sudo apt-get -q -y install \
 		$LANGUAGES apache2 cvs cvsps git gnupg $SVN \
-		make libssl-dev libcurl4-openssl-dev libexpat-dev wget sudo default-jre \
+		make libssl-dev libcurl4-openssl-dev libexpat-dev curl wget sudo default-jre \
 		tcl tk gettext zlib1g-dev perl-modules liberror-perl libauthen-sasl-perl \
 		libemail-valid-perl libio-pty-perl libio-socket-ssl-perl libnet-smtp-ssl-perl libdbd-sqlite3-perl libcgi-pm-perl \
 		libsecret-1-dev libpcre2-dev meson ninja-build pkg-config cargo \
@@ -96,8 +112,9 @@ ubuntu-*|i386/debian-*|debian-*)
 		echo "$(tput setaf 6)Perforce Client Version$(tput sgr0)"
 		p4 -V
 
-		wget --quiet \
-		     "$LFSWHENCE/git-lfs-linux-amd64-$LINUX_GIT_LFS_VERSION.tar.gz"
+		curl --fail --location --retry 3 --retry-all-errors --output \
+			"git-lfs-linux-amd64-$LINUX_GIT_LFS_VERSION.tar.gz" \
+			"$LFSWHENCE/git-lfs-linux-amd64-$LINUX_GIT_LFS_VERSION.tar.gz"
 		tar -xzf "git-lfs-linux-amd64-$LINUX_GIT_LFS_VERSION.tar.gz" \
 			-C "$CUSTOM_PATH" --strip-components=1 \
 			"git-lfs-$LINUX_GIT_LFS_VERSION/git-lfs"
