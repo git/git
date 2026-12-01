@@ -13,24 +13,25 @@
 #include "repository.h"
 
 #define BUILTIN_MIDX_WRITE_USAGE \
-	N_("git multi-pack-index [<options>] write [--preferred-pack=<pack>]\n" \
-	   "  [--[no-]bitmap] [--[no-]incremental] [--[no-]stdin-packs]\n" \
-	   "  [--refs-snapshot=<path>] [--[no-]write-chain-file]\n" \
-	   "  [--base=<checksum>]")
+	N_("git multi-pack-index write [--object-dir=<dir>] [--[no-]progress]\n" \
+	   "  [--preferred-pack=<pack>] [--[no-]bitmap] [--[no-]incremental]\n" \
+	   "  [--[no-]stdin-packs] [--refs-snapshot=<path>]\n" \
+	   "  [--[no-]write-chain-file] [--base=<checksum>]")
 
 #define BUILTIN_MIDX_COMPACT_USAGE \
-	N_("git multi-pack-index [<options>] compact [--[no-]incremental]\n" \
-	   "  [--[no-]bitmap] [--base=<checksum>] [--[no-]write-chain-file]\n" \
-	   "  <from> <to>")
+	N_("git multi-pack-index compact [--object-dir=<dir>] [--[no-]progress]\n" \
+	   "  [--[no-]incremental] [--[no-]bitmap] [--base=<checksum>]\n" \
+	   "  [--[no-]write-chain-file] <from> <to>")
 
 #define BUILTIN_MIDX_VERIFY_USAGE \
-	N_("git multi-pack-index [<options>] verify")
+	N_("git multi-pack-index verify [--object-dir=<dir>] [--[no-]progress]")
 
 #define BUILTIN_MIDX_EXPIRE_USAGE \
-	N_("git multi-pack-index [<options>] expire")
+	N_("git multi-pack-index expire [--object-dir=<dir>] [--[no-]progress]")
 
 #define BUILTIN_MIDX_REPACK_USAGE \
-	N_("git multi-pack-index [<options>] repack [--batch-size=<size>]")
+	N_("git multi-pack-index repack [--object-dir=<dir>] [--[no-]progress]\n" \
+	   "  [--batch-size=<size>]")
 
 static char const * const builtin_multi_pack_index_write_usage[] = {
 	BUILTIN_MIDX_WRITE_USAGE,
@@ -399,7 +400,7 @@ int cmd_multi_pack_index(int argc,
 {
 	int res;
 	parse_opt_subcommand_fn *fn = NULL;
-	struct option builtin_multi_pack_index_options[] = {
+	struct option options[] = {
 		OPT_SUBCOMMAND("repack", &fn, cmd_multi_pack_index_repack),
 		OPT_SUBCOMMAND("write", &fn, cmd_multi_pack_index_write),
 		OPT_SUBCOMMAND("compact", &fn, cmd_multi_pack_index_compact),
@@ -407,7 +408,6 @@ int cmd_multi_pack_index(int argc,
 		OPT_SUBCOMMAND("expire", &fn, cmd_multi_pack_index_expire),
 		OPT_END(),
 	};
-	struct option *options = parse_options_concat(builtin_multi_pack_index_options, common_opts);
 
 	disable_replace_refs();
 
@@ -415,7 +415,6 @@ int cmd_multi_pack_index(int argc,
 
 	argc = parse_options(argc, argv, prefix, options,
 			     builtin_multi_pack_index_usage, 0);
-	FREE_AND_NULL(options);
 
 	res = fn(argc, argv, prefix, repo);
 
