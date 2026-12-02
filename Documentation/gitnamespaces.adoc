@@ -47,9 +47,14 @@ which could otherwise generate directory/file conflicts within the `refs`
 directory.
 
 For ordinary Git commands, `GIT_NAMESPACE` selects the local ref view.
+When `GIT_NAMESPACE` is unset, `core.namespace` (including per-worktree
+configuration in `config.worktree` when `extensions.worktreeConfig` is
+enabled) selects the local ref view.  Setting `GIT_NAMESPACE=""` disables
+a configured `core.namespace`.
 A ref such as `refs/heads/main` resolves to the corresponding ref inside
 the selected namespace.  Branch, tag, tracking, fetch, and push commands
-use these logical ref names.
+use these logical ref names, and linked worktrees in different namespaces
+may check out identically named branches independently.
 
 linkgit:git-upload-pack[1] and linkgit:git-receive-pack[1] rewrite the
 names of refs as specified by `GIT_NAMESPACE`.  git-upload-pack and

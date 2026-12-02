@@ -34,6 +34,50 @@ void free_worktrees(struct worktree **worktrees)
 	free (worktrees);
 }
 
+static char *worktree_namespace(const struct worktree *wt)
+{
+	struct config_set cs = {0};
+	char *raw = NULL;
+	char *ns = NULL;
+
+	if (wt->is_current && getenv(GIT_NAMESPACE_ENVIRONMENT))
+		return xstrdup(get_git_namespace());
+
+	if (wt->repo->repository_format_worktree_config) {
+		char *wt_git_dir = get_worktree_git_dir(wt);
+		char *worktree_config = xstrfmt("%s/config.worktree", wt_git_dir);
+
+		git_configset_init(&cs);
+		git_configset_add_file(&cs, worktree_config);
+		if (!git_configset_get_string(&cs, "core.namespace", &raw)) {
+			ns = expand_git_namespace(raw);
+			free(raw);
+		}
+		git_configset_clear(&cs);
+		free(worktree_config);
+		free(wt_git_dir);
+		if (ns)
+			return ns;
+	}
+
+	if (wt->repo->repository_format_worktree_config || !wt->id) {
+		char *common_config = xstrfmt("%s/config", repo_get_common_dir(wt->repo));
+
+		git_configset_init(&cs);
+		git_configset_add_file(&cs, common_config);
+		if (!git_configset_get_string(&cs, "core.namespace", &raw)) {
+			ns = expand_git_namespace(raw);
+			free(raw);
+		}
+		git_configset_clear(&cs);
+		free(common_config);
+		if (ns)
+			return ns;
+	}
+
+	return xstrdup("");
+}
+
 /**
  * Update head_oid, head_ref and is_detached of the given worktree
  */
@@ -41,11 +85,24 @@ static void add_head_info(struct worktree *wt)
 {
 	int flags;
 	const char *target;
+	char *wt_ns = NULL;
+	const char *prev_override = NULL;
+	int restore_override = 0;
+
+	if (git_namespace_is_local()) {
+		wt_ns = worktree_namespace(wt);
+		prev_override = set_git_namespace_override(wt_ns);
+		restore_override = 1;
+	}
 
 	target = refs_resolve_ref_unsafe(get_worktree_ref_store(wt),
 					 "HEAD",
 					 0,
 					 &wt->head_oid, &flags);
+	if (restore_override)
+		set_git_namespace_override(prev_override);
+	free(wt_ns);
+
 	if (!target)
 		return;
 
@@ -506,6 +563,14 @@ int is_shared_symref(const struct worktree *wt, const char *symref,
 
 	if (wt->is_bare)
 		return 0;
+
+	if (git_namespace_is_local()) {
+		char *wt_ns = worktree_namespace(wt);
+		int same_ns = !strcmp(wt_ns, get_git_namespace());
+		free(wt_ns);
+		if (!same_ns)
+			return 0;
+	}
 
 	if (wt->is_detached && !strcmp(symref, "HEAD")) {
 		if (is_worktree_being_rebased(wt, target))

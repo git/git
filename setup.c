@@ -595,6 +595,11 @@ static int read_worktree_config(const char *var, const char *value,
 			return config_error_nonbool(var);
 		free(data->work_tree);
 		data->work_tree = xstrdup(value);
+	} else if (strcmp(var, "core.namespace") == 0) {
+		if (!value)
+			return config_error_nonbool(var);
+		free(data->namespace);
+		data->namespace = xstrdup(value);
 	}
 	return 0;
 }
@@ -810,6 +815,7 @@ static int read_and_verify_repository_format(struct repository_format *format,
 		 * per-worktree configuration.
 		 */
 		FREE_AND_NULL(format->work_tree);
+		FREE_AND_NULL(format->namespace);
 	}
 
 	return 0;
@@ -880,6 +886,7 @@ void clear_repository_format(struct repository_format *format)
 	string_list_clear(&format->unknown_extensions, 0);
 	string_list_clear(&format->v1_only_extensions, 0);
 	free(format->work_tree);
+	free(format->namespace);
 	free(format->partial_clone);
 	free(format->ref_storage_payload);
 	init_repository_format(format);
@@ -1796,6 +1803,7 @@ int apply_repository_format(struct repository *repo,
 		shallow_file = getenv(GIT_SHALLOW_FILE_ENVIRONMENT);
 		if (shallow_file)
 			set_alternate_shallow_file(repo, shallow_file);
+		set_git_config_namespace(format->namespace);
 	}
 
 	repo->bare_cfg = format->is_bare;
