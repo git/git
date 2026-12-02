@@ -168,6 +168,9 @@ int use_optional_locks(void);
 
 const char *get_git_namespace(void);
 const char *strip_namespace(const char *namespaced_ref);
+char *expand_git_namespace(const char *raw_namespace);
+void set_git_config_namespace(const char *raw_namespace);
+const char *set_git_namespace_override(const char *expanded_namespace);
 int git_namespace_is_local(void);
 void set_git_namespace_is_local(int is_local);
 

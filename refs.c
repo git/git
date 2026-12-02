@@ -3169,6 +3169,16 @@ int refs_reflog_expire(struct ref_store *refs,
 	return ret;
 }
 
+static const char *strip_local_namespace_ptr(const char *refname)
+{
+	const char *stripped;
+
+	if (!refname || !git_namespace_is_local() || !*get_git_namespace())
+		return refname;
+	stripped = strip_namespace(refname);
+	return stripped ? stripped : refname;
+}
+
 void ref_transaction_for_each_queued_update(struct ref_transaction *transaction,
 					    ref_transaction_for_each_queued_update_fn cb,
 					    void *cb_data)
@@ -3176,7 +3186,7 @@ void ref_transaction_for_each_queued_update(struct ref_transaction *transaction,
 	for (size_t i = 0; i < transaction->nr; i++) {
 		struct ref_update *update = transaction->updates[i];
 
-		cb(update->refname,
+		cb(strip_local_namespace_ptr(update->refname),
 		   (update->flags & REF_HAVE_OLD) ? &update->old_oid : NULL,
 		   (update->flags & REF_HAVE_NEW) ? &update->new_oid : NULL,
 		   cb_data);
@@ -3197,7 +3207,7 @@ void ref_transaction_for_each_rejected_update(struct ref_transaction *transactio
 		if (!update->rejection_err)
 			continue;
 
-		cb(update->refname,
+		cb(strip_local_namespace_ptr(update->refname),
 		   (update->flags & REF_HAVE_OLD) ? &update->old_oid : NULL,
 		   (update->flags & REF_HAVE_NEW) ? &update->new_oid : NULL,
 		   update->old_target, update->new_target,
