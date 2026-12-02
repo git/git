@@ -509,11 +509,16 @@ static int packfile_open_pack(struct packed_git *p)
 		; /* nothing */
 
 	p->pack_fd = git_open(p->pack_name);
-	if (p->pack_fd < 0 || fstat(p->pack_fd, &st)) {
+	if (p->pack_fd < 0) {
 		ret = -1;
 		goto out;
 	}
 	pack_open_fds++;
+
+	if (fstat(p->pack_fd, &st)) {
+		ret = -1;
+		goto out;
+	}
 
 	/* If we created the struct before we had the pack we lack size. */
 	if (!p->pack_size) {
