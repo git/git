@@ -221,6 +221,7 @@ uint32_t get_pack_fanout(struct packed_git *p, uint32_t value);
 
 struct packed_git *packfile_from_idx(struct repository *r, const char *path,
 				     size_t path_len, int local);
+void packfile_free(struct packed_git *p);
 
 /*
  * mmap the index file for the specified packfile (if it is not
