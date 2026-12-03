@@ -257,6 +257,22 @@ test_expect_success 'interactive rebase fixes whitespace in added files' '
 	)
 '
 
+test_expect_success 'interactive rebase preserves binary files' '
+	test_create_repo binary &&
+	(
+		cd binary &&
+		test_write_lines base >file &&
+		git add file && git commit -m base &&
+		printf "a\\0b \\n" >binary-file &&
+		cp binary-file expect &&
+		git add binary-file && git commit -m binary &&
+		GIT_SEQUENCE_EDITOR=: git rebase -i --whitespace=fix HEAD^ &&
+		git show HEAD:binary-file >actual &&
+		test_cmp expect actual &&
+		test_cmp expect binary-file
+	)
+'
+
 sed -e's/Z//' >beginning <<EOF
 a
 		    Z

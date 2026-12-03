@@ -204,6 +204,12 @@ int ll_merge_fix_whitespace(mmfile_t *result, mmfile_t *ours,
 	size_t pos = 0, cut = result->size;
 	int ret = -1, i = 0;
 
+	/* Whitespace rules apply to text only, as with git apply. */
+	if (result->size > MAX_XDIFF_SIZE || ours->size > MAX_XDIFF_SIZE ||
+	    buffer_is_binary(result->ptr, result->size) ||
+	    buffer_is_binary(ours->ptr, ours->size))
+		return 0;
+
 	for (pos = 0; pos < result->size; pos++)
 		if (result->ptr[pos] == '\n')
 			i++;
