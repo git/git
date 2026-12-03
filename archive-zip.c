@@ -373,7 +373,7 @@ static int write_zip_entry(struct archiver_args *args,
 		}
 	}
 
-	if (size > 0xffffffff || compressed_size > 0xffffffff)
+	if (size >= 0xffffffff || compressed_size >= 0xffffffff)
 		need_zip64_extra = 1;
 	if (stream && size > 0x7fffffff)
 		need_zip64_extra = 1;
@@ -504,8 +504,8 @@ static int write_zip_entry(struct archiver_args *args,
 
 	free(deflated);
 
-	if (compressed_size > 0xffffffff || size > 0xffffffff ||
-	    offset > 0xffffffff) {
+	if (compressed_size >= 0xffffffff || size >= 0xffffffff ||
+	    offset >= 0xffffffff) {
 		if (compressed_size >= 0xffffffff)
 			zip64_dir_extra_payload_size += 8;
 		if (size >= 0xffffffff)
