@@ -73,6 +73,8 @@ typedef struct s_mmfile {
 	size_t size;
 } mmfile_t;
 
+typedef int (*xdl_line_transform_fn)(const char *, long, int, char **, long *, void *);
+
 typedef struct s_xpparam {
 	unsigned long flags;
 
@@ -83,6 +85,8 @@ typedef struct s_xpparam {
 	/* See Documentation/diff-options.adoc. */
 	char **anchors;
 	size_t anchors_nr;
+	xdl_line_transform_fn line_transform;
+	void *line_transform_data;
 } xpparam_t;
 
 typedef struct s_xdemitcb {

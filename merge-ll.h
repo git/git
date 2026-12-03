@@ -83,6 +83,8 @@ struct ll_merge_options {
 
 	/* Extra xpparam_t flags as defined in xdiff/xdiff.h. */
 	long xdl_opts;
+	unsigned whitespace_fix : 1;
+	unsigned whitespace_rule;
 };
 
 #define LL_MERGE_OPTIONS_INIT { .conflict_style = -1 }
@@ -107,6 +109,9 @@ enum ll_merge_result ll_merge(mmfile_t *result_buf,
 	     mmfile_t *theirs, const char *their_label,
 	     struct index_state *istate,
 	     const struct ll_merge_options *opts);
+
+int ll_merge_fix_whitespace(mmfile_t *result, mmfile_t *ours,
+			    unsigned ws_rule);
 
 int ll_merge_marker_size(struct index_state *istate, const char *path);
 int is_conflict_marker_line(const char *line, unsigned long len, int marker_size);

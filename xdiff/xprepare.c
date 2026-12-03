@@ -56,8 +56,9 @@ typedef struct s_xdlclassifier {
 
 
 
-static int xdl_init_classifier(xdlclassifier_t *cf, long size, long flags) {
-	cf->flags = flags;
+static int xdl_init_classifier(xdlclassifier_t *cf, long size,
+			       xpparam_t const *xpp) {
+	cf->flags = xpp->flags;
 
 	cf->hbits = xdl_hashbits((unsigned int) size);
 	cf->hsize = 1 << cf->hbits;
@@ -98,12 +99,15 @@ static int xdl_classify_record(unsigned int pass, xdlclassifier_t *cf, xrecord_t
 			       uint64_t line_hash) {
 	size_t hi;
 	xdlclass_t *rcrec;
+	const uint8_t *ptr = rec->match_ptr ? (uint8_t *)rec->match_ptr : rec->ptr;
+	size_t size = rec->match_ptr ? rec->match_size : rec->size;
 
 	hi = XDL_HASHLONG(line_hash, cf->hbits);
 	for (rcrec = cf->rchash[hi]; rcrec; rcrec = rcrec->next)
 		if (rcrec->line_hash == line_hash &&
-				xdl_recmatch((const char *)rcrec->ptr, (long)rcrec->size,
-					(const char *)rec->ptr, (long)rec->size, cf->flags))
+				xdl_recmatch((const char *)rcrec->ptr,
+					(long)rcrec->size, (const char *)ptr,
+					(long)size, cf->flags))
 			break;
 
 	if (!rcrec) {
@@ -116,8 +120,8 @@ static int xdl_classify_record(unsigned int pass, xdlclassifier_t *cf, xrecord_t
 				return -1;
 		cf->rcrecs[rcrec->idx] = rcrec;
 		rcrec->line_hash = line_hash;
-		rcrec->ptr = rec->ptr;
-		rcrec->size = rec->size;
+		rcrec->ptr = ptr;
+		rcrec->size = size;
 		rcrec->len1 = rcrec->len2 = 0;
 		rcrec->next = cf->rchash[hi];
 		cf->rchash[hi] = rcrec;
@@ -133,6 +137,9 @@ static int xdl_classify_record(unsigned int pass, xdlclassifier_t *cf, xrecord_t
 
 static void xdl_free_ctx(xdfile_t *xdf)
 {
+	size_t i;
+	for (i = 0; i < xdf->nrec; i++)
+		free(xdf->recs[i].match_ptr);
 	xdl_free(xdf->reference_index);
 	xdl_free(xdf->changed - 1);
 	xdl_free(xdf->recs);
@@ -142,13 +149,14 @@ static void xdl_free_ctx(xdfile_t *xdf)
 static int xdl_prepare_ctx(unsigned int pass, mmfile_t *mf, long narec, xpparam_t const *xpp,
 			   xdlclassifier_t *cf, xdfile_t *xdf) {
 	long bsize;
-	uint64_t hav;
+	uint64_t hav = 0;
 	uint8_t const *blk, *cur, *top, *prev;
 	xrecord_t *crec;
 
 	xdf->reference_index = NULL;
 	xdf->changed = NULL;
 	xdf->recs = NULL;
+	xdf->nrec = 0;
 
 	if (!XDL_ALLOC_ARRAY(xdf->recs, narec))
 		goto abort;
@@ -156,13 +164,42 @@ static int xdl_prepare_ctx(unsigned int pass, mmfile_t *mf, long narec, xpparam_
 	xdf->nrec = 0;
 	if ((cur = blk = xdl_mmfile_first(mf, &bsize))) {
 		for (top = blk + bsize; cur < top; ) {
+			long line_size;
+			int is_eof;
+			char *transformed = NULL;
+			long transformed_size = 0;
+			uint8_t const *transformed_ptr;
+
 			prev = cur;
-			hav = xdl_hash_record(&cur, top, xpp->flags);
+			if (xpp->line_transform) {
+				const uint8_t *line_end = memchr(cur, '\n', top - cur);
+				line_size = line_end ? line_end + 1 - cur : top - cur;
+				is_eof = cur + line_size == top;
+				cur += line_size;
+			} else {
+				hav = xdl_hash_record(&cur, top, xpp->flags);
+				line_size = cur - prev;
+				is_eof = cur == top;
+			}
 			if (XDL_ALLOC_GROW(xdf->recs, (long)xdf->nrec + 1, narec))
 				goto abort;
 			crec = &xdf->recs[xdf->nrec++];
 			crec->ptr = prev;
-			crec->size = cur - prev;
+			crec->size = line_size;
+			crec->match_ptr = NULL;
+			crec->match_size = 0;
+			if (xpp->line_transform) {
+				if (xpp->line_transform((const char *)prev, line_size,
+						is_eof, &transformed,
+						&transformed_size,
+						xpp->line_transform_data) < 0)
+					goto abort;
+				crec->match_ptr = transformed;
+				crec->match_size = (size_t)transformed_size;
+				transformed_ptr = (uint8_t *)transformed;
+				hav = xdl_hash_record_verbatim(&transformed_ptr,
+					transformed_ptr + transformed_size);
+			}
 			if (xdl_classify_record(pass, cf, crec, hav) < 0)
 				goto abort;
 		}
@@ -442,7 +479,7 @@ int xdl_prepare_env(mmfile_t *mf1, mmfile_t *mf2, xpparam_t const *xpp,
 	enl1 = xdl_guess_lines(mf1, sample) + 1;
 	enl2 = xdl_guess_lines(mf2, sample) + 1;
 
-	if (xdl_init_classifier(&cf, enl1 + enl2 + 1, xpp->flags) < 0)
+	if (xdl_init_classifier(&cf, enl1 + enl2 + 1, xpp) < 0)
 		return -1;
 
 	if (xdl_prepare_ctx(1, mf1, enl1, xpp, &cf, &xe->xdf1) < 0) {

@@ -249,6 +249,20 @@ int xdl_recmatch(const char *l1, long s1, const char *l2, long s2, long flags)
 	return 1;
 }
 
+int xdl_recmatch_records(xrecord_t *rec1, xrecord_t *rec2,
+			 xpparam_t const *xpp)
+{
+	const char *line1 = rec1->match_ptr ? rec1->match_ptr :
+		(const char *)rec1->ptr;
+	const char *line2 = rec2->match_ptr ? rec2->match_ptr :
+		(const char *)rec2->ptr;
+	size_t size1 = rec1->match_ptr ? rec1->match_size : rec1->size;
+	size_t size2 = rec2->match_ptr ? rec2->match_size : rec2->size;
+
+	return xdl_recmatch(line1, (long)size1, line2, (long)size2,
+			    xpp->flags);
+}
+
 uint64_t xdl_hash_record_with_whitespace(uint8_t const **data,
 		uint8_t const *top, uint64_t flags) {
 	uint64_t ha = 5381;

@@ -34,6 +34,8 @@ void *xdl_cha_alloc(chastore_t *cha);
 long xdl_guess_lines(mmfile_t *mf, long sample);
 int xdl_blankline(const char *line, long size, long flags);
 int xdl_recmatch(const char *l1, long s1, const char *l2, long s2, long flags);
+int xdl_recmatch_records(xrecord_t *rec1, xrecord_t *rec2,
+			 xpparam_t const *xpp);
 uint64_t xdl_hash_record_verbatim(uint8_t const **data, uint8_t const *top);
 uint64_t xdl_hash_record_with_whitespace(uint8_t const **data, uint8_t const *top, uint64_t flags);
 static inline uint64_t xdl_hash_record(uint8_t const **data, uint8_t const *top, uint64_t flags)
