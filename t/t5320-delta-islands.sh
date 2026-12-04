@@ -170,4 +170,95 @@ test_expect_success 'unmatched island core is not fatal' '
 	git -c "pack.islandcore=one" repack -adfi
 '
 
+for order in deep-newer shallow-newer
+do
+	test_expect_success "setup shared subtree ($order)" '
+		git init "shared-subtree-$order" &&
+		(
+			cd "shared-subtree-$order" &&
+			shared=$({ test-tool genrandom seed 10240 && echo 1; } |
+				git hash-object -w --stdin) &&
+			private=$({ test-tool genrandom seed 10240 && echo 12; } |
+				git hash-object -w --stdin) &&
+			nested=$({ test-tool genrandom nested 10240 && echo 1; } |
+				git hash-object -w --stdin) &&
+			private_nested=$({ test-tool genrandom nested 10240 && echo 12; } |
+				git hash-object -w --stdin) &&
+			leaf=$(printf "100644 blob %s\tfile\n" "$nested" |
+				git mktree) &&
+			subtree=$(printf "040000 tree %s\tchild\n100644 blob %s\tfile\n" \
+				"$leaf" "$shared" | git mktree) &&
+			root_one=$({
+				printf "040000 tree %s\ta\n" "$subtree" &&
+				printf "100644 blob %s\tprivate\n" "$private" &&
+				printf "100644 blob %s\tprivate-nested\n" "$private_nested"
+			} | git mktree) &&
+			inner=$(printf "040000 tree %s\tc\n" "$subtree" |
+				git mktree) &&
+			middle=$(printf "040000 tree %s\tb\n" "$inner" |
+				git mktree) &&
+			root_two=$(printf "040000 tree %s\tz\n" "$middle" |
+				git mktree) &&
+			test_tick &&
+			one=$(echo one | git commit-tree "$root_one") &&
+			test_tick &&
+			two=$(echo two | git commit-tree "$root_two") &&
+			if test "$order" = shallow-newer
+			then
+				test_tick &&
+				one=$(echo one | git commit-tree "$root_one")
+			fi &&
+			git update-ref refs/heads/one "$one" &&
+			git update-ref refs/heads/two "$two"
+		)
+	'
+
+	for traversal in --no-path-walk --path-walk
+	do
+		for bitmap in --no-write-bitmap-index --write-bitmap-index
+		do
+			test_expect_success "islands respect shared subtree ($order, $traversal, $bitmap)" '
+				(
+					cd "shared-subtree-$order" &&
+					shared=$(git rev-parse one:a/file) &&
+					nested=$(git rev-parse one:a/child/file) &&
+					: >trace &&
+					GIT_TRACE2_EVENT="$(pwd)/trace" \
+					git -c "pack.island=refs/heads/(.*)" \
+						repack -adfi "$bitmap" "$traversal" 2>err &&
+					test_grep ! "failed to pack objects via path-walk" err &&
+					if test "$traversal" = --path-walk
+					then
+						test_region pack-objects path-walk trace
+					fi &&
+					is_delta_base "$shared" "$ZERO_OID" &&
+					is_delta_base "$nested" "$ZERO_OID"
+				)
+			'
+		done
+
+		test_expect_success "island core orders shared subtree ($order, $traversal)" '
+			(
+				cd "shared-subtree-$order" &&
+				shared=$(git rev-parse one:a/file) &&
+				private=$(git rev-parse one:private) &&
+				: >trace &&
+				GIT_TRACE2_EVENT="$(pwd)/trace" \
+				git -c "pack.island=refs/heads/(.*)" \
+					-c pack.islandCore=two repack -adfi "$traversal" 2>err &&
+				test_grep ! "failed to pack objects via path-walk" err &&
+				if test "$traversal" = --path-walk
+				then
+					test_region pack-objects path-walk trace
+				fi &&
+				printf "%s\n" "$shared" "$private" >expect &&
+				git verify-pack -v .git/objects/pack/*.pack >pack &&
+				cut -d" " -f1 pack |
+				grep -E "^($shared|$private)$" >actual &&
+				test_cmp expect actual
+			)
+		'
+	done
+done
+
 test_done
