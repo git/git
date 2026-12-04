@@ -124,14 +124,16 @@ one of the commits becoming empty.
 	collapses into a single commit. Commits above the range are replayed
 	on top of the result.
 +
-The range is given in the usual `<base>..<tip>` form, where _<base>_ is
-the commit just below the oldest commit to squash. For example, `git
-history squash HEAD~3..HEAD` folds the three most recent commits into
-one, and `git history squash HEAD~5..HEAD~2` squashes an interior range
-while leaving the two newest commits in place. Several revisions may be
-given, for example `HEAD~3..HEAD ^topic` to additionally exclude what is
-already on `topic`. Rev-list options may also be given, but any that would
-change how the range is walked are overridden with a warning.
+_<revision-range>_ selects the commits to squash and has to exclude at
+least one commit, as in `<base>..<tip>`. For example, `git history squash
+HEAD~3..HEAD` folds the three most recent commits into one, `git history
+squash HEAD~5..HEAD~2` squashes an interior range while leaving the two
+newest commits in place, and `git history squash origin/main..HEAD` folds
+the commits of the current branch that are not in `origin/main`. Several
+revisions may be given, for example `HEAD~3..HEAD ^topic` to additionally
+exclude what is already on `topic`. Rev-list options may also be given,
+but any that would change how the range is walked are overridden with a
+warning.
 +
 An editor opens pre-filled with the messages of all the folded commits so you
 can combine them. With `--no-edit`, the oldest commit's message is preserved

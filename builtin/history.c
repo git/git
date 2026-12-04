@@ -1318,10 +1318,42 @@ static int build_squash_message(struct repository *repo,
 				const struct strbuf *todo_buf,
 				struct strbuf *out);
 
+/*
+ * The walk keeps only the descendants of its bottom commits, and <base> has
+ * none in the range when the tip forked from one of its ancestors. Also walk
+ * from the merge bases of <base> and each tip so that such a range is not
+ * empty.
+ */
+static int add_merge_base_bottoms(struct repository *repo,
+				  struct rev_info *revs,
+				  struct commit *base)
+{
+	for (size_t i = 0; i < revs->cmdline.nr; i++) {
+		struct rev_cmdline_entry *arg = &revs->cmdline.rev[i];
+		struct commit_list *merge_bases = NULL;
+		struct commit *tip;
+
+		if (arg->flags & UNINTERESTING)
+			continue;
+		tip = lookup_commit_reference_gently(repo, &arg->item->oid, 1);
+		if (!tip)
+			continue;
+		if (repo_get_merge_bases(repo, base, tip, &merge_bases) < 0)
+			return -1;
+		for (struct commit_list *p = merge_bases; p; p = p->next)
+			commit_list_insert(p->item,
+					   &revs->ancestry_path_bottoms);
+		commit_list_free(merge_bases);
+	}
+	return 0;
+}
+
 static int setup_squash_revisions(struct repository *repo,
 				  int argc, const char **argv,
 				  struct rev_info *revs)
 {
+	bool has_base = false;
+
 	repo_init_revisions(repo, revs, NULL);
 	revs->reverse = 1;
 	revs->topo_order = 1;
@@ -1357,11 +1389,21 @@ static int setup_squash_revisions(struct repository *repo,
 	 * something, as in "<base>..<tip>". A revision range with no such
 	 * bottom commit cannot be squashed.
 	 */
-	for (size_t i = 0; i < revs->cmdline.nr; i++)
-		if (revs->cmdline.rev[i].flags & BOTTOM)
-			return 0;
+	for (size_t i = 0; i < revs->cmdline.nr; i++) {
+		struct rev_cmdline_entry *arg = &revs->cmdline.rev[i];
+		struct commit *base;
 
-	return error(_("not a '<base>..<tip>' revision range"));
+		if (!(arg->flags & BOTTOM))
+			continue;
+		has_base = true;
+		base = lookup_commit_reference_gently(repo, &arg->item->oid, 1);
+		if (base && add_merge_base_bottoms(repo, revs, base) < 0)
+			return -1;
+	}
+	if (!has_base)
+		return error(_("not a '<base>..<tip>' revision range"));
+
+	return 0;
 }
 
 /*
