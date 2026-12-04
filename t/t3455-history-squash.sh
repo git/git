@@ -264,6 +264,32 @@ test_expect_success 'squashes when the base is the root commit' '
 	test "$tip_tree" = "$(git rev-parse HEAD^{tree})"
 '
 
+test_expect_success 'squashes onto the fork point when the base has moved on' '
+	test_when_finished "rm -rf upstream downstream" &&
+	git init upstream &&
+	(
+		cd upstream &&
+		test_commit base
+	) &&
+	git clone --single-branch upstream downstream &&
+	(
+		cd upstream &&
+		test_commit upstream-moved
+	) &&
+	(
+		cd downstream &&
+		test_commit one &&
+		test_commit two &&
+		git fetch &&
+		git history squash --no-edit origin..HEAD &&
+		check_log_subjects HEAD <<-\EOF &&
+		one
+		base
+		EOF
+		test_cmp_rev two^{tree} HEAD^{tree}
+	)
+'
+
 test_expect_success 'squashing a mix of fixups' '
 	git reset --hard three &&
 	echo fix >file &&
@@ -811,6 +837,27 @@ test_expect_success 'folds a range whose base is a merge commit' '
 
 	check_commit_count "$base..HEAD" 1 &&
 	test_cmp_rev "$base" HEAD^ &&
+	test "$tip_tree" = "$(git rev-parse HEAD^{tree})"
+'
+
+test_expect_success 'folds a range whose oldest commit merges an earlier fork' '
+	git reset --hard start &&
+	main=$(git symbolic-ref --short HEAD) &&
+	git checkout -b oldmerge-side &&
+	test_commit --no-tag oldmerge-side side x &&
+	side=$(git rev-parse HEAD) &&
+	git checkout "$main" &&
+	test_commit --no-tag oldmerge-main file b &&
+	base=$(git rev-parse HEAD) &&
+	git merge --no-ff -m "merge oldmerge-side" oldmerge-side &&
+	git branch -D oldmerge-side &&
+	test_commit --no-tag oldmerge-tail file c &&
+	tip_tree=$(git rev-parse HEAD^{tree}) &&
+
+	git history squash --no-edit "$base.." &&
+
+	test_cmp_rev "$base" HEAD^1 &&
+	test_cmp_rev "$side" HEAD^2 &&
 	test "$tip_tree" = "$(git rev-parse HEAD^{tree})"
 '
 
