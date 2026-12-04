@@ -662,6 +662,47 @@ void test_reftable_readwrite__write_empty_table(void)
 	reftable_buf_release(&buf);
 }
 
+struct flush_check {
+	struct reftable_buf buf;
+	size_t len_at_flush;
+};
+
+static ssize_t flush_check_write(void *arg, const void *data, size_t sz)
+{
+	struct flush_check *check = arg;
+	cl_assert(!reftable_buf_add(&check->buf, data, sz));
+	return sz;
+}
+
+static int flush_check_flush(void *arg)
+{
+	struct flush_check *check = arg;
+	check->len_at_flush = check->buf.len;
+	return 0;
+}
+
+void test_reftable_readwrite__write_flush_after_footer(void)
+{
+	struct reftable_write_options opts = { 0 };
+	struct flush_check check = { .buf = REFTABLE_BUF_INIT };
+	struct reftable_ref_record ref = {
+		.refname = (char *) "refs/heads/main",
+		.update_index = 1,
+		.value_type = REFTABLE_REF_VAL1,
+	};
+	struct reftable_writer *w;
+
+	cl_assert(!reftable_writer_new(&w, flush_check_write, flush_check_flush,
+				       &check, REFTABLE_HASH_SHA1, &opts));
+	reftable_writer_set_limits(w, 1, 1);
+	cl_assert(!reftable_writer_add_ref(w, &ref));
+	cl_assert(!reftable_writer_close(w));
+	cl_assert_equal_i(check.len_at_flush, check.buf.len);
+
+	reftable_writer_free(w);
+	reftable_buf_release(&check.buf);
+}
+
 void test_reftable_readwrite__write_object_id_min_length(void)
 {
 	struct reftable_write_options opts = {
