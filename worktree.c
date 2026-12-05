@@ -949,7 +949,7 @@ int should_prune_worktree(struct repository *repo,
 	int rc = 0;
 	int fd;
 	size_t len;
-	ssize_t read_result;
+	int read_result;
 
 	*wtpath = NULL;
 
@@ -982,17 +982,11 @@ int should_prune_worktree(struct repository *repo,
 	len = xsize_t(st.st_size);
 	path = xmallocz(len);
 
-	read_result = read_in_full(fd, path, len);
+	read_result = read_in_full_or_error(fd, path, len);
 	close(fd);
 	if (read_result < 0) {
 		strbuf_addf(reason, _("unable to read gitdir file (%s)"),
 			    strerror(errno));
-		rc = 1;
-		goto done;
-	} else if (read_result != len) {
-		strbuf_addf(reason,
-			    _("short read (expected %"PRIuMAX" bytes, read %"PRIuMAX")"),
-			    (uintmax_t)len, (uintmax_t)read_result);
 		rc = 1;
 		goto done;
 	}
