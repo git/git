@@ -1,0 +1,67 @@
+#ifndef XF_VAULT_H
+#define XF_VAULT_H
+#include <stddef.h>
+#include <stdint.h>
+#define XV_PATH 4096
+#define XV_ACL	64
+struct xv_transfer {
+	unsigned char generation[16];
+	void (*release_guard)(void *);
+};
+struct xv_ctx {
+	const char *store, *root;
+	unsigned char wrap[32];
+	struct xv_transfer *transfer;
+};
+struct xv_item {
+	char path[XV_PATH];
+	unsigned char share[16], version[16], owner[32];
+	uint64_t epoch, expires, bytes;
+	char kind; /* 'f' or 'd' */
+	int received, materialized;
+	unsigned char digest[32]; /* frozen SHA-256 from the authenticated owner */
+};
+typedef int (*xv_cb)(const struct xv_item *, void *);
+typedef int (*xv_guard)(const char *path, char kind, void *);
+int xv_path_ok(const char *path);
+int xv_begin_transfer(struct xv_ctx *, struct xv_transfer *);
+int xv_can_apply(const struct xv_ctx *, const char *path);
+int xv_add(const struct xv_ctx *, const char *, const unsigned char (*)[32],
+	   size_t, int replace_acl, uint64_t expires, int set_expiry, int dry_run);
+int xv_add_via(const struct xv_ctx *, const char *, const unsigned char (*)[32],
+	       size_t, int replace_acl, uint64_t expires, int set_expiry, int dry_run,
+	       const unsigned char (*via)[32], size_t nvia, int replace_via);
+int xv_permit(const struct xv_ctx *, const unsigned char delegate[32],
+	      const unsigned char recipient[32], const unsigned char share[16],
+	      const unsigned char version[16], uint64_t epoch, uint64_t *expires);
+int xv_cached(const struct xv_ctx *, const unsigned char owner[32], const unsigned char share[16],
+	      const unsigned char version[16], uint64_t epoch, int *fd, unsigned char key[32]);
+struct xv_summary {
+	uint64_t entries, bytes, publications, subscriptions;
+};
+int xv_preview(const struct xv_ctx *, const char *path, struct xv_summary *);
+int xv_clean_report(const struct xv_ctx *, struct xv_summary *);
+int xv_del_report(const struct xv_ctx *, const char *, struct xv_summary *);
+int xv_del(const struct xv_ctx *, const char *);
+int xv_clean(const struct xv_ctx *);
+int xv_gc(const struct xv_ctx *);
+/* NULL recipient lists local records, including expired publications.
+ * A non-NULL recipient lists only active publications for that public key.
+ * The callback executes under a shared vault lock; do not re-enter the vault. */
+int xv_list(const struct xv_ctx *, const unsigned char *recipient, xv_cb, void *);
+int xv_digest(const struct xv_ctx *, const unsigned char recipient[32], const unsigned char share[16],
+	      const unsigned char version[16], uint64_t epoch, unsigned char digest[32]);
+int xv_allowed(const struct xv_ctx *, const unsigned char recipient[32],
+	       const unsigned char share[16], const unsigned char version[16], uint64_t epoch);
+int xv_export(const struct xv_ctx *, const unsigned char recipient[32],
+	      const unsigned char share[16], const unsigned char version[16], uint64_t epoch,
+	      int *fd, unsigned char key[32]);
+/* Positioned, complete, authenticated-owner spool; key comes from a mutually
+ * authenticated session. 'guard' installs and verifies the Git protections. */
+int xv_forget(const struct xv_ctx *, const unsigned char owner[32], const unsigned char share[16],
+	      const unsigned char version[16], uint64_t epoch);
+int xv_restore_mode(const struct xv_ctx *, const struct xv_item *, int sealed, xv_guard, void *);
+int xv_restore(const struct xv_ctx *, const struct xv_item *, xv_guard, void *);
+int xv_receive(const struct xv_ctx *, const unsigned char owner[32], const struct xv_item *,
+	       const unsigned char key[32], int input_fd, int sealed_only, xv_guard, void *);
+#endif

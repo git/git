@@ -1,0 +1,1106 @@
+#ifndef _GNU_SOURCE
+# define _GNU_SOURCE
+#endif
+#ifndef _POSIX_C_SOURCE
+# define _POSIX_C_SOURCE 200809L
+#endif
+#ifndef _XOPEN_SOURCE
+# define _XOPEN_SOURCE 700
+#endif
+#include "xfpeer_int.h"
+#include "xfrelay.h"
+#include "xfgrant.h"
+#include "xflan.h"
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <sys/time.h>
+#include <sys/file.h>
+#include <dirent.h>
+#include <time.h>
+#include <sys/stat.h>
+#include <arpa/inet.h>
+#include <netdb.h>
+#include <poll.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <inttypes.h>
+#ifndef O_CLOEXEC
+# define O_CLOEXEC 0
+#endif
+
+enum packet { LIST = 1,
+	      ITEM,
+	      END,
+	      GET,
+	      KEY,
+	      DATA,
+	      DENIED,
+	      COMPLETE };
+#define OFFER_HEADER   90
+#define MAX_LIST_BYTES (16U * 1024U * 1024U)
+#define MAX_ITEM_BYTES (100ULL * 1024 * 1024 * 1024)
+struct offer {
+	struct xp_node *node;
+	char *path;
+	unsigned char share[16], version[16], owner[32];
+	uint64_t epoch, expires, bytes;
+	char kind;
+};
+struct offers {
+	struct offer *v;
+	size_t n, cap, pathbytes;
+};
+static void be64(unsigned char *p, uint64_t n)
+{
+	for (int i = 7; i >= 0; i--) {
+		p[i] = (unsigned char)n;
+		n >>= 8;
+	}
+}
+static uint64_t from_be(const unsigned char *p)
+{
+	uint64_t n = 0;
+	for (unsigned i = 0; i < 8; i++)
+		n = (n << 8) | p[i];
+	return n;
+}
+static int equal_ip(const char *a, const char *b)
+{
+	unsigned char x[16], y[16];
+	return !strcmp(a, b) || (inet_pton(AF_INET6, a, x) == 1 && inet_pton(AF_INET6, b, y) == 1 &&
+				 !memcmp(x, y, sizeof(x)));
+}
+static int match_host(const struct xp_node *node, const char *wanted)
+{
+	char host[XP_ENDPOINT], port[6];
+	unsigned char raw[16];
+	struct addrinfo hints = { 0 }, *res = NULL, *ai;
+	int match = 0;
+	if (!wanted || !strcmp(wanted, node->alias))
+		return 1;
+	if (xp_endpoint(node->endpoint, host, sizeof(host), port) != 0)
+		return 0;
+	if (equal_ip(host, wanted))
+		return 1;
+	/* Accept an explicit numeric IP for a configured DNS endpoint. The
+	 * subsequent connection still pins the full static public key. */
+	if (inet_pton(AF_INET, wanted, raw) != 1 && inet_pton(AF_INET6, wanted, raw) != 1)
+		return 0;
+	hints.ai_socktype = SOCK_STREAM;
+	if (getaddrinfo(host, port, &hints, &res))
+		return 0;
+	for (ai = res; ai && !match; ai = ai->ai_next) {
+		char ip[128];
+		if (!getnameinfo(ai->ai_addr, ai->ai_addrlen, ip, sizeof(ip), NULL, 0, NI_NUMERICHOST))
+			match = equal_ip(ip, wanted);
+	}
+	freeaddrinfo(res);
+	return match;
+}
+static int private_socket_parent(const char *path)
+{
+	char parent[XP_ENDPOINT], real[XV_PATH];
+	struct stat s;
+	char *end;
+	if (strlen(path) >= sizeof(parent))
+		return 0;
+	memcpy(parent, path, strlen(path) + 1);
+	end = strrchr(parent, '/');
+	if (!end || end == parent)
+		return 0;
+	*end = 0;
+	return realpath(parent, real) && !strcmp(real, parent) && !stat(parent, &s) &&
+	       S_ISDIR(s.st_mode) && s.st_uid == geteuid() && !(s.st_mode & 077);
+}
+static int uid_ok(int fd)
+{
+#if defined(__linux__)
+	struct ucred cred;
+	socklen_t n = sizeof(cred);
+	return !getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cred, &n) && n == sizeof(cred) && cred.uid == geteuid();
+#elif defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+	uid_t uid;
+	gid_t gid;
+	return !getpeereid(fd, &uid, &gid) && uid == geteuid();
+#else
+	(void)fd;
+	return 0;
+#endif
+}
+static int socket_options(int fd)
+{
+	struct timeval tv = { 15, 0 };
+#if defined(SO_NOSIGPIPE)
+	int enabled = 1;
+	if (setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &enabled, sizeof(enabled)))
+		return -1;
+#endif
+	return fcntl(fd, F_SETFD, FD_CLOEXEC) ||
+	       setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) ||
+	       setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+}
+static int connect_deadline(int fd, struct sockaddr *sa, socklen_t len)
+{
+	int flags = fcntl(fd, F_GETFL), err = 0;
+	socklen_t n = sizeof(err);
+	struct pollfd p = { fd, POLLOUT, 0 };
+	if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0)
+		return -1;
+	if (connect(fd, sa, len) < 0) {
+		if (errno != EINPROGRESS || poll(&p, 1, 3000) <= 0 ||
+		    getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &n) || err)
+			return -1;
+	}
+	return fcntl(fd, F_SETFL, flags);
+}
+int xp_socket_open(const char *endpoint, int server)
+{
+	char host[XP_ENDPOINT], port[6];
+	struct addrinfo hints = { 0 }, *res = NULL, *ai;
+	int family = xp_endpoint(endpoint, host, sizeof(host), port), fd = -1, one = 1;
+	if (family < 0 || family >= 2)
+		return -1;
+	if (family == 1) {
+		struct sockaddr_un addr = { 0 };
+		if (!private_socket_parent(endpoint + 5))
+			return -1;
+		addr.sun_family = AF_UNIX;
+		memcpy(addr.sun_path, endpoint + 5, strlen(endpoint + 5) + 1);
+		fd = socket(AF_UNIX, SOCK_STREAM, 0);
+		if (fd < 0)
+			return -1;
+		if (!socket_options(fd) && (server ? !bind(fd, (struct sockaddr *)&addr, sizeof(addr)) :
+						     !connect_deadline(fd, (struct sockaddr *)&addr, sizeof(addr)) && uid_ok(fd))) {
+			if (!server || (!chmod(addr.sun_path, 0600) && !listen(fd, 16)))
+				return fd;
+			/* The private socket directory is owned by this account. */
+			unlink(addr.sun_path);
+		}
+		close(fd);
+		return -1;
+	}
+	hints.ai_family = AF_UNSPEC;
+	hints.ai_socktype = SOCK_STREAM;
+	hints.ai_flags = AI_NUMERICSERV;
+	if (getaddrinfo(host, port, &hints, &res))
+		return -1;
+	for (ai = res; ai; ai = ai->ai_next) {
+		fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
+		if (fd < 0)
+			continue;
+		if (!socket_options(fd)) {
+			if (server) {
+				setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+				if (!bind(fd, ai->ai_addr, ai->ai_addrlen) && !listen(fd, 16))
+					break;
+			} else if (!connect_deadline(fd, ai->ai_addr, ai->ai_addrlen))
+				break;
+		}
+		close(fd);
+		fd = -1;
+	}
+	freeaddrinfo(res);
+	return fd;
+}
+struct listing {
+	struct xp_session *session;
+	const struct xp_profile *profile;
+	const unsigned char *secret, *public_key;
+	int received_only;
+};
+static int emit_item(const struct xv_item *item, void *opaque)
+{
+	unsigned char msg[OFFER_HEADER + XV_PATH];
+	size_t len = strlen(item->path);
+	struct listing *listing = opaque;
+	if (listing->received_only) {
+		if (!item->received || xg_authorize(listing->profile, listing->secret,
+						    listing->session->remote, item, 1))
+			return 0;
+	}
+	memcpy(msg + 58, item->received ? item->owner : listing->public_key, 32);
+	if (!len || len >= XV_PATH)
+		return 6;
+	msg[0] = ITEM;
+	msg[1] = (unsigned char)item->kind;
+	memcpy(msg + 2, item->share, 16);
+	memcpy(msg + 18, item->version, 16);
+	be64(msg + 34, item->epoch);
+	be64(msg + 42, item->expires);
+	be64(msg + 50, item->bytes);
+	memcpy(msg + OFFER_HEADER, item->path, len);
+	return xp_send(listing->session, msg, OFFER_HEADER + len);
+}
+static int send_code(struct xp_session *s, unsigned char code)
+{
+	return xp_send(s, &code, 1);
+}
+/* The authenticated sender compares the prefix before it accepts a resume.
+ * The recipient still verifies the complete object under its content key. */
+static int prefix_hash(int fd, uint64_t count, unsigned char hash[32])
+{
+	unsigned char buf[32768];
+	struct xf_sha256_ctx h;
+	if (lseek(fd, 0, SEEK_SET) < 0)
+		return 7;
+	xf_sha256_init(&h);
+	while (count) {
+		size_t need = count > sizeof(buf) ? sizeof(buf) : (size_t)count;
+		ssize_t n = read(fd, buf, need);
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n <= 0)
+			return 7;
+		xf_sha256_update(&h, buf, (size_t)n);
+		count -= (size_t)n;
+	}
+	xf_sha256_final(&h, hash);
+	return 0;
+}
+static int serve_request(const struct xv_ctx *ctx, struct xp_session *s, const struct xp_profile *profile,
+			 const unsigned char secret[32], const unsigned char public_key[32])
+{
+	unsigned char request[113], frame[XP_FRAME + 1], prefix[32];
+	struct xv_item cached = { 0 };
+	int delegated = 0;
+	struct stat sb;
+	size_t n;
+	uint64_t epoch, offset;
+	int fd = -1, rc;
+	if (xp_recv(s, request, sizeof(request), &n) || !n)
+		return 6;
+	if (n == 1 && request[0] == LIST) {
+		struct listing visible = { s, profile, secret, public_key, 0 };
+		rc = xv_list(ctx, s->remote, emit_item, &visible);
+		if (!rc) {
+			visible.received_only = 1;
+			rc = xv_list(ctx, NULL, emit_item, &visible);
+		}
+		return rc ? rc : send_code(s, END);
+	}
+	if (request[0] == XG_LEASE || request[0] == XG_ISSUE)
+		return xg_control(ctx, s, request, n);
+	delegated = n == 113 && request[0] == XG_DEPUTY_GET;
+	if (!delegated && (n != 81 || request[0] != GET))
+		return 6;
+	epoch = from_be(request + 33);
+	if (delegated) {
+		memcpy(cached.owner, request + 81, 32);
+		memcpy(cached.share, request + 1, 16);
+		memcpy(cached.version, request + 17, 16);
+		cached.epoch = epoch;
+		rc = xg_authorize(profile, secret, s->remote, &cached, 1);
+		if (!rc)
+			rc = xv_cached(ctx, cached.owner, cached.share, cached.version, epoch, &fd, NULL);
+	} else
+		rc = xv_export(ctx, s->remote, request + 1, request + 17, epoch, &fd, frame + 1);
+	if (rc)
+		return send_code(s, DENIED);
+	offset = from_be(request + 41);
+	if (fstat(fd, &sb) || !S_ISREG(sb.st_mode) || sb.st_size < 0) {
+		close(fd);
+		xf_wipe(frame + 1, 32);
+		return 7;
+	}
+	if (offset > (uint64_t)sb.st_size)
+		offset = 0;
+	if (offset && (prefix_hash(fd, offset, prefix) || memcmp(prefix, request + 49, 32)))
+		offset = 0;
+	if (lseek(fd, (off_t)offset, SEEK_SET) < 0 ||
+	    (delegated ? xg_authorize(profile, secret, s->remote, &cached, 0) :
+			 xv_allowed(ctx, s->remote, request + 1, request + 17, epoch))) {
+		xf_wipe(frame + 1, 32);
+		close(fd);
+		return send_code(s, DENIED);
+	}
+	if (delegated) {
+		frame[0] = XG_NO_KEY;
+		be64(frame + 1, offset);
+		rc = xp_send(s, frame, 9);
+	} else {
+		frame[0] = KEY;
+		be64(frame + 33, offset);
+		rc = xv_digest(ctx, s->remote, request + 1, request + 17, epoch, frame + 41);
+		if (!rc)
+			rc = xp_send(s, frame, 73);
+	}
+	xf_wipe(frame + 1, 32);
+	while (!rc) {
+		ssize_t nr;
+		/* The open object remains immutable. Permission is live, including
+		 * immediately before issuing the final commit-to-receive message. */
+		if ((delegated ? xg_authorize(profile, secret, s->remote, &cached, 0) :
+				 xv_allowed(ctx, s->remote, request + 1, request + 17, epoch))) {
+			rc = send_code(s, DENIED);
+			break;
+		}
+		do {
+			nr = read(fd, frame + 1, XP_FRAME);
+		} while (nr < 0 && errno == EINTR);
+		if (nr < 0) {
+			rc = 7;
+			break;
+		}
+		if (!nr) {
+			rc = send_code(s, COMPLETE);
+			break;
+		}
+		frame[0] = DATA;
+		rc = xp_send(s, frame, (size_t)nr + 1);
+	}
+	close(fd);
+	return rc;
+}
+/* Keep a per-address lock for the lifetime of the listener. A process
+ * killed by a signal can leave a Unix socket directory entry behind.
+ * Only remove it after confirming it is an unserved socket of this uid. */
+static int unix_server_lock(const char *endpoint)
+{
+	char path[XP_ENDPOINT + 8];
+	struct sockaddr_un addr = { 0 };
+	struct stat sb, again;
+	int fd = -1, probe = -1, error;
+	const char *sock = endpoint + 5;
+	if (!private_socket_parent(sock) || snprintf(path, sizeof(path), "%s.lock", sock) >= (int)sizeof(path))
+		return -1;
+	fd = open(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0600);
+	if (fd < 0 || fstat(fd, &sb) || !S_ISREG(sb.st_mode) || sb.st_uid != geteuid() ||
+	    (sb.st_mode & 077) || sb.st_nlink != 1 || flock(fd, LOCK_EX | LOCK_NB))
+		goto fail;
+	if (lstat(sock, &sb) < 0) {
+		if (errno == ENOENT)
+			return fd;
+		goto fail;
+	}
+	if (!S_ISSOCK(sb.st_mode) || sb.st_uid != geteuid())
+		goto fail;
+	addr.sun_family = AF_UNIX;
+	memcpy(addr.sun_path, sock, strlen(sock) + 1);
+	probe = socket(AF_UNIX, SOCK_STREAM, 0);
+	if (probe < 0 || fcntl(probe, F_SETFL, O_NONBLOCK) < 0)
+		goto fail;
+	if (!connect(probe, (struct sockaddr *)&addr, sizeof(addr)))
+		goto fail;
+	error = errno;
+	if (error != ECONNREFUSED || lstat(sock, &again) || sb.st_ino != again.st_ino ||
+	    sb.st_dev != again.st_dev || unlink(sock))
+		goto fail;
+	close(probe);
+	return fd;
+fail:
+	if (probe >= 0)
+		close(probe);
+	if (fd >= 0)
+		close(fd);
+	return -1;
+}
+static int serve(const struct xv_ctx *ctx)
+{
+	struct xp_profile p;
+	unsigned char sk[32], pk[32];
+	int listening = -1, lan_fd = -1, unix_lock = -1, relay, rc = xp_load_profile(&p);
+	if (rc || !ctx || strcmp(p.root, ctx->root))
+		return 4;
+	if (xp_load_secret(sk))
+		return 4;
+	xf_public(pk, sk);
+	relay = !strncmp(p.listen, "relay:", 6);
+	if (!strncmp(p.listen, "unix:", 5) && (unix_lock = unix_server_lock(p.listen)) < 0) {
+		xf_wipe(sk, 32);
+		return 5;
+	}
+	if (!relay)
+		listening = xp_socket_open(p.listen, 1);
+	if (!relay && listening < 0) {
+		if (unix_lock >= 0)
+			close(unix_lock);
+		xf_wipe(sk, 32);
+		return 5;
+	}
+	if (p.discovery[0] && !relay && (lan_fd = xp_lan_open(&p)) < 0) {
+		close(listening);
+		if (unix_lock >= 0)
+			close(unix_lock);
+		xf_wipe(sk, 32);
+		return 5;
+	}
+	for (;;) {
+		struct xp_session s;
+		struct xp_profile live;
+		int fd = relay ? xp_relay_stream(p.listen, 1) : xp_lan_accept(listening, lan_fd, &p);
+		if (fd < 0) {
+			if (relay) {
+				sleep(1);
+				continue;
+			}
+			if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
+				continue;
+			rc = 5;
+			break;
+		}
+		if (!socket_options(fd) && (strncmp(p.listen, "unix:", 5) || uid_ok(fd)) &&
+		    !xp_load_profile(&live) && !strcmp(live.root, p.root) &&
+		    !strcmp(live.listen, p.listen) && !memcmp(live.workspace, p.workspace, 16) &&
+		    !xp_handshake(&s, fd, 0, sk, NULL, p.workspace)) {
+			for (size_t i = 0; i < live.count; i++) {
+				if (!memcmp(s.remote, live.nodes[i].pub, 32)) {
+					serve_request(ctx, &s, &live, sk, pk);
+					break;
+				}
+			}
+		}
+		xf_wipe(&s, sizeof(s));
+		close(fd);
+	}
+	if (lan_fd >= 0)
+		close(lan_fd);
+	if (listening >= 0)
+		close(listening);
+	if (unix_lock >= 0) {
+		unlink(p.listen + 5);
+		close(unix_lock);
+	}
+	xf_wipe(sk, 32);
+	return rc;
+}
+int xp_service(const struct xv_ctx *ctx, int argc, const char **argv)
+{
+	if (argc == 2 && !strcmp(argv[0], "identity") &&
+	    (!strcmp(argv[1], "show") || !strcmp(argv[1], "init")))
+		return xp_ident(!strcmp(argv[1], "init"));
+	if (argc == 4 && !strcmp(argv[0], "config") &&
+	    (!strcmp(argv[1], "check") || !strcmp(argv[1], "import")) && !strcmp(argv[2], "--file"))
+		return xp_config(argv[3], !strcmp(argv[1], "import"));
+	if (argc == 2 && !strcmp(argv[0], "run") && !strcmp(argv[1], "--role=peer"))
+		return serve(ctx);
+	return 2;
+}
+int xp_connect_session(struct xp_session *s, const struct xp_profile *p,
+		       const struct xp_node *node, const unsigned char sk[32])
+{
+	int fd = !strncmp(node->endpoint, "relay:", 6) ? xp_relay_stream(node->endpoint, 0) : xp_socket_open(node->endpoint, 0);
+	int rc;
+	if (fd < 0)
+		return 5;
+	rc = xp_handshake(s, fd, 1, sk, node->pub, p->workspace);
+	if (rc)
+		close(fd);
+	return rc;
+}
+void xp_disconnect(struct xp_session *s)
+{
+	close(s->fd);
+	xf_wipe(s, sizeof(*s));
+}
+static int collect(struct offers *set, unsigned char *msg, size_t n, struct xp_node *node)
+{
+	size_t len = n - OFFER_HEADER;
+	char path[XV_PATH];
+	struct offer *o;
+	if (!len || len >= XV_PATH || memchr(msg + OFFER_HEADER, 0, len) ||
+	    (msg[1] != 'd' && msg[1] != 'f') || from_be(msg + 50) > MAX_ITEM_BYTES ||
+	    set->n >= 100000 || set->pathbytes + len >= MAX_LIST_BYTES)
+		return 6;
+	memcpy(path, msg + OFFER_HEADER, len);
+	path[len] = 0;
+	if (!xv_path_ok(path))
+		return 6;
+	if (set->n == set->cap) {
+		size_t cap = set->cap ? set->cap * 2 : 16;
+		struct offer *grow = realloc(set->v, cap * sizeof(*grow));
+		if (!grow)
+			return 7;
+		set->v = grow;
+		set->cap = cap;
+	}
+	o = set->v + set->n;
+	o->path = strdup(path);
+	if (!o->path)
+		return 7;
+	set->n++;
+	set->pathbytes += len;
+	o->node = node;
+	o->kind = (char)msg[1];
+	memcpy(o->owner, msg + 58, 32);
+	memcpy(o->share, msg + 2, 16);
+	memcpy(o->version, msg + 18, 16);
+	o->epoch = from_be(msg + 34);
+	o->expires = from_be(msg + 42);
+	o->bytes = from_be(msg + 50);
+	return 0;
+}
+static int query_list(struct offers *set, const struct xp_profile *p, struct xp_node *node,
+		      const unsigned char sk[32])
+{
+	struct xp_session s;
+	unsigned char msg[OFFER_HEADER + XV_PATH];
+	int rc = xp_connect_session(&s, p, node, sk);
+	size_t start = set->n, n;
+	if (rc)
+		return rc;
+	rc = send_code(&s, LIST);
+	while (!rc) {
+		rc = xp_recv(&s, msg, sizeof(msg), &n);
+		if (rc)
+			break;
+		if (n == 1 && msg[0] == END)
+			break;
+		if (n <= OFFER_HEADER || msg[0] != ITEM) {
+			rc = 6;
+			break;
+		}
+		rc = collect(set, msg, n, node);
+	}
+	if (rc) {
+		while (set->n > start) {
+			char *path = set->v[--set->n].path;
+			set->pathbytes -= strlen(path);
+			free(path);
+		}
+	}
+	xp_disconnect(&s);
+	return rc;
+}
+static int matches(const struct offer *o, const char *dir, const char *file)
+{
+	const char *leaf;
+	if (file)
+		return o->kind == 'f' && !strcmp(o->path, file);
+	if (!dir)
+		return 1;
+	if (o->kind != 'd')
+		return 0;
+	if (!strcmp(o->path, dir))
+		return 1;
+	leaf = strrchr(o->path, '/');
+	return leaf && !strchr(dir, '/') && !strcmp(leaf + 1, dir);
+}
+static void json_string(const char *s)
+{
+	putchar('"');
+	for (; *s; s++) {
+		unsigned char c = (unsigned char)*s;
+		if (c < 32)
+			printf("\\u%04x", (unsigned)c);
+		else {
+			if (c == '"' || c == '\\')
+				putchar('\\');
+			putchar(c);
+		}
+	}
+	putchar('"');
+}
+struct partial {
+	int dir, fd;
+	char name[88];
+};
+static int private_dir(int fd)
+{
+	struct stat sb;
+	return fd >= 0 && !fstat(fd, &sb) && S_ISDIR(sb.st_mode) &&
+	       sb.st_uid == geteuid() && !(sb.st_mode & 077);
+}
+static int clean_old_parts(int dirfd, int discard_all)
+{
+	DIR *dir;
+	struct dirent *e;
+	time_t now = time(NULL);
+	int dupfd = dup(dirfd), rc = 0;
+	if (dupfd < 0)
+		return 7;
+	dir = fdopendir(dupfd);
+	if (!dir) {
+		close(dupfd);
+		return 7;
+	}
+	while ((e = readdir(dir)) != NULL) {
+		char exp[17], *end;
+		struct stat sb, active;
+		uint64_t expiry;
+		int fd;
+		if (strlen(e->d_name) != 86 || e->d_name[16] != '-' || strcmp(e->d_name + 81, ".part"))
+			continue;
+		memcpy(exp, e->d_name, 16);
+		exp[16] = 0;
+		errno = 0;
+		expiry = strtoull(exp, &end, 16);
+		if (errno || *end || now < 0)
+			continue;
+		if (fstatat(dirfd, e->d_name, &sb, AT_SYMLINK_NOFOLLOW) || !S_ISREG(sb.st_mode))
+			continue;
+		if (!discard_all && (!expiry || expiry > (uint64_t)now) && sb.st_mtime > now - 86400)
+			continue;
+		fd = openat(dirfd, e->d_name, O_RDWR | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+		if (fd >= 0) {
+			if (!flock(fd, LOCK_EX | LOCK_NB) && !fstat(fd, &active) &&
+			    active.st_dev == sb.st_dev && active.st_ino == sb.st_ino &&
+			    active.st_mtime == sb.st_mtime && unlinkat(dirfd, e->d_name, 0) && errno != ENOENT)
+				rc = 7;
+			close(fd);
+		}
+	}
+	closedir(dir);
+	return rc || fsync(dirfd) ? 7 : 0;
+}
+int xp_gc_parts(const struct xv_ctx *ctx, int discard_all)
+{
+	int root = open(ctx->store, O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+	int dir, rc;
+	if (!private_dir(root)) {
+		if (root >= 0) close(root);
+		return 7;
+	}
+	dir = openat(root, "parts", O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+	rc = dir < 0 ? (errno == ENOENT ? 0 : 7) : 0;
+	close(root);
+	if (dir >= 0) {
+		rc = private_dir(dir) ? clean_old_parts(dir, discard_all) : 7;
+		close(dir);
+	}
+	return rc;
+}
+static int partial_open(struct partial *part, const struct xv_ctx *ctx, const struct xp_profile *p,
+			const struct offer *o, const unsigned char recipient[32], int sealed)
+{
+	unsigned char marker[16 + 32 + 32 + 16 + 16 + 8 + 1 + 32], digest[32];
+	char hex[65];
+	struct stat sb, named;
+	int root;
+	part->fd = part->dir = -1;
+	root = open(ctx->store, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (!private_dir(root)) {
+		if (root >= 0)
+			close(root);
+		return 7;
+	}
+	if (mkdirat(root, "parts", 0700) && errno != EEXIST) {
+		close(root);
+		return 7;
+	}
+	part->dir = openat(root, "parts", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	close(root);
+	if (!private_dir(part->dir))
+		return 7;
+	(void)clean_old_parts(part->dir, 0);
+	memcpy(marker, p->workspace, 16);
+	memcpy(marker + 16, o->node->pub, 32);
+	memcpy(marker + 48, recipient, 32);
+	memcpy(marker + 80, o->share, 16);
+	memcpy(marker + 96, o->version, 16);
+	be64(marker + 112, o->epoch);
+	marker[120] = (unsigned char)sealed;
+	memcpy(marker + 121, o->owner, 32);
+	xf_hmac(ctx->wrap, 32, marker, sizeof(marker), digest);
+	xp_hex(digest, 32, hex);
+	snprintf(part->name, sizeof(part->name), "%016" PRIx64 "-%s.part", o->expires, hex);
+	part->fd = openat(part->dir, part->name, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0600);
+	if (part->fd < 0 || fstat(part->fd, &sb) || !S_ISREG(sb.st_mode) || sb.st_nlink != 1 ||
+	    sb.st_uid != geteuid() || (sb.st_mode & 077))
+		return 7;
+	if (flock(part->fd, LOCK_EX | LOCK_NB))
+		return 3;
+	if (fstatat(part->dir, part->name, &named, AT_SYMLINK_NOFOLLOW) ||
+	    named.st_ino != sb.st_ino || named.st_dev != sb.st_dev)
+		return 3;
+	return 0;
+}
+static void partial_close(struct partial *p, int discard)
+{
+	if (p->fd >= 0) {
+		if (discard)
+			unlinkat(p->dir, p->name, 0);
+		close(p->fd);
+	}
+	if (p->dir >= 0)
+		close(p->dir);
+}
+static int write_fd(int fd, const unsigned char *p, size_t n)
+{
+	while (n) {
+		ssize_t k = write(fd, p, n);
+		if (k < 0 && errno == EINTR)
+			continue;
+		if (k <= 0)
+			return 7;
+		p += k;
+		n -= (size_t)k;
+	}
+	return 0;
+}
+static int get_offer(const struct xv_ctx *ctx, const struct xp_profile *p, const struct offer *o,
+		     const unsigned char sk[32], int sealed, xv_guard guard, void *arg)
+{
+	struct xp_session s;
+	unsigned char request[113] = { GET }, frame[XP_FRAME + 1], key[32], recipient[32];
+	size_t n;
+	uint64_t total = 0, accepted;
+	struct xv_item item = { 0 };
+	struct partial tmp = { -1, -1, { 0 } };
+	struct stat sb;
+	int delegated = memcmp(o->owner, o->node->pub, 32) != 0;
+	int rc, discard = 0;
+	if (!sealed && (rc = xv_can_apply(ctx, o->path)))
+		return rc;
+	memcpy(item.path, o->path, strlen(o->path) + 1);
+	item.kind = o->kind;
+	memcpy(item.share, o->share, 16);
+	memcpy(item.version, o->version, 16);
+	memcpy(item.owner, o->owner, 32);
+	item.epoch = o->epoch;
+	item.expires = o->expires;
+	item.bytes = o->bytes;
+	if (delegated) {
+		rc = xg_recipient_key(ctx, p, sk, o->node->pub, &item, key);
+		if (rc)
+			return rc;
+		request[0] = XG_DEPUTY_GET;
+		memcpy(request + 81, o->owner, 32);
+	}
+	rc = xp_connect_session(&s, p, o->node, sk);
+	if (rc) {
+		xf_wipe(key, sizeof(key));
+		return rc;
+	}
+	xf_public(recipient, sk);
+	rc = partial_open(&tmp, ctx, p, o, recipient, sealed);
+	if (rc)
+		goto out;
+	if (fstat(tmp.fd, &sb) || sb.st_size < 0) {
+		rc = 7;
+		goto out;
+	}
+	total = (uint64_t)sb.st_size;
+	if (total > o->bytes + 256ULL * 1024 * 1024) {
+		rc = 6;
+		discard = 1;
+		goto out;
+	}
+	memcpy(request + 1, o->share, 16);
+	memcpy(request + 17, o->version, 16);
+	be64(request + 33, o->epoch);
+	be64(request + 41, total);
+	if (prefix_hash(tmp.fd, total, request + 49)) {
+		rc = 7;
+		goto out;
+	}
+	if (xp_send(&s, request, delegated ? 113 : 81) || xp_recv(&s, frame, sizeof(frame), &n)) {
+		rc = 6;
+		goto out;
+	}
+	if (n == 1 && frame[0] == DENIED) {
+		rc = 5;
+		discard = 1;
+		goto out;
+	}
+	if (delegated) {
+		if (n != 9 || frame[0] != XG_NO_KEY) {
+			rc = 6;
+			goto out;
+		}
+		accepted = from_be(frame + 1);
+	} else {
+		if (n != 73 || frame[0] != KEY) {
+			rc = 6;
+			goto out;
+		}
+		memcpy(item.digest, frame + 41, 32);
+		accepted = from_be(frame + 33);
+		memcpy(key, frame + 1, 32);
+		xf_wipe(frame + 1, 32);
+	}
+	if (accepted && accepted != total) {
+		rc = 6;
+		goto out;
+	}
+	if (!accepted && (ftruncate(tmp.fd, 0) || lseek(tmp.fd, 0, SEEK_SET) < 0)) {
+		rc = 7;
+		goto out;
+	}
+	total = accepted;
+	for (;;) {
+		if (xp_recv(&s, frame, sizeof(frame), &n) || !n) {
+			rc = 6;
+			goto out;
+		}
+		if (n == 1 && frame[0] == DENIED) {
+			rc = 5;
+			discard = 1;
+			goto out;
+		}
+		if (n == 1 && frame[0] == COMPLETE)
+			break;
+		if (n < 2 || frame[0] != DATA) {
+			rc = 6;
+			goto out;
+		}
+		total += n - 1;
+		if (total > o->bytes + 256ULL * 1024 * 1024) {
+			rc = 6;
+			discard = 1;
+			goto out;
+		}
+		if (write_fd(tmp.fd, frame + 1, n - 1)) {
+			rc = 7;
+			goto out;
+		}
+	}
+	if (fsync(tmp.fd) || lseek(tmp.fd, 0, SEEK_SET) < 0) {
+		rc = 7;
+		goto out;
+	}
+	rc = xv_receive(ctx, o->owner, &item, key, tmp.fd, sealed, guard, arg);
+	discard = !rc || rc == 5 || rc == 6;
+out:
+	partial_close(&tmp, discard);
+	xf_wipe(key, 32);
+	xf_wipe(frame, sizeof(frame));
+	xp_disconnect(&s);
+	return rc;
+}
+static int choose(const struct xp_profile *p, const unsigned *counts)
+{
+	char line[48], *end, hex[65];
+	long n;
+	unsigned indices[XP_MAX_PEERS], choices = 0;
+	for (size_t i = 0; i < p->count; i++)
+		if (counts[i])
+			indices[choices++] = (unsigned)i;
+	if (choices == 1)
+		return (int)indices[0];
+	if (!choices || !isatty(STDIN_FILENO))
+		return -1;
+	for (unsigned j = 0; j < choices; j++) {
+		const struct xp_node *node = &p->nodes[indices[j]];
+		xp_hex(node->pub, 32, hex);
+		fprintf(stderr, "%u  %s  %s  %s  (%u)\n", j + 1, node->alias, node->endpoint, hex, counts[indices[j]]);
+	}
+	fputs("Select source number: ", stderr);
+	if (!fgets(line, sizeof(line), stdin))
+		return -1;
+	errno = 0;
+	n = strtol(line, &end, 10);
+	if (errno || end == line || (*end && *end != '\n') || n < 1 || n > (long)choices)
+		return -1;
+	return (int)indices[n - 1];
+}
+struct forgotten_id {
+	unsigned char owner[32], share[16], version[16];
+	uint64_t epoch;
+};
+struct known_state {
+	const struct offers *set;
+	const struct xp_profile *profile;
+	const unsigned char *status;
+	const char *dir, *file;
+	struct forgotten_id *forget;
+	size_t n, cap, local_count;
+	struct xv_item local;
+	int missing, exact;
+};
+static int check_sub(const struct xv_item *item, void *opaque)
+{
+	struct known_state *k = opaque;
+	struct offer o = { 0 };
+	size_t j;
+	unsigned char state = 0;
+	if (!item->received)
+		return 0;
+	for (j = 0; j < k->profile->count; j++)
+		if (!memcmp(k->profile->nodes[j].pub, item->owner, 32))
+			state = k->status[j];
+	if (!state)
+		return 0;
+	o.path = (char *)item->path;
+	o.kind = item->kind;
+	if (!matches(&o, k->dir, k->file))
+		return 0;
+	if (state == 2) {
+		if (k->file || k->dir) {
+			int exact = k->dir && !strcmp(k->dir, item->path);
+			if (exact && !k->exact) {
+				k->local_count = 0;
+				k->exact = 1;
+			}
+			if (exact || !k->exact) {
+				k->local = *item;
+				k->local_count++;
+			}
+		}
+	} else {
+		int current = 0;
+		/* Only a complete list from the ACTUAL owner can retire a
+		 * previous grant. A response from a deputy has no such power. */
+		for (j = 0; j < k->set->n; j++) {
+			const struct offer *remote = k->set->v + j;
+			if (!memcmp(item->owner, remote->node->pub, 32) &&
+			    !memcmp(remote->owner, item->owner, 32) && !memcmp(item->share, remote->share, 16) &&
+			    !memcmp(item->version, remote->version, 16) && remote->epoch == item->epoch) {
+				current = 1;
+				break;
+			}
+		}
+		if (!current) {
+			int superseded = 0;
+			for (j = 0; j < k->set->n; j++) {
+				const struct offer *remote = k->set->v + j;
+				if (!memcmp(item->owner, remote->node->pub, 32) &&
+				    !memcmp(remote->owner, item->owner, 32) && !memcmp(item->share, remote->share, 16)) {
+					superseded = 1;
+					break;
+				}
+			}
+			/* Keep the old baseline for three-way conflict detection
+			 * while the owner is still publishing a newer version. */
+			if (!superseded) {
+				struct forgotten_id *id;
+				if (k->n == k->cap) {
+					size_t cap = k->cap ? k->cap * 2 : 16;
+					if (cap > 200000)
+						return 7;
+					id = realloc(k->forget, cap * sizeof(*id));
+					if (!id)
+						return 7;
+					k->forget = id;
+					k->cap = cap;
+				}
+				id = k->forget + k->n++;
+				memcpy(id->owner, item->owner, 32);
+				memcpy(id->share, item->share, 16);
+				memcpy(id->version, item->version, 16);
+				id->epoch = item->epoch;
+			}
+		}
+	}
+	for (j = 0; j < k->set->n; j++)
+		if (!memcmp(item->share, k->set->v[j].share, 16) &&
+		    !memcmp(item->owner, k->set->v[j].owner, 32))
+			return 0;
+	k->missing = 1;
+	return 0;
+}
+int xp_fetch(const struct xv_ctx *ctx, const char *host, const char *dir, const char *file,
+	     int list_only, int json, int sealed, xv_guard guard, void *arg)
+{
+	struct xp_profile p;
+	struct offers set = { 0 };
+	unsigned char status[XP_MAX_PEERS] = { 0 };
+	struct known_state known = { .set = &set, .profile = &p, .status = status, .dir = dir, .file = file };
+	unsigned char sk[32] = { 0 };
+	unsigned counts[XP_MAX_PEERS] = { 0 };
+	size_t matches_count = 0;
+	int rc = xp_load_profile(&p), network_error = 0, attempted = 0, source = -1, exact = 0;
+	if (rc || !ctx || strcmp(ctx->root, p.root))
+		return 4;
+	if ((dir && file) || (dir && !xv_path_ok(dir)) || (file && !xv_path_ok(file)))
+		return 2;
+	if (xp_load_secret(sk))
+		return 4;
+	xp_lan_resolve(&p, sk);
+	if (host) {
+		unsigned candidates = 0;
+		for (size_t i = 0; i < p.count; i++)
+			if (match_host(p.nodes + i, host))
+				candidates++;
+		if (candidates > 1) {
+			rc = 8;
+			goto out;
+		}
+	}
+	for (size_t i = 0; i < p.count; i++) {
+		if (!match_host(p.nodes + i, host))
+			continue;
+		attempted++;
+		rc = query_list(&set, &p, p.nodes + i, sk);
+		status[i] = rc == 5 ? 2 : !rc;
+		if (rc) {
+			network_error = rc;
+			if (rc != 5)
+				goto out;
+		}
+	}
+	rc = 0;
+	if (host && !attempted) {
+		rc = 5;
+		goto out;
+	}
+	rc = xv_list(ctx, NULL, check_sub, &known);
+	for (size_t i = 0; !rc && i < known.n; i++) {
+		struct forgotten_id *id = known.forget + i;
+		rc = xv_forget(ctx, id->owner, id->share, id->version, id->epoch);
+	}
+	if (rc)
+		goto out;
+	if (list_only) {
+		if (json)
+			putchar('[');
+		for (size_t j = 0; j < set.n; j++) {
+			const struct offer *o = set.v + j;
+			if (json) {
+				if (j)
+					putchar(',');
+				fputs("{\"host\":", stdout);
+				json_string(o->node->alias);
+				fputs(",\"path\":", stdout);
+				json_string(o->path);
+				printf(",\"kind\":\"%c\",\"bytes\":%" PRIu64 "}", o->kind, o->bytes);
+			} else
+				printf("%s\t%c\t%s\n", o->node->alias, o->kind, o->path);
+		}
+		if (json)
+			puts("]");
+		if (network_error && !set.n)
+			rc = network_error;
+		goto out;
+	}
+	if (!host && !dir && !file && known.missing) {
+		rc = 5;
+		goto out;
+	}
+	for (size_t i = 0; i < set.n; i++)
+		if (dir && set.v[i].kind == 'd' && !strcmp(set.v[i].path, dir))
+			exact = 1;
+	for (size_t j = 0; j < set.n; j++) {
+		struct offer *o = set.v + j;
+		if (matches(o, dir, file) && (!exact || !strcmp(o->path, dir))) {
+			counts[o->node - p.nodes]++;
+			matches_count++;
+		}
+	}
+	if (!matches_count) {
+		if ((dir || file) && known.local_count) {
+			if (known.local_count != 1)
+				rc = 8;
+			else {
+				rc = xv_restore_mode(ctx, &known.local, sealed, guard, arg);
+				if (!rc)
+					fputs("xfile: used the previously authorized local cache (owner offline)\n", stderr);
+			}
+		} else
+			rc = (dir || file || host || network_error) ? 5 : 0;
+		goto out;
+	}
+	source = choose(&p, counts);
+	if (source < 0 || ((dir || file) && counts[source] > 1)) {
+		rc = 8;
+		goto out;
+	}
+	for (size_t j = 0; j < set.n; j++) {
+		struct offer *o = set.v + j;
+		if (o->node == p.nodes + source && matches(o, dir, file) && (!exact || !strcmp(o->path, dir))) {
+			rc = get_offer(ctx, &p, o, sk, sealed, guard, arg);
+			if (rc)
+				goto out;
+		}
+	}
+out:
+	for (size_t i = 0; i < set.n; i++)
+		free(set.v[i].path);
+	free(known.forget);
+	free(set.v);
+	xf_wipe(sk, 32);
+	return rc;
+}

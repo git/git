@@ -1,0 +1,12 @@
+#ifndef XF_PEER_H
+#define XF_PEER_H
+#include "xfvault.h"
+int xp_gc_parts(const struct xv_ctx *, int discard_all);
+int xp_wrap(unsigned char out[32]);
+int xp_peer_key(const char *alias, unsigned char out[32]);
+int xp_check_root(const char *root);
+int xp_service(const struct xv_ctx *ctx, int argc, const char **argv);
+int xp_fetch(const struct xv_ctx *ctx, const char *host, const char *dir, const char *file,
+	     int list_only, int json, int sealed_only, xv_guard guard, void *opaque);
+int xp_workspace(const char *root,unsigned char out[16]);
+#endif
