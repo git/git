@@ -137,7 +137,7 @@ int xp_relay_can_multiplex(const char *ep)
 	int fd = -1, ok = 0;
 	if (!strncmp(ep, "relay:", 6) && strlen(ep + 6) < sizeof(addr) - 4 && !read_key(key)) {
 		memcpy(addr, "tcp:", 4);
-		strcpy(addr + 4, ep + 6);
+		memcpy(addr + 4, ep + 6, strlen(ep + 6) + 1);
 		fd = xp_socket_open(addr, 0);
 		if (fd >= 0 && !timeout_fd(fd, 1))
 			ok = authenticate(fd, key, 0, RELAY_PROBE) == RELAY_PROBE;
@@ -251,6 +251,13 @@ static void pop_wait(struct relay_queue *q)
 	memmove(q->wait, q->wait + 1, q->count * sizeof(q->wait[0]));
 }
 
+static void start_pair(int pair[2])
+{
+	unsigned char ack = 0xa1;
+	if (!transfer(pair[0], &ack, 1, 1) && !transfer(pair[1], &ack, 1, 1))
+		pump(pair);
+}
+
 #ifndef NO_PTHREADS
 /* Stable per-process slots. Pump threads own their descriptor pair. */
 struct relay_task {
@@ -264,7 +271,7 @@ static pthread_cond_t drained = PTHREAD_COND_INITIALIZER;
 static void *pump_worker(void *arg)
 {
 	struct relay_task *t = arg;
-	pump(t->fd);
+	start_pair(t->fd);
 	pthread_mutex_lock(&tasks_lock);
 	close(t->fd[0]);
 	close(t->fd[1]);
@@ -279,38 +286,38 @@ static void *pump_worker(void *arg)
  * A previous relay or peer sees the same two-nonce handshake and wire bytes. */
 static void pair_streams(int a, int b)
 {
-	unsigned char ack = 0xa1;
-	if (!transfer(a, &ack, 1, 1) && !transfer(b, &ack, 1, 1)) {
 #ifndef NO_PTHREADS
-		pthread_attr_t attr;
-		unsigned i;
-		if (!pthread_attr_init(&attr)) {
-			if (!pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED)) {
-				pthread_mutex_lock(&tasks_lock);
-				for (i = 0; i < RELAY_CAPACITY; i++) {
-					pthread_t thread;
-					if (tasks[i].active)
-						continue;
-					tasks[i].fd[0] = a;
-					tasks[i].fd[1] = b;
-					tasks[i].active = 1;
-					if (!pthread_create(&thread, &attr, pump_worker, &tasks[i])) {
-						pthread_mutex_unlock(&tasks_lock);
-						pthread_attr_destroy(&attr);
-						return;
-					}
-					tasks[i].active = 0;
-					break;
-				}
-				pthread_mutex_unlock(&tasks_lock);
-			}
-			pthread_attr_destroy(&attr);
-		}
-#else
-		int pair[2] = { a, b };
-		pump(pair);
-#endif
+	pthread_attr_t attr;
+	unsigned i;
+	if (pthread_attr_init(&attr))
+		goto close_pair;
+	if (pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED)) {
+		pthread_attr_destroy(&attr);
+		goto close_pair;
 	}
+	pthread_mutex_lock(&tasks_lock);
+	for (i = 0; i < RELAY_CAPACITY; i++) {
+		pthread_t thread;
+		if (tasks[i].active)
+			continue;
+		tasks[i].fd[0] = a;
+		tasks[i].fd[1] = b;
+		tasks[i].active = 1;
+		if (!pthread_create(&thread, &attr, pump_worker, &tasks[i])) {
+			pthread_mutex_unlock(&tasks_lock);
+			pthread_attr_destroy(&attr);
+			return;
+		}
+		tasks[i].active = 0;
+		break;
+	}
+	pthread_mutex_unlock(&tasks_lock);
+	pthread_attr_destroy(&attr);
+close_pair:
+#else
+	int pair[2] = { a, b };
+	start_pair(pair);
+#endif
 	close(a);
 	close(b);
 }

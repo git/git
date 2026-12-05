@@ -12,6 +12,7 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <ifaddrs.h>
 #include <poll.h>
 #include <fcntl.h>
