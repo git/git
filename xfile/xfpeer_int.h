@@ -34,6 +34,5 @@ int xp_ident(int init);
 int xp_config(const char *path, int save);
 int xp_home(char out[XV_PATH]);
 int xp_decode_hex(const char *, unsigned char *, size_t);
-void xp_hex(const unsigned char *, size_t, char *);
 int xp_endpoint(const char *value, char *host, size_t hostcap, char port[6]);
 #endif

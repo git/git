@@ -7,6 +7,9 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#ifndef NO_PTHREADS
+#include <pthread.h>
+#endif
 
 #define LEASE_SECONDS 300
 #define LEASE_SLOTS   256
@@ -127,8 +130,26 @@ struct lease {
 	struct lease_scope scope;
 	uint64_t monotonic_end, wall_end, checked;
 };
-static struct lease leases[LEASE_SLOTS];
-static unsigned next_slot;
+#define LEASE_GROUPS 16
+struct lease_group {
+	struct lease entries[LEASE_SLOTS / LEASE_GROUPS];
+	unsigned next_slot;
+#ifndef NO_PTHREADS
+	pthread_mutex_t gate;
+#endif
+};
+static struct lease_group groups[LEASE_GROUPS];
+#ifndef NO_PTHREADS
+static pthread_once_t once = PTHREAD_ONCE_INIT;
+static int init_error;
+static void init_groups(void)
+{
+	size_t i;
+	for (i = 0; i < LEASE_GROUPS; i++)
+		if (pthread_mutex_init(&groups[i].gate, NULL))
+			init_error = 1;
+}
+#endif
 
 static uint64_t monotonic_seconds(void)
 {
@@ -143,7 +164,7 @@ static uint64_t monotonic_seconds(void)
 	return (uint64_t)t.tv_sec;
 }
 
-int xg_authorize(const struct xp_profile *p, const unsigned char sk[32],
+static int authorize_locked(struct lease_group *group, const struct xp_profile *p, const unsigned char sk[32],
 		 const unsigned char recipient[32], const struct xv_item *item, int force)
 {
 	struct lease_scope scope;
@@ -164,10 +185,10 @@ int xg_authorize(const struct xp_profile *p, const unsigned char sk[32],
 	xf_sha256(sk, 32, scope.delegate);
 	memcpy(scope.recipient, recipient, 32);
 	tuple(scope.id, item);
-	for (i = 0; i < LEASE_SLOTS; i++) {
-		if (!leases[i].monotonic_end || memcmp(&leases[i].scope, &scope, sizeof(scope)))
+	for (i = 0; i < LEASE_SLOTS / LEASE_GROUPS; i++) {
+		if (!group->entries[i].monotonic_end || memcmp(&group->entries[i].scope, &scope, sizeof(scope)))
 			continue;
-		cached = leases + i;
+		cached = group->entries + i;
 		if (cached->monotonic_end <= ticks || cached->wall_end <= (uint64_t)now) {
 			memset(cached, 0, sizeof(*cached));
 			cached = NULL;
@@ -209,7 +230,7 @@ int xg_authorize(const struct xp_profile *p, const unsigned char sk[32],
 	if (monotonic_seconds() >= ticks + (deadline - (uint64_t)now) || time(NULL) >= (time_t)deadline)
 		return 5;
 	if (!cached)
-		cached = leases + (next_slot++ % LEASE_SLOTS);
+		cached = group->entries + (group->next_slot++ % (LEASE_SLOTS / LEASE_GROUPS));
 	cached->scope = scope;
 	cached->wall_end = deadline;
 	cached->monotonic_end = ticks + deadline - (uint64_t)now;
@@ -217,6 +238,37 @@ int xg_authorize(const struct xp_profile *p, const unsigned char sk[32],
 	return 0;
 }
 
+/* Serialize approvals and denials for a scope; unrelated shards never wait for
+ * this owner's network. No cache entry pointer crosses the shard boundary. */
+int xg_authorize(const struct xp_profile *p, const unsigned char sk[32],
+		 const unsigned char recipient[32], const struct xv_item *item, int force)
+{
+	unsigned index = (recipient[0] ^ item->share[0] ^ item->owner[0]) % LEASE_GROUPS;
+	struct lease_group *group = groups + index;
+	int rc;
+#ifndef NO_PTHREADS
+	if (pthread_once(&once, init_groups) || init_error || pthread_mutex_lock(&group->gate))
+		return 5;
+#endif
+	rc = authorize_locked(group, p, sk, recipient, item, force);
+#ifndef NO_PTHREADS
+	pthread_mutex_unlock(&group->gate);
+#endif
+	return rc;
+}
+/* The owner's permit and the serving device's own subscription are both
+ * live. An already-open immutable descriptor cannot bypass local withdrawal. */
+int xg_may_send(const struct xv_ctx *ctx, const struct xp_profile *p, const unsigned char sk[32],
+		const unsigned char recipient[32], const struct xv_item *item, int force)
+{
+	int fd = -1;
+	int rc = xg_authorize(p, sk, recipient, item, force);
+	if (!rc)
+		rc = xv_cached(ctx, item->owner, item->share, item->version, item->epoch, &fd, NULL);
+	if (fd >= 0)
+		close(fd);
+	return rc;
+}
 int xg_recipient_key(const struct xv_ctx *ctx, const struct xp_profile *profile,
 		     const unsigned char sk[32], const unsigned char delegate[32],
 		     struct xv_item *item, unsigned char key[32])

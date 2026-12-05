@@ -23,6 +23,22 @@ struct xv_item {
 };
 typedef int (*xv_cb)(const struct xv_item *, void *);
 typedef int (*xv_guard)(const char *path, char kind, void *);
+struct xv_event {
+	uint64_t sequence, timestamp, epoch;
+	char operation[24], path[XV_PATH];
+	unsigned char share[16], version[16];
+	unsigned recipients, delegates, changes;
+	unsigned char acl[XV_ACL][32], via[XV_ACL][32];
+};
+#define XV_AUDIT_CONTENT   1U
+#define XV_AUDIT_ACL	   2U
+#define XV_AUDIT_DELEGATES 4U
+#define XV_AUDIT_TTL	   8U
+#define XV_AUDIT_APPLIED   16U
+#define XV_AUDIT_REMOVED   32U
+typedef int (*xv_event_cb)(const struct xv_event *, void *);
+int xv_audit(const struct xv_ctx *, xv_event_cb, void *);
+int xv_stored_path_ok(const char *);
 int xv_path_ok(const char *path);
 int xv_begin_transfer(struct xv_ctx *, struct xv_transfer *);
 int xv_can_apply(const struct xv_ctx *, const char *path);
@@ -60,6 +76,7 @@ int xv_export(const struct xv_ctx *, const unsigned char recipient[32],
  * authenticated session. 'guard' installs and verifies the Git protections. */
 int xv_forget(const struct xv_ctx *, const unsigned char owner[32], const unsigned char share[16],
 	      const unsigned char version[16], uint64_t epoch);
+int xv_apply_cached(const struct xv_ctx *, const struct xv_item *, int sealed, xv_guard, void *);
 int xv_restore_mode(const struct xv_ctx *, const struct xv_item *, int sealed, xv_guard, void *);
 int xv_restore(const struct xv_ctx *, const struct xv_item *, xv_guard, void *);
 int xv_receive(const struct xv_ctx *, const unsigned char owner[32], const struct xv_item *,

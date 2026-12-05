@@ -1,11 +1,16 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /* Per-worktree encrypted item store. All record and object names are random
  * identifiers. Private metadata is authenticated under the caller's wrap key. */
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+# define _DARWIN_C_SOURCE 1
+#endif
 #ifndef _GNU_SOURCE
 # define _GNU_SOURCE
 #endif
 #include "xfvault.h"
 #include "xfcrypto.h"
+#include "xfunicode.h"
+#include "xfaudit.h"
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/file.h>
@@ -127,7 +132,7 @@ static int newname(char name[36], char type)
 	objname(name, type, id);
 	return 0;
 }
-static int component_ok(const unsigned char *s, size_t n)
+static int legacy_component_ok(const unsigned char *s, size_t n)
 {
 	size_t i;
 	if (!n || n > 255 || s[n - 1] == '.' || s[n - 1] == ' ' ||
@@ -165,7 +170,7 @@ static int component_ok(const unsigned char *s, size_t n)
 	}
 	return 1;
 }
-int xv_path_ok(const char *path)
+static int path_ok(const char *path, int legacy)
 {
 	const char *s = path, *end;
 	unsigned depth = 0;
@@ -175,21 +180,32 @@ int xv_path_ok(const char *path)
 		if (++depth > 128)
 			return 0;
 		end = strchr(s, '/');
-		if (!component_ok((const unsigned char *)s, end ? (size_t)(end - s) : strlen(s)))
+		if (!xfu_valid_component(s, end ? (size_t)(end - s) : strlen(s)) &&
+		    !(legacy && legacy_component_ok((const unsigned char *)s, end ? (size_t)(end - s) : strlen(s))))
 			return 0;
 		if (!end)
 			return 1;
 		s = end + 1;
 	}
 }
-/* Reject spelling aliases even on a case-sensitive checkout. A sibling whose
- * Unicode normalization we cannot establish makes creation ambiguous; retain
- * all existing names and require the user to choose a clean destination. */
+int xv_path_ok(const char *path)
+{
+	return path_ok(path, 0);
+}
+int xv_stored_path_ok(const char *path)
+{
+	return path_ok(path, 1);
+}
+
+/* Authenticated old records remain listable and removable even if their names
+ * are now excluded by stronger device-name rules. New capture/application
+ * always validates the current rules. */
 static int no_sibling_alias(int dir, const char *component)
 {
 	DIR *d;
 	struct dirent *e;
 	int fd = openat(dir, ".", DIRFLAGS), rc = 0;
+	unsigned matches = 0;
 	if (fd < 0)
 		return -1;
 	d = fdopendir(fd);
@@ -198,8 +214,7 @@ static int no_sibling_alias(int dir, const char *component)
 		return -1;
 	}
 	for (;;) {
-		const unsigned char *s;
-		size_t n;
+		struct stat requested, actual;
 		errno = 0;
 		e = readdir(d);
 		if (!e) {
@@ -207,24 +222,20 @@ static int no_sibling_alias(int dir, const char *component)
 				rc = -1;
 			break;
 		}
+		if (!xfu_disk_alias(e->d_name, component))
+			continue;
+		if (++matches != 1) {
+			rc = -1;
+			break;
+		}
 		if (!strcmp(e->d_name, component))
 			continue;
-		s = (const unsigned char *)e->d_name;
-		n = strlen(e->d_name);
-		if (!strcasecmp(e->d_name, component)) {
-			rc = -1;
-			break;
-		}
-		while (*s && *s < 128)
-			s++;
-		if (*s && !component_ok((const unsigned char *)e->d_name, n)) {
-			rc = -1;
-			break;
-		}
-		/* Win32 normalization removes trailing ASCII spaces and dots. */
-		while (n && (e->d_name[n - 1] == '.' || e->d_name[n - 1] == ' '))
-			n--;
-		if (n == strlen(component) && !strncasecmp(e->d_name, component, n)) {
+		/* A normalizing filesystem may return an equivalent spelling
+		 * even for a just-created name. Accept only one matching inode
+		 * which the filesystem itself resolves using the requested name. */
+		if (fstatat(dir, component, &requested, AT_SYMLINK_NOFOLLOW) ||
+		    fstatat(dir, e->d_name, &actual, AT_SYMLINK_NOFOLLOW) ||
+		    requested.st_dev != actual.st_dev || requested.st_ino != actual.st_ino) {
 			rc = -1;
 			break;
 		}
@@ -275,6 +286,7 @@ static int parent_at(int root, const char *path, int create, char leaf[256])
 	return cur;
 }
 static int recover_pending(struct locked *l);
+static int audit_replay(struct locked *l);
 static int enter(struct locked *l, const struct xv_ctx *c, int write_lock)
 {
 	struct stat st;
@@ -292,7 +304,9 @@ static int enter(struct locked *l, const struct xv_ctx *c, int write_lock)
 	if (flock(l->lock, write_lock ? LOCK_EX : LOCK_SH))
 		goto fail;
 	if (write_lock) {
-		int rc = recover_pending(l);
+		int rc = audit_replay(l);
+		if (!rc)
+			rc = recover_pending(l);
 		if (rc) {
 			close(l->lock);
 			close(l->dir);
@@ -359,7 +373,8 @@ int xv_can_apply(const struct xv_ctx *c, const char *path)
 		*next = 0;
 		child = openat(fd, p, DIRFLAGS);
 		if (child < 0) {
-			if (errno != ENOENT) rc = 3;
+			if (errno != ENOENT)
+				rc = 3;
 			break;
 		}
 		close(fd);
@@ -464,7 +479,7 @@ static int decode_record(struct record *r, const unsigned char *p, size_t n)
 		p += r->nvia * 32;
 	}
 	if ((size_t)(end - p) > XV_PATH || end[-1] || memchr(p, 0, (size_t)(end - p - 1)) ||
-	    !xv_path_ok((const char *)p))
+	    !xv_stored_path_ok((const char *)p))
 		return 6;
 	memcpy(r->item.path, p, (size_t)(end - p));
 	return 0;
@@ -497,10 +512,6 @@ out:
 	xf_wipe(buf, sizeof(buf));
 	return rc;
 }
-static int put_record(struct locked *l, const struct record *r)
-{
-	return put_named(l, r, 'm');
-}
 static int get_record(struct locked *l, const char *name, struct record *r)
 {
 	unsigned char buf[XV_META], salt[32], key[32], tag[16], nonce[12] = { 0 };
@@ -529,6 +540,120 @@ out:
 	xf_wipe(buf, sizeof(buf));
 	return rc;
 }
+static void record_digest(const struct record *r, unsigned char out[32])
+{
+	unsigned char buf[XV_META];
+	size_t len = encode_record(r, buf);
+	xf_sha256(buf, len, out);
+	xf_wipe(buf, len);
+}
+static int audit_probe(void *arg, unsigned char mode, const struct xv_event *event,
+		       unsigned char digest[32], int *present)
+{
+	struct locked *l = arg;
+	char name[36];
+	if (mode == 'G') {
+		struct stat st;
+		objname(name, 'v', event->version);
+		*present = !fstatat(l->dir, name, &st, AT_SYMLINK_NOFOLLOW);
+		return *present || errno == ENOENT ? 0 : 7;
+	} else {
+		struct record r;
+		int rc;
+		objname(name, 'm', event->share);
+		rc = get_record(l, name, &r);
+		*present = !rc;
+		if (!rc)
+			record_digest(&r, digest);
+		xf_wipe(&r, sizeof(r));
+		return rc == 5 ? 0 : rc;
+	}
+}
+static int audit_replay(struct locked *l)
+{
+	return xfa_recover(l->dir, l->ctx->wrap, audit_probe, l);
+}
+static int audit_begin(struct locked *l, const struct record *r, const char *operation,
+		       unsigned char mode, unsigned changes, const unsigned char desired[32])
+{
+	struct xv_event e;
+	int rc;
+	memset(&e, 0, sizeof(e));
+	memcpy(e.operation, operation, strlen(operation) + 1);
+	memcpy(e.path, r->item.path, strlen(r->item.path) + 1);
+	memcpy(e.share, r->item.share, 16);
+	memcpy(e.version, r->item.version, 16);
+	e.epoch = r->item.epoch;
+	e.changes = changes;
+	e.recipients = r->n;
+	e.delegates = r->nvia;
+	memcpy(e.acl, r->acl, r->n * 32);
+	memcpy(e.via, r->via, r->nvia * 32);
+	rc = xfa_prepare(l->dir, l->ctx->wrap, mode, desired, &e);
+	xf_wipe(&e, sizeof(e));
+	return rc;
+}
+static int put_record(struct locked *l, const struct record *r)
+{
+	struct record old;
+	char name[36];
+	unsigned char desired[32], before[32];
+	unsigned changes = 0;
+	int rc, exists;
+	const char *operation;
+	objname(name, 'm', r->item.share);
+	rc = get_record(l, name, &old);
+	exists = !rc;
+	if (rc && rc != 5)
+		goto out;
+	record_digest(r, desired);
+	if (exists) {
+		record_digest(&old, before);
+		if (!memcmp(desired, before, 32)) {
+			rc = 0;
+			goto out;
+		}
+	}
+	if (!exists || memcmp(old.item.version, r->item.version, 16))
+		changes |= XV_AUDIT_CONTENT;
+	if ((!exists && r->n) || (exists && (old.n != r->n || memcmp(old.acl, r->acl, r->n * 32))))
+		changes |= XV_AUDIT_ACL;
+	if ((!exists && r->nvia) || (exists && (old.nvia != r->nvia || memcmp(old.via, r->via, r->nvia * 32))))
+		changes |= XV_AUDIT_DELEGATES;
+	if ((!exists && r->item.expires) || (exists && old.item.expires != r->item.expires))
+		changes |= XV_AUDIT_TTL;
+	if (r->has_applied && (!exists || !old.has_applied || memcmp(old.applied, r->applied, 32)))
+		changes |= XV_AUDIT_APPLIED;
+	if (r->item.received)
+		operation = changes & XV_AUDIT_APPLIED ? "materialize" : "receive-sealed";
+	else if (!exists)
+		operation = "publish";
+	else
+		operation = changes & XV_AUDIT_CONTENT ? "publish-version" : "change-policy";
+	rc = audit_begin(l, r, operation, 'M', changes, desired);
+	if (!rc) {
+		int mutated = put_named(l, r, 'm');
+		rc = audit_replay(l);
+		if (!rc)
+			rc = mutated;
+	}
+out:
+	xf_wipe(&old, sizeof(old));
+	xf_wipe(before, sizeof(before));
+	xf_wipe(desired, sizeof(desired));
+	return rc;
+}
+int xv_audit(const struct xv_ctx *c, xv_event_cb fn, void *arg)
+{
+	struct locked l;
+	int rc = enter(&l, c, 1);
+	if (!rc) {
+		rc = xfa_read(l.dir, c->wrap, fn, arg);
+		leave(&l);
+	}
+	return rc;
+}
+
 static int valid_name(const char *s, char type)
 {
 	return strlen(s) == 34 && s[0] == type && s[1] == '-' && strspn(s + 2, "0123456789abcdef") == 32;
@@ -602,11 +727,6 @@ int xv_list(const struct xv_ctx *c, const unsigned char *peer, xv_cb fn, void *a
 	leave(&l);
 	return rc;
 }
-static int path_overlap(const char *a, const char *b)
-{
-	size_t al = strlen(a), bl = strlen(b), n = al < bl ? al : bl;
-	return !strncasecmp(a, b, n) && (al == bl || (al < n + 1 ? b[n] : a[n]) == '/');
-}
 struct lookup {
 	const char *path;
 	struct record *out;
@@ -622,7 +742,7 @@ static int lookup_record(struct locked *l, const char *name, struct record *r, v
 			return 6;
 		*a->out = *r;
 		a->found = 1;
-	} else if (path_overlap(a->path, r->item.path))
+	} else if (xfu_overlap(a->path, r->item.path))
 		a->overlap = 1;
 	return 0;
 }
@@ -816,19 +936,31 @@ static void frame_params(struct stream *s, unsigned char type, uint32_t n, unsig
 	memset(nonce, 0, 4);
 	put64(nonce + 4, s->seq++);
 }
-static void hash_frame(struct stream *s, unsigned char type, uint32_t n)
+static int hash_frame(struct stream *s, unsigned char type, uint32_t n)
 {
 	unsigned char h[5];
 	h[0] = type;
-	put32(h + 1, n);
-	xf_sha256_update(&s->sha, h, 5);
-	xf_sha256_update(&s->sha, s->buf, n);
+	if (type == 'E') {
+		unsigned char normalized[XV_PATH * 4];
+		size_t bytes;
+		if (n < 10 || xfu_nfd_path(s->buf + 10, n - 10, normalized, sizeof(normalized), &bytes))
+			return 6;
+		put32(h + 1, (uint32_t)(10 + bytes));
+		xf_sha256_update(&s->sha, h, 5);
+		xf_sha256_update(&s->sha, s->buf, 10);
+		xf_sha256_update(&s->sha, normalized, bytes);
+	} else {
+		put32(h + 1, n);
+		xf_sha256_update(&s->sha, h, 5);
+		xf_sha256_update(&s->sha, s->buf, n);
+	}
+	return 0;
 }
 static int emit(struct stream *s, unsigned char type, uint32_t n)
 {
 	unsigned char h[5], ad[50], nonce[12], tag[16];
-	if (type == 'E' || type == 'B')
-		hash_frame(s, type, n);
+	if ((type == 'E' || type == 'B') && hash_frame(s, type, n))
+		return 6;
 	if (s->fd < 0)
 		return 0;
 	h[0] = type;
@@ -859,8 +991,8 @@ static int take_frame(struct stream *s, unsigned char *type, uint32_t *n)
 		cipher_digest(s->buf, *n, tag, s->cipher);
 	if (xf_open(*type == 'B' ? s->dk : s->mk, nonce, ad, sizeof(ad), s->buf, *n, tag, s->buf))
 		return 6;
-	if (*type == 'B' || *type == 'E')
-		hash_frame(s, *type, *n);
+	if ((*type == 'B' || *type == 'E') && hash_frame(s, *type, *n))
+		return 6;
 	return 0;
 }
 struct names {
@@ -869,7 +1001,7 @@ struct names {
 };
 static int compare_name(const void *a, const void *b)
 {
-	return strcasecmp(*(const char *const *)a, *(const char *const *)b);
+	return xfu_cmp_path(*(const char *const *)a, *(const char *const *)b);
 }
 static void free_names(struct names *names)
 {
@@ -904,7 +1036,7 @@ static int child_names(int fd, struct names *names)
 		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
 			continue;
 		n = strlen(e->d_name);
-		if (!component_ok((const unsigned char *)e->d_name, n) ||
+		if (!xfu_valid_component(e->d_name, n) ||
 		    (bytes += n + 1) > XV_MAX_MANIFEST || names->n >= XV_MAX_ITEMS) {
 			rc = 2;
 			break;
@@ -930,7 +1062,7 @@ static int child_names(int fd, struct names *names)
 	if (!rc && names->n > 1) {
 		qsort(names->v, names->n, sizeof(*names->v), compare_name);
 		for (i = 1; i < names->n; i++)
-			if (!strcasecmp(names->v[i - 1], names->v[i])) {
+			if (!xfu_cmp_path(names->v[i - 1], names->v[i])) {
 				rc = 3;
 				break;
 			}
@@ -1267,13 +1399,18 @@ int xv_add(const struct xv_ctx *c, const char *path, const unsigned char (*acl)[
 {
 	return xv_add_via(c, path, acl, n, replace_acl, expires, set_expiry, dry_run, NULL, 0, 0);
 }
-static int erase_record(struct locked *l, const char *name, struct record *r, void *ignored)
+static int erase_as(struct locked *l, const char *name, struct record *r, struct xv_summary *summary, const char *operation)
 {
 	char obj[36];
-	struct xv_summary *summary = ignored;
+	unsigned char absent[32] = { 0 };
+	int deleted, rc = audit_begin(l, r, operation, 'D', XV_AUDIT_REMOVED, absent);
+	if (rc)
+		return rc;
 	objname(obj, 'v', r->item.version);
-	if (unlinkat(l->dir, name, 0) || fsync(l->dir))
-		return 7;
+	deleted = unlinkat(l->dir, name, 0) || fsync(l->dir);
+	rc = audit_replay(l);
+	if (rc || deleted)
+		return rc ? rc : 7;
 	if (unlinkat(l->dir, obj, 0) && errno != ENOENT)
 		return 7;
 	if (summary) {
@@ -1286,13 +1423,17 @@ static int erase_record(struct locked *l, const char *name, struct record *r, vo
 	}
 	return 0;
 }
+static int erase_record(struct locked *l, const char *name, struct record *r, void *summary)
+{
+	return erase_as(l, name, r, summary, r->item.received ? "unsubscribe" : "unpublish");
+}
 int xv_del_report(const struct xv_ctx *c, const char *path, struct xv_summary *summary)
 {
 	struct locked l;
 	struct record r;
 	char name[36];
 	int rc, found = 0;
-	if (!xv_path_ok(path))
+	if (!xv_stored_path_ok(path))
 		return 2;
 	rc = enter(&l, c, 1);
 	if (rc)
@@ -1393,7 +1534,7 @@ struct member {
 };
 static int member_cmp(const void *a, const void *b)
 {
-	return strcasecmp(((const struct member *)a)->path, ((const struct member *)b)->path);
+	return xfu_cmp_path(((const struct member *)a)->path, ((const struct member *)b)->path);
 }
 static int check_tree(struct member *m, size_t n)
 {
@@ -1402,7 +1543,7 @@ static int check_tree(struct member *m, size_t n)
 	for (i = 0; i < n; i++) {
 		char parent[XV_PATH], *slash;
 		struct member key, *match;
-		if (i && !strcasecmp(m[i - 1].path, m[i].path))
+		if (i && !xfu_cmp_path(m[i - 1].path, m[i].path))
 			return 6;
 		if (!*m[i].path)
 			continue;
@@ -1666,11 +1807,11 @@ static int receive_impl(const struct xv_ctx *c, const unsigned char owner[32], c
 	struct record old, r, existing;
 	char tree[36] = { 0 }, pending[36], journal[36], spool[36] = { 0 }, obj[36], meta[36], leaf[256], oldobj[36];
 	int rc, found = 0, root = -1, parent = -1, fd = -1, has = 0, stage_safe = 0, spool_open = 0, swapped = 0;
-	int same = 0, linked = 0, writing_record = 0, journaled = 0, guard_held = 0;
+	int same = 0, linked = 0, writing_record = 0, journaled = 0, guard_held = 0, ready = 0;
 	struct stat st;
 	memset(&r, 0, sizeof(r));
 	memset(&old, 0, sizeof(old));
-	if (!item || !owner || !key || !memchr(item->path, 0, sizeof(item->path)) ||
+	if (!item || !owner || (!require_existing && !key) || !memchr(item->path, 0, sizeof(item->path)) ||
 	    !xv_path_ok(item->path) || item->bytes > XV_MAX_TREE || !item->epoch ||
 	    (item->kind != 'f' && item->kind != 'd') || (!sealed && !guard))
 		return 2;
@@ -1692,7 +1833,10 @@ static int receive_impl(const struct xv_ctx *c, const unsigned char owner[32], c
 		goto out;
 	objname(meta, 'm', item->share);
 	if (require_existing && (!found || !old.item.received || old.item.epoch != item->epoch ||
-				 memcmp(old.item.version, item->version, 16) || timed_out(old.item.expires))) {
+				 memcmp(old.item.version, item->version, 16) || old.item.bytes != item->bytes ||
+				 old.item.kind != item->kind || old.item.expires != item->expires ||
+				 memcmp(old.owner, owner, 32) || memcmp(old.item.share, item->share, 16) ||
+				 timed_out(old.item.expires))) {
 		rc = 5;
 		goto out;
 	}
@@ -1706,7 +1850,7 @@ static int receive_impl(const struct xv_ctx *c, const unsigned char owner[32], c
 			goto out;
 		}
 		same = !memcmp(old.item.version, item->version, 16);
-		if ((old.item.epoch == item->epoch && !same) || (same && memcmp(key, old.key, 32))) {
+		if ((old.item.epoch == item->epoch && !same) || (same && key && memcmp(key, old.key, 32))) {
 			rc = 6;
 			goto out;
 		}
@@ -1724,7 +1868,8 @@ static int receive_impl(const struct xv_ctx *c, const unsigned char owner[32], c
 	r.item.received = 1;
 	memcpy(r.owner, owner, 32);
 	memcpy(r.item.owner, owner, 32);
-	memcpy(r.key, key, 32);
+	if (key)
+		memcpy(r.key, key, 32);
 	objname(obj, 'v', item->version);
 	objname(pending, 'p', item->share);
 	objname(journal, 'j', item->share);
@@ -1732,26 +1877,48 @@ static int receive_impl(const struct xv_ctx *c, const unsigned char owner[32], c
 		rc = 7;
 		goto out;
 	}
-	fd = openat(l.dir, spool, O_EXCL | O_CREAT | O_RDWR | O_CLOEXEC, 0600);
-	if (fd < 0) {
-		rc = 7;
-		goto out;
-	}
-	spool_open = 1;
-	rc = copy_cipher(input_fd, fd, item->bytes);
-	if (rc || fsync(fd) || lseek(fd, 0, SEEK_SET) < 0) {
-		if (!rc)
+	if (require_existing) {
+		fd = openat(l.dir, obj, FILEFLAGS);
+		if (fd < 0) {
+			rc = errno == ENOENT ? 5 : 7;
+			goto out;
+		}
+		if (fstat(fd, &st) || !S_ISREG(st.st_mode)) {
+			rc = 6;
+			goto out;
+		}
+		if (!sealed && old.has_applied && !memcmp(old.applied, old.digest, 32)) {
+			int wt = open(c->root, DIRFLAGS);
+			int dir = wt < 0 ? -1 : parent_at(wt, item->path, 0, leaf);
+			if (dir >= 0) {
+				ready = !fstatat(dir, leaf, &st, AT_SYMLINK_NOFOLLOW);
+				close(dir);
+			}
+			if (wt >= 0)
+				close(wt);
+		}
+	} else {
+		fd = openat(l.dir, spool, O_EXCL | O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+		if (fd < 0) {
 			rc = 7;
-		goto out;
+			goto out;
+		}
+		spool_open = 1;
+		rc = copy_cipher(input_fd, fd, item->bytes);
+		if (rc || fsync(fd) || lseek(fd, 0, SEEK_SET) < 0) {
+			if (!rc)
+				rc = 7;
+			goto out;
+		}
 	}
-	if (!sealed) {
+	if (!sealed && !ready) {
 		if (fstatat(l.dir, tree, &st, AT_SYMLINK_NOFOLLOW) == 0 || errno != ENOENT) {
 			rc = 7;
 			goto out;
 		}
 		stage_safe = 1;
 	}
-	rc = extract(fd, &r, sealed ? -1 : l.dir, tree);
+	rc = extract(fd, &r, (sealed || ready) ? -1 : l.dir, tree);
 	if (rc)
 		goto out;
 	if (memcmp(r.digest, item->digest, 32) || (same && memcmp(r.digest, old.digest, 32))) {
@@ -1762,13 +1929,13 @@ static int receive_impl(const struct xv_ctx *c, const unsigned char owner[32], c
 		rc = 5;
 		goto out;
 	}
-	if (same) {
+	if (!require_existing && same) {
 		if (renameat(l.dir, spool, l.dir, obj) || fsync(l.dir)) {
 			rc = 7;
 			goto out;
 		}
 		spool_open = 0;
-	} else {
+	} else if (!require_existing) {
 		if (linkat(l.dir, spool, l.dir, obj, 0)) {
 			rc = errno == EEXIST ? 6 : 7;
 			goto out;
@@ -1786,6 +1953,10 @@ static int receive_impl(const struct xv_ctx *c, const unsigned char owner[32], c
 			goto out;
 		}
 		has = fstatat(parent, leaf, &st, AT_SYMLINK_NOFOLLOW) == 0;
+		if (ready && !has) {
+			rc = 3;
+			goto out;
+		}
 		if (!has && errno != ENOENT) {
 			rc = 7;
 			goto out;
@@ -1839,6 +2010,10 @@ static int receive_impl(const struct xv_ctx *c, const unsigned char owner[32], c
 		}
 		memcpy(r.applied, r.digest, 32);
 		r.has_applied = 1;
+	}
+	if (require_existing && (sealed || ready)) {
+		rc = 0;
+		goto out;
 	}
 	writing_record = 1;
 	rc = put_record(&l, &r);
@@ -2015,6 +2190,27 @@ static int id_cmp(const void *a, const void *b)
 {
 	return memcmp(a, b, 16);
 }
+static int expire_blob(struct locked *l, const char *unused, struct record *r, void *arg)
+{
+	struct refs *refs = arg;
+	char obj[36];
+	struct stat st;
+	unsigned char absent[32] = { 0 };
+	int rc, removed;
+	(void)unused;
+	if (!timed_out(r->item.expires) ||
+	    (refs->n && bsearch(r->item.version, refs->v, refs->n, 16, id_cmp)))
+		return 0;
+	objname(obj, 'v', r->item.version);
+	if (fstatat(l->dir, obj, &st, AT_SYMLINK_NOFOLLOW))
+		return errno == ENOENT ? 0 : 7;
+	rc = audit_begin(l, r, "expire-gc", 'G', XV_AUDIT_REMOVED, absent);
+	if (rc)
+		return rc;
+	removed = unlinkat(l->dir, obj, 0) || fsync(l->dir);
+	rc = audit_replay(l);
+	return rc ? rc : (removed ? 7 : 0);
+}
 int xv_gc(const struct xv_ctx *c)
 {
 	struct locked l;
@@ -2029,6 +2225,9 @@ int xv_gc(const struct xv_ctx *c)
 		goto out;
 	if (refs.n)
 		qsort(refs.v, refs.n, 16, id_cmp);
+	rc = records(&l, expire_blob, &refs);
+	if (rc)
+		goto out;
 	fd = openat(l.dir, ".", DIRFLAGS);
 	if (fd < 0) {
 		rc = 7;
@@ -2128,37 +2327,17 @@ int xv_receive(const struct xv_ctx *c, const unsigned char owner[32], const stru
 {
 	return receive_impl(c, owner, i, key, input_fd, sealed, guard, data, 0);
 }
+int xv_apply_cached(const struct xv_ctx *c, const struct xv_item *i, int sealed,
+		    xv_guard guard, void *data)
+{
+	if (!i)
+		return 5;
+	return receive_impl(c, i->owner, i, NULL, -1, sealed, guard, data, 1);
+}
+
 int xv_restore_mode(const struct xv_ctx *c, const struct xv_item *i, int sealed, xv_guard guard, void *data)
 {
-	struct locked l;
-	struct record r;
-	unsigned char key[32];
-	char name[36];
-	int fd = -1, rc;
-	if (!i || !i->received)
-		return 5;
-	rc = enter(&l, c, 0);
-	if (rc)
-		return rc;
-	objname(name, 'm', i->share);
-	rc = get_record(&l, name, &r);
-	leave(&l);
-	if (rc)
-		goto out;
-	if (!r.item.received || strcmp(i->path, r.item.path) || r.item.epoch != i->epoch ||
-	    memcmp(i->owner, r.owner, 32) || memcmp(i->version, r.item.version, 16)) {
-		rc = 5;
-		goto out;
-	}
-	rc = xv_cached(c, r.owner, i->share, i->version, i->epoch, &fd, key);
-	if (!rc)
-		rc = receive_impl(c, r.owner, &r.item, key, fd, sealed, guard, data, 1);
-out:
-	if (fd >= 0)
-		close(fd);
-	xf_wipe(key, sizeof(key));
-	xf_wipe(&r, sizeof(r));
-	return rc;
+	return i && i->received ? xv_apply_cached(c, i, sealed, guard, data) : 5;
 }
 
 /* A complete, authenticated publisher inventory can invalidate a formerly
@@ -2176,7 +2355,7 @@ int xv_forget(const struct xv_ctx *c, const unsigned char owner[32], const unsig
 	rc = get_record(&l, name, &r);
 	if (!rc && r.item.received && !memcmp(owner, r.owner, 32) &&
 	    !memcmp(version, r.item.version, 16) && r.item.epoch == epoch)
-		rc = erase_record(&l, name, &r, NULL);
+		rc = erase_as(&l, name, &r, NULL, "owner-withdrawal");
 	if (rc == 5)
 		rc = 0;
 	leave(&l);

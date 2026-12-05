@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-from time import sleep
+from time import monotonic, sleep
 
 from e2e import loopback_port, write_private
 
@@ -47,7 +47,8 @@ def scenario(git, base):
         write_private(cfg,f'workspace {workspace}\nname {name}\nroot {worktree}\nlisten {route}\npeer {other} {keys[other]} {remote}\n'.encode())
         cmd(profile[name], 'xfile--service','config','import','--file',cfg)
     (source/'asset').write_text('private content')
-    (source/'other').write_text('second grant, no automatic selection')
+    other = os.urandom(14 * 1024 * 1024)
+    (source/'other').write_bytes(other)
     for name in ('asset','other'):
         cmd(profile['A'],'-C',source,'xfile','add','--to=B','--',name)
     relay=subprocess.Popen([git,'xfile--service','run','--role=relay',f'--listen={listen}'],env=env)
@@ -71,9 +72,39 @@ def scenario(git, base):
         wrong=base/'wrong-relay-key'; write_private(wrong,os.urandom(32))
         cmd(dict(profile['B'], XFILE_RELAY_KEY_FILE=str(wrong)),'-C',target,'xfile','clone','--host=A','--file=other',rc=5)
         assert not (target/'other').exists()
-        cmd(profile['B'],'-C',target,'xfile','clone','--host=A','--file=other')
-        assert (target/'other').read_text()=='second grant, no automatic selection'
-        print('PASS outbound-only loopback relay; wrong admission key denied; pinned Noise peer')
+        get = subprocess.Popen([str(git),'-C',str(target),'xfile','clone','--host=A','--file=other'],
+                               env=profile['B'], stderr=subprocess.PIPE, text=True)
+        # Observe real client-held stream tokens without acquiring or modifying
+        # any. On platforms without procfs, still verify the cross-range body.
+        fds = Path('/proc') / str(get.pid) / 'fd'
+        observe = fds.is_dir()
+        peak = 0
+        deadline = monotonic() + 60
+        try:
+            while get.poll() is None:
+                if observe:
+                    streams=set()
+                    for fd in fds.glob('*'):
+                        try:
+                            name=Path(os.readlink(fd)).name
+                        except OSError:
+                            continue
+                        if name.startswith('stream-') and name.endswith('.lock'):
+                            streams.add(name)
+                    peak=max(peak,len(streams))
+                if monotonic() >= deadline:
+                    raise TimeoutError('relay download')
+                sleep(.005)
+            assert get.returncode == 0, get.stderr.read()
+            if observe:
+                assert peak == 4, peak
+        finally:
+            if get.poll() is None:
+                get.kill()
+            get.wait()
+            get.stderr.close()
+        assert (target/'other').read_bytes()==other
+        print(f'PASS outbound-only loopback relay, {len(other)} verified bytes, opened range slots {peak if observe else "unobserved"}; wrong admission key denied; pinned Noise peer')
         print('PASS clone ignores repository-local opt-in; explicit protected origin/host/file hydrates just the selected file')
     finally:
         for proc in (publisher,relay):

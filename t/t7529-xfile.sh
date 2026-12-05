@@ -103,4 +103,23 @@ test_expect_success !MINGW 'subdirectory argument resolves from caller and track
 	test_grep sub/local actual
 '
 
+test_expect_success !MINGW 'auditing an unused checkout is read-only' '
+	git init audit-empty &&
+	echo "[]" >want &&
+	git -C audit-empty xfile--service audit --json >actual &&
+	test_cmp want actual &&
+	test_path_is_missing audit-empty/.git/xfile-instance
+'
+
+test_expect_success !MINGW 'private audit describes a publication and withdrawal' '
+	echo event >r/audited-model &&
+	git -C r xfile add -- audited-model &&
+	git -C r xfile del -- audited-model &&
+	git -C r xfile--service audit --json >events &&
+	test_grep "audited-model" events &&
+	test_grep "recipients" events &&
+	test_grep "sequence" events &&
+	test_must_fail git -C r xfile--service audit --invalid
+'
+
 test_done

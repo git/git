@@ -2,6 +2,10 @@
  * receives a vault key. A relay key controls admission to this single lane.
  * Only the Noise endpoint authenticates the peer and authorizes an item. */
 #include "xfrelay.h"
+#include "xfrate.h"
+#ifndef NO_PTHREADS
+#include <pthread.h>
+#endif
 #include "xfcrypto.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -14,6 +18,7 @@
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
+#define RELAY_PROBE 2
 #ifndef MSG_NOSIGNAL
 # define MSG_NOSIGNAL 0
 #endif
@@ -85,8 +90,12 @@ static int authenticate(int fd, const unsigned char key[32], int server, int rol
 	transcript[0] = 'C';
 	if (server) {
 		if (xf_random(transcript + 2, 32) || transfer(fd, transcript + 2, 32, 1) ||
-		    transfer(fd, reply, sizeof(reply), 0) || reply[0] > 1)
+		    transfer(fd, reply, sizeof(reply), 0) || reply[0] > RELAY_PROBE)
 			goto done;
+#ifdef NO_PTHREADS
+		if (reply[0] == RELAY_PROBE)
+			goto done;
+#endif
 		transcript[1] = reply[0];
 		memcpy(transcript + 34, reply + 1, 32);
 		xf_hmac(key, 32, transcript, sizeof(transcript), tag);
@@ -115,6 +124,32 @@ done:
 	xf_wipe(reply, sizeof(reply));
 	xf_wipe(tag, sizeof(tag));
 	return result;
+}
+
+/* The extended role is covered by both existing HMAC transcripts. An old
+ * relay closes an unknown role; its data protocol remains fully usable.
+ * A dropped probe never causes a peer switch or a weaker data handshake. */
+int xp_relay_can_multiplex(const char *ep)
+{
+#ifndef NO_PTHREADS
+	unsigned char key[32] = { 0 };
+	char addr[512];
+	int fd = -1, ok = 0;
+	if (!strncmp(ep, "relay:", 6) && strlen(ep + 6) < sizeof(addr) - 4 && !read_key(key)) {
+		memcpy(addr, "tcp:", 4);
+		strcpy(addr + 4, ep + 6);
+		fd = xp_socket_open(addr, 0);
+		if (fd >= 0 && !timeout_fd(fd, 1))
+			ok = authenticate(fd, key, 0, RELAY_PROBE) == RELAY_PROBE;
+	}
+	if (fd >= 0)
+		close(fd);
+	xf_wipe(key, sizeof(key));
+	return ok;
+#else
+	(void)ep;
+	return 0;
+#endif
 }
 
 int xp_relay_stream(const char *ep, int publish)
@@ -200,11 +235,92 @@ static void pump(int f[2])
 	}
 }
 
+#define RELAY_CAPACITY 8
+struct relay_wait {
+	int fd;
+	uint64_t since;
+};
+struct relay_queue {
+	struct relay_wait wait[RELAY_CAPACITY];
+	unsigned count;
+};
+
+static void pop_wait(struct relay_queue *q)
+{
+	q->count--;
+	memmove(q->wait, q->wait + 1, q->count * sizeof(q->wait[0]));
+}
+
+#ifndef NO_PTHREADS
+/* Stable per-process slots. Pump threads own their descriptor pair. */
+struct relay_task {
+	int fd[2];
+	int active;
+};
+static struct relay_task tasks[RELAY_CAPACITY];
+static pthread_mutex_t tasks_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t drained = PTHREAD_COND_INITIALIZER;
+
+static void *pump_worker(void *arg)
+{
+	struct relay_task *t = arg;
+	pump(t->fd);
+	pthread_mutex_lock(&tasks_lock);
+	close(t->fd[0]);
+	close(t->fd[1]);
+	t->active = 0;
+	pthread_cond_signal(&drained);
+	pthread_mutex_unlock(&tasks_lock);
+	return NULL;
+}
+#endif
+
+/* Acknowledgements are issued only once both admissions have succeeded.
+ * A previous relay or peer sees the same two-nonce handshake and wire bytes. */
+static void pair_streams(int a, int b)
+{
+	unsigned char ack = 0xa1;
+	if (!transfer(a, &ack, 1, 1) && !transfer(b, &ack, 1, 1)) {
+#ifndef NO_PTHREADS
+		pthread_attr_t attr;
+		unsigned i;
+		if (!pthread_attr_init(&attr)) {
+			if (!pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED)) {
+				pthread_mutex_lock(&tasks_lock);
+				for (i = 0; i < RELAY_CAPACITY; i++) {
+					pthread_t thread;
+					if (tasks[i].active)
+						continue;
+					tasks[i].fd[0] = a;
+					tasks[i].fd[1] = b;
+					tasks[i].active = 1;
+					if (!pthread_create(&thread, &attr, pump_worker, &tasks[i])) {
+						pthread_mutex_unlock(&tasks_lock);
+						pthread_attr_destroy(&attr);
+						return;
+					}
+					tasks[i].active = 0;
+					break;
+				}
+				pthread_mutex_unlock(&tasks_lock);
+			}
+			pthread_attr_destroy(&attr);
+		}
+#else
+		int pair[2] = { a, b };
+		pump(pair);
+#endif
+	}
+	close(a);
+	close(b);
+}
+
 int xp_relay_run(const char *ep)
 {
-	unsigned char key[32] = { 0 }, ack = 0xa1;
-	int listener, slots[2] = { -1, -1 }, rc = 4;
-	time_t since[2] = { 0, 0 };
+	unsigned char key[32] = { 0 };
+	struct relay_queue queue[2] = { 0 };
+	int listener, rc = 4;
+	unsigned i;
 	if (strncmp(ep, "tcp:", 4) || read_key(key))
 		goto done;
 	listener = xp_socket_open(ep, 1);
@@ -214,16 +330,18 @@ int xp_relay_run(const char *ep)
 	}
 	for (;;) {
 		struct pollfd p = { listener, POLLIN, 0 };
-		int fd, role, i, r = poll(&p, 1, 1000);
+		int fd, role, r = poll(&p, 1, 1000);
+		uint64_t now = xr_clock_ms();
 		for (i = 0; i < 2; i++) {
-			if (slots[i] >= 0 && time(NULL) - since[i] > (i ? 70 : 8)) {
-				close(slots[i]);
-				slots[i] = -1;
+			struct relay_queue *q = &queue[i];
+			while (q->count && now - q->wait[0].since >= (i ? 70000U : 8000U)) {
+				close(q->wait[0].fd);
+				pop_wait(q);
 			}
 		}
 		if (r < 0 && errno == EINTR)
 			continue;
-		if (r < 0)
+		if (r < 0 || (p.revents & (POLLERR | POLLHUP | POLLNVAL)))
 			break;
 		if (!r)
 			continue;
@@ -235,25 +353,39 @@ int xp_relay_run(const char *ep)
 			continue;
 		}
 		role = authenticate(fd, key, 1, 0);
-		if (role < 0 || slots[role] >= 0) {
+		if (role == RELAY_PROBE || role < 0 || queue[role].count >= RELAY_CAPACITY) {
 			close(fd);
 			continue;
 		}
-		slots[role] = fd;
-		since[role] = time(NULL);
-		if (slots[0] >= 0 && slots[1] >= 0) {
-			if (!transfer(slots[0], &ack, 1, 1) && !transfer(slots[1], &ack, 1, 1))
-				pump(slots);
-			close(slots[0]);
-			close(slots[1]);
-			slots[0] = slots[1] = -1;
+		queue[role].wait[queue[role].count++] = (struct relay_wait){ fd, now };
+		if (queue[0].count && queue[1].count) {
+			pair_streams(queue[0].wait[0].fd, queue[1].wait[0].fd);
+			pop_wait(&queue[0]);
+			pop_wait(&queue[1]);
 		}
 	}
-	if (slots[0] >= 0)
-		close(slots[0]);
-	if (slots[1] >= 0)
-		close(slots[1]);
+	for (i = 0; i < 2; i++)
+		while (queue[i].count) {
+			close(queue[i].wait[0].fd);
+			pop_wait(&queue[i]);
+		}
 	close(listener);
+#ifndef NO_PTHREADS
+	pthread_mutex_lock(&tasks_lock);
+	for (i = 0; i < RELAY_CAPACITY; i++)
+		if (tasks[i].active) {
+			shutdown(tasks[i].fd[0], SHUT_RDWR);
+			shutdown(tasks[i].fd[1], SHUT_RDWR);
+		}
+	for (;;) {
+		for (i = 0; i < RELAY_CAPACITY && !tasks[i].active; i++)
+			;
+		if (i == RELAY_CAPACITY)
+			break;
+		pthread_cond_wait(&drained, &tasks_lock);
+	}
+	pthread_mutex_unlock(&tasks_lock);
+#endif
 	rc = 7;
 done:
 	xf_wipe(key, sizeof(key));

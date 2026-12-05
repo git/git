@@ -10,6 +10,8 @@ SYNOPSIS
 [synopsis]
 git xfile--service identity init
 git xfile--service identity show
+git xfile--service keychain import
+git xfile--service audit [--json]
 git xfile--service config check --file <profile>
 git xfile--service config import --file <profile>
 git xfile--service run --role=peer
@@ -58,3 +60,18 @@ also follows the normal end-to-end Noise and item permission checks.
 Use the gc subcommand to recover pending worktree transactions and reclaim
 expired or unreferenced vault objects. The current receiver requires its
 vault and checkout to be on the same filesystem for atomic replacement.
+
+LOCAL AUDIT AND KEY BACKENDS
+---------------------------
+The default file backend reads a separate 32-byte recovery secret from
+XFILE_UNLOCK_FILE. On macOS an explicit XFILE_UNLOCK_BACKEND=keychain
+selects a generic password item in the local user keychain. Use the
+keychain import subcommand to provision the keychain for a device already
+initialized using the file backend. If macOS denies access the operation
+stops. Keep your protected recovery file separately.
+
+The audit subcommand reads up to 256 encrypted local lifecycle events.
+The JSON output contains the local path, version, sequence, operation and
+public recipient/delegate keys. Treat its output as private project data.
+Only enrollment and materialization changes on this installation are
+covered. An authorized observer cannot use it to erase copies on a peer.

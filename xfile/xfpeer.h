@@ -2,6 +2,7 @@
 #define XF_PEER_H
 #include "xfvault.h"
 int xp_gc_parts(const struct xv_ctx *, int discard_all);
+void xp_hex(const unsigned char *, size_t, char *);
 int xp_wrap(unsigned char out[32]);
 int xp_peer_key(const char *alias, unsigned char out[32]);
 int xp_check_root(const char *root);

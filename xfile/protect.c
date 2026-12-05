@@ -8,6 +8,7 @@
 #include "strbuf.h"
 #include "string-list.h"
 #include "xfile/protect.h"
+#include "xfile/xfunicode.h"
 
 static char *loaded_from;
 static struct string_list retained = STRING_LIST_INIT_DUP;
@@ -20,8 +21,10 @@ static int overlap(const char *a, const char *b)
 		x--;
 	while (y && b[y - 1] == '/')
 		y--;
-	return !git_fspathncmp(a, b, x < y ? x : y) &&
-	       (x == y || (x < y ? b[x] : a[y]) == '/');
+	if (!git_fspathncmp(a, b, x < y ? x : y) &&
+	    (x == y || (x < y ? b[x] : a[y]) == '/'))
+		return 1;
+	return xfu_overlap(a, b);
 }
 
 static int read_file(const char *file, struct strbuf *out)

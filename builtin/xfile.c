@@ -21,6 +21,8 @@ static const char xfile_usage[] =
 static const char service_usage[] =
 	"usage: git xfile--service identity init\n"
 	"   or: git xfile--service identity show\n"
+	"   or: git xfile--service keychain import\n"
+	"   or: git xfile--service audit [--json]\n"
 	"   or: git xfile--service config check --file <profile>\n"
 	"   or: git xfile--service config import --file <profile>\n"
 	"   or: git xfile--service run --role=peer\n"
@@ -32,6 +34,7 @@ static const char service_usage[] =
 # include "xfile/xfpeer.h"
 # include "xfile/xfrelay.h"
 # include "xfile/xfcrypto.h"
+# include <sys/file.h>
 
 static const char *const reasons[] = {
 	"ok", "operation failed", "invalid argument, use git xfile -h",
@@ -239,7 +242,7 @@ done:
 	return rc;
 }
 
-static char *item_path(const char *prefix, const char *s)
+static char *item_path(const char *prefix, const char *s, int stored)
 {
 	struct strbuf b = STRBUF_INIT;
 	while (starts_with(s, "./"))
@@ -251,7 +254,7 @@ static char *item_path(const char *prefix, const char *s)
 	strbuf_addstr(&b, s);
 	while (b.len && b.buf[b.len - 1] == '/')
 		strbuf_setlen(&b, b.len - 1);
-	if (xv_path_ok(b.buf))
+	if (stored ? xv_stored_path_ok(b.buf) : xv_path_ok(b.buf))
 		return strbuf_detach(&b, NULL);
 	strbuf_release(&b);
 	return NULL;
@@ -358,13 +361,32 @@ static int parse_args(int argc, const char **argv, struct options *o)
 		       0;
 }
 
+/* Serialize publish and explicit release across processes without holding
+ * the general Git index lock during hashing/encryption. A kernel lock has
+ * no stale owner after a crash. Receive commits under the vault and index
+ * locks; it never needs this publication mutex. */
+static int publication_lock(struct repository *r)
+{
+	char *file = repo_git_path(r, "xfile-publication");
+	struct stat st;
+	int fd = open(file, O_CREAT | O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
+	free(file);
+	if (fd >= 0 && (fstat(fd, &st) || !S_ISREG(st.st_mode) ||
+			st.st_uid != geteuid() || st.st_nlink != 1 || (st.st_mode & 077) ||
+			flock(fd, LOCK_EX | LOCK_NB))) {
+		close(fd);
+		fd = -1;
+	}
+	return fd;
+}
+
 static int execute(struct repository *r, const struct xv_ctx *ctx, const char *op,
 		   const struct options *o, const char *path)
 {
 	struct lock_file lock = LOCK_INIT;
 	unsigned char acl[XV_ACL][32], via[XV_ACL][32];
 	size_t i;
-	int rc = 0;
+	int pubfd, rc = 0;
 	if (o->available)
 		return xp_fetch(ctx, NULL, NULL, NULL, 1, o->json, 0, NULL, NULL);
 	if (!strcmp(op, "list")) {
@@ -405,8 +427,13 @@ static int execute(struct repository *r, const struct xv_ctx *ctx, const char *o
 			rc = xp_fetch(&download, o->host, o->dir, o->file, 0, 0, o->sealed, lock_apply_index, &apply);
 		return rc;
 	}
-	if (repo_hold_locked_index(r, &lock, 0) < 0)
+	pubfd = publication_lock(r);
+	if (pubfd < 0)
 		return 3;
+	if (repo_hold_locked_index(r, &lock, 0) < 0) {
+		close(pubfd);
+		return 3;
+	}
 	{
 		struct stat st;
 		if (lstat(path, &st) || (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode))) {
@@ -441,6 +468,7 @@ static int execute(struct repository *r, const struct xv_ctx *ctx, const char *o
 		}
 		if (!o->dry && (rc = install_guard(path, S_ISDIR(st.st_mode) ? 'd' : 'f', r)))
 			goto out;
+		rollback_lock_file(&lock);
 		rc = xv_add_via(ctx, path, (const unsigned char(*)[32])acl, o->recipients, o->recipients > 0 || o->local,
 				o->expires, o->ttl, o->dry, (const unsigned char(*)[32])via, o->delegates,
 				o->delegates > 0 || o->local);
@@ -453,6 +481,7 @@ static int execute(struct repository *r, const struct xv_ctx *ctx, const char *o
 	}
 out:
 	rollback_lock_file(&lock);
+	close(pubfd);
 	return rc;
 }
 
@@ -464,13 +493,71 @@ static int path_in_use(const struct xv_item *item, void *arg)
 static int release_rule(struct repository *r, const struct xv_ctx *ctx, const char *path)
 {
 	struct lock_file lock = LOCK_INIT;
-	int rc;
-	if (repo_hold_locked_index(r, &lock, 0) < 0)
+	int pubfd = publication_lock(r);
+	int rc = 3;
+	if (pubfd < 0)
 		return 3;
-	rc = xv_list(ctx, NULL, path_in_use, (void *)path);
-	if (!rc)
-		rc = xfile_release_rule(r, path);
-	rollback_lock_file(&lock);
+	if (repo_hold_locked_index(r, &lock, 0) >= 0) {
+		rc = xv_list(ctx, NULL, path_in_use, (void *)path);
+		if (!rc)
+			rc = xfile_release_rule(r, path);
+		rollback_lock_file(&lock);
+	}
+	close(pubfd);
+	return rc;
+}
+
+static void audit_keys(struct json_writer *jw, const char *name,
+		       const unsigned char keys[][32], unsigned count)
+{
+	unsigned i;
+	jw_object_inline_begin_array(jw, name);
+	for (i = 0; i < count; i++) {
+		char hex[65];
+		xp_hex(keys[i], 32, hex);
+		jw_array_string(jw, hex);
+	}
+	jw_end(jw);
+}
+
+static int print_event(const struct xv_event *event, void *data)
+{
+	struct listing *list = data;
+	char hex[33];
+	if (!list->json) {
+		printf("%" PRIu64 "\t%" PRIu64 "\t%s\t%s\n", event->sequence,
+		       event->timestamp, event->operation, event->path);
+		return 0;
+	}
+	jw_array_inline_begin_object(&list->jw);
+	jw_object_intmax(&list->jw, "sequence", event->sequence);
+	jw_object_intmax(&list->jw, "timestamp", event->timestamp);
+	jw_object_string(&list->jw, "operation", event->operation);
+	jw_object_string(&list->jw, "path", event->path);
+	xp_hex(event->share, sizeof(event->share), hex);
+	jw_object_string(&list->jw, "share", hex);
+	xp_hex(event->version, sizeof(event->version), hex);
+	jw_object_string(&list->jw, "version", hex);
+	jw_object_intmax(&list->jw, "epoch", event->epoch);
+	jw_object_intmax(&list->jw, "changes", event->changes);
+	audit_keys(&list->jw, "recipients", event->acl, event->recipients);
+	audit_keys(&list->jw, "delegates", event->via, event->delegates);
+	jw_end(&list->jw);
+	return 0;
+}
+
+static int audit_log(const struct xv_ctx *ctx, int json)
+{
+	struct listing list = { .json = json, .jw = JSON_WRITER_INIT };
+	int rc;
+	if (json)
+		jw_array_begin(&list.jw, 0);
+	rc = xv_audit(ctx, print_event, &list);
+	if (json && !rc) {
+		jw_end(&list.jw);
+		puts(list.jw.json.buf);
+	}
+	jw_release(&list.jw);
 	return rc;
 }
 
@@ -493,7 +580,7 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	int rc;
 #endif
 	if (argc == 2 && !strcmp(argv[1], "--version")) {
-		puts("git xfile 1.4-dev");
+		puts("git xfile 1.4-dev.2");
 		return 0;
 	}
 	if (argc <= 1 || (argc == 2 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help-all")))) {
@@ -506,7 +593,7 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	rc = parse_args(argc, argv, &o);
 	if (rc)
 		return report_result(rc);
-	if (o.path && !(path = item_path(prefix, o.path)))
+	if (o.path && !(path = item_path(prefix, o.path, !strcmp(argv[1], "del"))))
 		return report_result(2);
 	rc = context(repo, &ctx, &store, &root, strcmp(argv[1], "list") || o.available);
 	if (!rc && (o.available || !strcmp(argv[1], "clone") || !strcmp(argv[1], "add")))
@@ -542,12 +629,22 @@ int cmd_xfile_service(int argc, const char **argv, const char *prefix, struct re
 	if (argc == 4 && !strcmp(argv[1], "run") && !strcmp(argv[2], "--role=relay") &&
 	    starts_with(argv[3], "--listen="))
 		return report_result(xp_relay_run(argv[3] + 9));
-	if (strcmp(argv[1], "run") && strcmp(argv[1], "gc") && strcmp(argv[1], "protect"))
+	if (strcmp(argv[1], "run") && strcmp(argv[1], "gc") && strcmp(argv[1], "protect") && strcmp(argv[1], "audit"))
 		return report_result(xp_service(NULL, argc - 1, argv + 1));
-	rc = context(repo, &ctx, &store, &root, 1);
+	if (!strcmp(argv[1], "audit") && !(argc == 2 || (argc == 3 && !strcmp(argv[2], "--json"))))
+		return report_result(2);
+	rc = context(repo, &ctx, &store, &root, strcmp(argv[1], "audit"));
+	if (rc == 5 && !strcmp(argv[1], "audit")) {
+		if (argc == 3)
+			puts("[]");
+		rc = 0;
+		goto done;
+	}
 	if (!rc && !strcmp(argv[1], "run"))
 		rc = binding(repo, &ctx, 1);
-	if (!rc && !strcmp(argv[1], "gc")) {
+	if (!rc && !strcmp(argv[1], "audit"))
+		rc = audit_log(&ctx, argc == 3);
+	else if (!rc && !strcmp(argv[1], "gc")) {
 		rc = argc == 2 ? xv_gc(&ctx) : 2;
 		if (!rc)
 			rc = xp_gc_parts(&ctx, 0);
@@ -555,11 +652,12 @@ int cmd_xfile_service(int argc, const char **argv, const char *prefix, struct re
 		char *path = NULL;
 		rc = 2;
 		if (argc == 5 && !strcmp(argv[2], "release") && !strcmp(argv[3], "--") &&
-		    (path = item_path(prefix, argv[4])))
+		    (path = item_path(prefix, argv[4], 1)))
 			rc = release_rule(repo, &ctx, path);
 		free(path);
 	} else if (!rc)
 		rc = xp_service(&ctx, argc - 1, argv + 1);
+done:
 	xf_wipe(ctx.wrap, sizeof(ctx.wrap));
 	strbuf_release(&store);
 	strbuf_release(&root);

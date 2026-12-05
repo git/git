@@ -63,3 +63,17 @@ python3 contrib/xfile/tests/bench212.py "$PWD/git" --samples 30
 ```
 
 开发调试可用 make DEVELOPER=1 构建，断点设置为 cmd_xfile、xp_fetch、xv_receive 和 xfile_install_rule。Git 通用 Trace2 可能记录调用参数，对真实私密路径应使用私有日志目录。完整 Git 回归可运行 make test，Meson 可运行 meson setup、meson compile 和 meson test。使用离线生成的测试夹具复查密文、拒绝、撤销、续传、并发及工作树原子应用。正式包的上游评审、正式签名与实机结果见发布验收报告。
+
+## 1.4-dev.2 的迁移与验收
+
+从 dev.1 升级时保留原身份目录、保险库、解锁文件和本机排除规则。新版直接读取既有登记和密文。已有版本继续使用各自原来的读权限。新协商使用至多四条加密数据流，发送和接收按同一设备状态目录共用八个数据槽。新对旧、旧对新都保留顺序取数；新对新支持经过认证的不连续密文范围恢复。协议和中继兼容说明见 [range-protocol.md](range-protocol.md)。
+
+普通工作树里的发布捕获会先安装路径保护，再释放 Git 的通用索引锁。用 `git xfile--service audit --json` 检查本机最近 256 条登记、授权和恢复变更。结果包含私密路径和设备公钥，请保存在受控本机。Unicode 15.1 名称验证考虑规范等价、大小写折叠与平台保留名。macOS 钥匙串与文件解锁材料的迁移见[钥匙串与恢复](钥匙串与恢复.md)。
+
+InkMind 实物样本可在持有该文件的 Mac 上做只读验收。脚本从原文件读取字节，把 Git blob ID 与此前 GitLab 指出的 ID 进行对照，在新建的私有临时仓库运行 A、B、C 三个身份的检查。它会报告恢复前后 SHA-256、同仓无权设备的拒绝及 Git 远端对象对照。该操作同时需要原文件之外的临时空间。同一台 Mac 的结果只能计入本机验收。
+
+```sh
+python3 contrib/xfile/tests/real_asset.py "$XFILE_GIT" \
+  "/Users/btq/ws/feyn/inkmind/design/md/EVT/CAD/InkMind_Assy_EVT_A01.step" \
+  --expected-blob 076211b9e0ebcbcb5dabd339f260213506fee29d --unix
+```

@@ -8,9 +8,16 @@
 # define _XOPEN_SOURCE 700
 #endif
 #include "xfpeer_int.h"
+#include "xfrate.h"
 #include "xfrelay.h"
 #include "xfgrant.h"
 #include "xflan.h"
+#include "xfkeychain.h"
+#include "xfrange.h"
+#include "xfrate.h"
+#ifndef NO_PTHREADS
+#include <pthread.h>
+#endif
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/time.h>
@@ -40,6 +47,7 @@ enum packet { LIST = 1,
 	      DATA,
 	      DENIED,
 	      COMPLETE };
+#define LIST_REFUSED 9 /* live authenticated peer, never eligible for offline fallback */
 #define OFFER_HEADER   90
 #define MAX_LIST_BYTES (16U * 1024U * 1024U)
 #define MAX_ITEM_BYTES (100ULL * 1024 * 1024 * 1024)
@@ -49,6 +57,7 @@ struct offer {
 	unsigned char share[16], version[16], owner[32];
 	uint64_t epoch, expires, bytes;
 	char kind;
+	int ranges;
 };
 struct offers {
 	struct offer *v;
@@ -151,9 +160,18 @@ static int connect_deadline(int fd, struct sockaddr *sa, socklen_t len)
 	if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0)
 		return -1;
 	if (connect(fd, sa, len) < 0) {
-		if (errno != EINPROGRESS || poll(&p, 1, 3000) <= 0 ||
-		    getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &n) || err)
+		int ready;
+		if (errno != EINPROGRESS)
 			return -1;
+		ready = poll(&p, 1, 3000);
+		if (!ready)
+			errno = ETIMEDOUT;
+		if (ready <= 0 || getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &n))
+			return -1;
+		if (err) {
+			errno = err;
+			return -1;
+		}
 	}
 	return fcntl(fd, F_SETFL, flags);
 }
@@ -206,34 +224,92 @@ int xp_socket_open(const char *endpoint, int server)
 	freeaddrinfo(res);
 	return fd;
 }
+struct listed_item {
+	struct listed_item *next;
+	unsigned char share[16], version[16], owner[32];
+	uint64_t epoch, expires, bytes;
+	char kind;
+	int received;
+	char path[];
+};
 struct listing {
-	struct xp_session *session;
-	const struct xp_profile *profile;
-	const unsigned char *secret, *public_key;
+	struct listed_item *first, **tail;
+	size_t count, bytes;
 	int received_only;
 };
-static int emit_item(const struct xv_item *item, void *opaque)
+static int enqueue_item(const struct xv_item *item, void *opaque)
 {
-	unsigned char msg[OFFER_HEADER + XV_PATH];
+	struct listing *l = opaque;
+	struct listed_item *n;
 	size_t len = strlen(item->path);
-	struct listing *listing = opaque;
-	if (listing->received_only) {
-		if (!item->received || xg_authorize(listing->profile, listing->secret,
-						    listing->session->remote, item, 1))
-			return 0;
-	}
-	memcpy(msg + 58, item->received ? item->owner : listing->public_key, 32);
-	if (!len || len >= XV_PATH)
+	if (l->received_only && !item->received)
+		return 0;
+	if (!len || len >= XV_PATH || l->count >= 100000 || l->bytes + len >= MAX_LIST_BYTES)
 		return 6;
-	msg[0] = ITEM;
-	msg[1] = (unsigned char)item->kind;
-	memcpy(msg + 2, item->share, 16);
-	memcpy(msg + 18, item->version, 16);
-	be64(msg + 34, item->epoch);
-	be64(msg + 42, item->expires);
-	be64(msg + 50, item->bytes);
-	memcpy(msg + OFFER_HEADER, item->path, len);
-	return xp_send(listing->session, msg, OFFER_HEADER + len);
+	n = malloc(sizeof(*n) + len + 1);
+	if (!n)
+		return 7;
+	n->next = NULL;
+	memcpy(n->share, item->share, 16);
+	memcpy(n->version, item->version, 16);
+	memcpy(n->owner, item->owner, 32);
+	n->epoch = item->epoch;
+	n->expires = item->expires;
+	n->bytes = item->bytes;
+	n->kind = item->kind;
+	n->received = item->received;
+	memcpy(n->path, item->path, len + 1);
+	*l->tail = n;
+	l->tail = &n->next;
+	l->count++;
+	l->bytes += len;
+	return 0;
+}
+static int send_listing(const struct xv_ctx *ctx, struct xp_session *s, const struct xp_profile *p,
+			const unsigned char sk[32], const unsigned char pk[32])
+{
+	struct listing l = { 0 };
+	struct listed_item *node, *next;
+	unsigned char msg[OFFER_HEADER + XV_PATH];
+	int rc;
+	l.tail = &l.first;
+	rc = xv_list(ctx, s->remote, enqueue_item, &l);
+	l.received_only = 1;
+	if (!rc)
+		rc = xv_list(ctx, NULL, enqueue_item, &l);
+	/* No local vault lock spans a network call to an owner or recipient. */
+	for (node = l.first; node; node = next) {
+		int policy = 5;
+		next = node->next;
+		if (!rc && node->received) {
+			struct xv_item item = { 0 };
+			memcpy(item.owner, node->owner, 32);
+			memcpy(item.share, node->share, 16);
+			memcpy(item.version, node->version, 16);
+			item.epoch = node->epoch;
+			item.expires = node->expires;
+			policy = xg_may_send(ctx, p, sk, s->remote, &item, 1);
+		} else if (!rc) {
+			policy = xv_allowed(ctx, s->remote, node->share, node->version, node->epoch);
+		}
+		if (policy && policy != 5)
+			rc = policy;
+		if (!policy) {
+			size_t len = strlen(node->path);
+			msg[0] = ITEM;
+			msg[1] = (unsigned char)node->kind;
+			memcpy(msg + 2, node->share, 16);
+			memcpy(msg + 18, node->version, 16);
+			be64(msg + 34, node->epoch);
+			be64(msg + 42, node->expires);
+			be64(msg + 50, node->bytes);
+			memcpy(msg + 58, node->received ? node->owner : pk, 32);
+			memcpy(msg + OFFER_HEADER, node->path, len);
+			rc = xp_send(s, msg, OFFER_HEADER + len);
+		}
+		free(node);
+	}
+	return rc;
 }
 static int send_code(struct xp_session *s, unsigned char code)
 {
@@ -261,32 +337,14 @@ static int prefix_hash(int fd, uint64_t count, unsigned char hash[32])
 	xf_sha256_final(&h, hash);
 	return 0;
 }
-static int serve_request(const struct xv_ctx *ctx, struct xp_session *s, const struct xp_profile *profile,
-			 const unsigned char secret[32], const unsigned char public_key[32])
+static int serve_legacy(const struct xv_ctx *ctx, struct xp_session *s, const struct xp_profile *profile,
+			const unsigned char secret[32], const unsigned char *request, int delegated)
 {
-	unsigned char request[113], frame[XP_FRAME + 1], prefix[32];
+	unsigned char frame[XP_FRAME + 1], prefix[32];
 	struct xv_item cached = { 0 };
-	int delegated = 0;
 	struct stat sb;
-	size_t n;
 	uint64_t epoch, offset;
 	int fd = -1, rc;
-	if (xp_recv(s, request, sizeof(request), &n) || !n)
-		return 6;
-	if (n == 1 && request[0] == LIST) {
-		struct listing visible = { s, profile, secret, public_key, 0 };
-		rc = xv_list(ctx, s->remote, emit_item, &visible);
-		if (!rc) {
-			visible.received_only = 1;
-			rc = xv_list(ctx, NULL, emit_item, &visible);
-		}
-		return rc ? rc : send_code(s, END);
-	}
-	if (request[0] == XG_LEASE || request[0] == XG_ISSUE)
-		return xg_control(ctx, s, request, n);
-	delegated = n == 113 && request[0] == XG_DEPUTY_GET;
-	if (!delegated && (n != 81 || request[0] != GET))
-		return 6;
 	epoch = from_be(request + 33);
 	if (delegated) {
 		memcpy(cached.owner, request + 81, 32);
@@ -311,7 +369,7 @@ static int serve_request(const struct xv_ctx *ctx, struct xp_session *s, const s
 	if (offset && (prefix_hash(fd, offset, prefix) || memcmp(prefix, request + 49, 32)))
 		offset = 0;
 	if (lseek(fd, (off_t)offset, SEEK_SET) < 0 ||
-	    (delegated ? xg_authorize(profile, secret, s->remote, &cached, 0) :
+	    (delegated ? xg_may_send(ctx, profile, secret, s->remote, &cached, 0) :
 			 xv_allowed(ctx, s->remote, request + 1, request + 17, epoch))) {
 		xf_wipe(frame + 1, 32);
 		close(fd);
@@ -333,7 +391,7 @@ static int serve_request(const struct xv_ctx *ctx, struct xp_session *s, const s
 		ssize_t nr;
 		/* The open object remains immutable. Permission is live, including
 		 * immediately before issuing the final commit-to-receive message. */
-		if ((delegated ? xg_authorize(profile, secret, s->remote, &cached, 0) :
+		if ((delegated ? xg_may_send(ctx, profile, secret, s->remote, &cached, 0) :
 				 xv_allowed(ctx, s->remote, request + 1, request + 17, epoch))) {
 			rc = send_code(s, DENIED);
 			break;
@@ -353,6 +411,43 @@ static int serve_request(const struct xv_ctx *ctx, struct xp_session *s, const s
 		rc = xp_send(s, frame, (size_t)nr + 1);
 	}
 	close(fd);
+	return rc;
+}
+static int serve_request(const struct xv_ctx *ctx, struct xp_session *s, const struct xp_profile *profile,
+			 const unsigned char secret[32], const unsigned char public_key[32])
+{
+	unsigned char request[113];
+	int delegated = 0;
+	size_t n;
+	int slot, rc;
+	if (xp_recv(s, request, sizeof(request), &n) || !n)
+		return 6;
+	if (n == 1 && (request[0] == LIST || request[0] == XR_LIST)) {
+		if (!xr_allow_list(s->remote))
+			return send_code(s, DENIED);
+		rc = send_listing(ctx, s, profile, secret, public_key);
+		if (!rc && request[0] == XR_LIST) {
+#ifdef NO_PTHREADS
+			const unsigned char caps[2] = { XR_CAPS, 1 };
+#else
+			const unsigned char caps[2] = { XR_CAPS, 4 };
+#endif
+			return xp_send(s, caps, sizeof(caps));
+		}
+		return rc ? rc : send_code(s, END);
+	}
+	if (request[0] == XR_OPEN)
+		return xp_range_serve(ctx, s, profile, secret, public_key, request, n);
+	if (request[0] == XG_LEASE || request[0] == XG_ISSUE)
+		return xg_control(ctx, s, request, n);
+	delegated = n == 113 && request[0] == XG_DEPUTY_GET;
+	if (!delegated && (n != 81 || request[0] != GET))
+		return 6;
+	slot = xr_stream_slot(1);
+	if (slot < 0)
+		return send_code(s, DENIED);
+	rc = serve_legacy(ctx, s, profile, secret, request, delegated);
+	xr_stream_release(slot);
 	return rc;
 }
 /* Keep a per-address lock for the lifetime of the listener. A process
@@ -398,10 +493,89 @@ fail:
 		close(fd);
 	return -1;
 }
+struct listener_state {
+	const struct xv_ctx *ctx;
+	const struct xp_profile *profile;
+	const unsigned char *sk, *pk;
+#ifndef NO_PTHREADS
+	pthread_mutex_t lock;
+	pthread_cond_t idle;
+	unsigned clients;
+#endif
+};
+struct accepted {
+	struct listener_state *state;
+	int fd;
+};
+static void *serve_client(void *opaque)
+{
+	struct accepted *job = opaque;
+	struct listener_state *server = job->state;
+	const struct xp_profile *p = server->profile;
+	int fd = job->fd;
+	struct xp_profile live;
+	struct xp_session s;
+	free(job);
+	if (!socket_options(fd) && (strncmp(p->listen, "unix:", 5) || uid_ok(fd)) &&
+	    !xp_load_profile(&live) && !strcmp(live.root, p->root) &&
+	    !strcmp(live.listen, p->listen) && !memcmp(live.workspace, p->workspace, 16) &&
+	    !xp_handshake(&s, fd, 0, server->sk, NULL, p->workspace)) {
+		for (size_t i = 0; i < live.count; i++) {
+			if (!memcmp(s.remote, live.nodes[i].pub, 32)) {
+				serve_request(server->ctx, &s, &live, server->sk, server->pk);
+				break;
+			}
+		}
+	}
+	xf_wipe(&s, sizeof(s));
+	close(fd);
+#ifndef NO_PTHREADS
+	pthread_mutex_lock(&server->lock);
+	server->clients--;
+	pthread_cond_broadcast(&server->idle);
+	pthread_mutex_unlock(&server->lock);
+#endif
+	return NULL;
+}
+static void dispatch(struct listener_state *state, int fd)
+{
+	struct accepted *job = malloc(sizeof(*job));
+#ifndef NO_PTHREADS
+	pthread_t worker;
+#endif
+	if (!job) {
+		close(fd);
+		return;
+	}
+	job->state = state;
+	job->fd = fd;
+#ifndef NO_PTHREADS
+	pthread_mutex_lock(&state->lock);
+	/* Includes short control and handshake connections. Eight data slots
+	 * are shared separately by all processes belonging to this device. */
+	if (state->clients >= 16 || pthread_create(&worker, NULL, serve_client, job)) {
+		close(fd);
+		free(job);
+	} else {
+		state->clients++;
+		pthread_detach(worker);
+	}
+	pthread_mutex_unlock(&state->lock);
+#else
+	serve_client(job);
+#endif
+}
+
 static int serve(const struct xv_ctx *ctx)
 {
 	struct xp_profile p;
 	unsigned char sk[32], pk[32];
+	struct listener_state state = {
+		.ctx = ctx, .profile = &p, .sk = sk, .pk = pk,
+#ifndef NO_PTHREADS
+		.lock = PTHREAD_MUTEX_INITIALIZER, .idle = PTHREAD_COND_INITIALIZER
+#endif
+	};
 	int listening = -1, lan_fd = -1, unix_lock = -1, relay, rc = xp_load_profile(&p);
 	if (rc || !ctx || strcmp(p.root, ctx->root))
 		return 4;
@@ -429,8 +603,6 @@ static int serve(const struct xv_ctx *ctx)
 		return 5;
 	}
 	for (;;) {
-		struct xp_session s;
-		struct xp_profile live;
 		int fd = relay ? xp_relay_stream(p.listen, 1) : xp_lan_accept(listening, lan_fd, &p);
 		if (fd < 0) {
 			if (relay) {
@@ -442,20 +614,16 @@ static int serve(const struct xv_ctx *ctx)
 			rc = 5;
 			break;
 		}
-		if (!socket_options(fd) && (strncmp(p.listen, "unix:", 5) || uid_ok(fd)) &&
-		    !xp_load_profile(&live) && !strcmp(live.root, p.root) &&
-		    !strcmp(live.listen, p.listen) && !memcmp(live.workspace, p.workspace, 16) &&
-		    !xp_handshake(&s, fd, 0, sk, NULL, p.workspace)) {
-			for (size_t i = 0; i < live.count; i++) {
-				if (!memcmp(s.remote, live.nodes[i].pub, 32)) {
-					serve_request(ctx, &s, &live, sk, pk);
-					break;
-				}
-			}
-		}
-		xf_wipe(&s, sizeof(s));
-		close(fd);
+		dispatch(&state, fd);
 	}
+#ifndef NO_PTHREADS
+	pthread_mutex_lock(&state.lock);
+	while (state.clients)
+		pthread_cond_wait(&state.idle, &state.lock);
+	pthread_mutex_unlock(&state.lock);
+	pthread_cond_destroy(&state.idle);
+	pthread_mutex_destroy(&state.lock);
+#endif
 	if (lan_fd >= 0)
 		close(lan_fd);
 	if (listening >= 0)
@@ -469,6 +637,8 @@ static int serve(const struct xv_ctx *ctx)
 }
 int xp_service(const struct xv_ctx *ctx, int argc, const char **argv)
 {
+	if (argc == 2 && !strcmp(argv[0], "keychain") && !strcmp(argv[1], "import"))
+		return xp_keychain_import();
 	if (argc == 2 && !strcmp(argv[0], "identity") &&
 	    (!strcmp(argv[1], "show") || !strcmp(argv[1], "init")))
 		return xp_ident(!strcmp(argv[1], "init"));
@@ -482,10 +652,19 @@ int xp_service(const struct xv_ctx *ctx, int argc, const char **argv)
 int xp_connect_session(struct xp_session *s, const struct xp_profile *p,
 		       const struct xp_node *node, const unsigned char sk[32])
 {
-	int fd = !strncmp(node->endpoint, "relay:", 6) ? xp_relay_stream(node->endpoint, 0) : xp_socket_open(node->endpoint, 0);
-	int rc;
-	if (fd < 0)
-		return 5;
+	unsigned long long start = xr_clock_ms();
+	unsigned attempt = 0;
+	int relay = !strncmp(node->endpoint, "relay:", 6);
+	int fd, rc;
+	/* A failed authenticated relay-admission or Noise handshake is final.
+	 * Only retry transient dial failures on the already selected endpoint. */
+	do {
+		fd = relay ? xp_relay_stream(node->endpoint, 0) : xp_socket_open(node->endpoint, 0);
+		if (fd >= 0)
+			break;
+		if (relay || !xr_retry_dial(errno, attempt++, start))
+			return 5;
+	} while (1);
 	rc = xp_handshake(s, fd, 1, sk, node->pub, p->workspace);
 	if (rc)
 		close(fd);
@@ -533,7 +712,7 @@ static int collect(struct offers *set, unsigned char *msg, size_t n, struct xp_n
 	o->bytes = from_be(msg + 50);
 	return 0;
 }
-static int query_list(struct offers *set, const struct xp_profile *p, struct xp_node *node,
+static int query_list_mode(int modern, int *legacy, struct offers *set, const struct xp_profile *p, struct xp_node *node,
 		      const unsigned char sk[32])
 {
 	struct xp_session s;
@@ -542,18 +721,33 @@ static int query_list(struct offers *set, const struct xp_profile *p, struct xp_
 	size_t start = set->n, n;
 	if (rc)
 		return rc;
-	rc = send_code(&s, LIST);
+	rc = send_code(&s, modern ? XR_LIST : LIST);
 	while (!rc) {
 		rc = xp_recv(&s, msg, sizeof(msg), &n);
-		if (rc)
+		if (rc) {
+			/* The legacy dispatcher closes authenticated streams on unknown
+			 * requests. Only an unopened inventory can retry legacy LIST. */
+			if (set->n == start && modern)
+				*legacy = 1;
 			break;
-		if (n == 1 && msg[0] == END)
+		}
+		if (n == 1 && msg[0] == DENIED) {
+			rc = LIST_REFUSED;
+			break;
+		}
+		if (modern && n == 2 && msg[0] == XR_CAPS && msg[1] && msg[1] <= 4) {
+			for (size_t i = start; i < set->n; i++)
+				set->v[i].ranges = msg[1];
+			break;
+		}
+		if (!modern && n == 1 && msg[0] == END)
 			break;
 		if (n <= OFFER_HEADER || msg[0] != ITEM) {
 			rc = 6;
 			break;
 		}
 		rc = collect(set, msg, n, node);
+		if (!rc) set->v[set->n - 1].ranges = 0;
 	}
 	if (rc) {
 		while (set->n > start) {
@@ -563,6 +757,14 @@ static int query_list(struct offers *set, const struct xp_profile *p, struct xp_
 		}
 	}
 	xp_disconnect(&s);
+	return rc;
+}
+static int query_list(struct offers *set, const struct xp_profile *p, struct xp_node *node,
+		      const unsigned char sk[32])
+{
+	int legacy = 0, rc = query_list_mode(1, &legacy, set, p, node, sk);
+	if (rc && legacy)
+		rc = query_list_mode(0, &legacy, set, p, node, sk);
 	return rc;
 }
 static int matches(const struct offer *o, const char *dir, const char *file)
@@ -622,7 +824,7 @@ static int clean_old_parts(int dirfd, int discard_all)
 		struct stat sb, active;
 		uint64_t expiry;
 		int fd;
-		if (strlen(e->d_name) != 86 || e->d_name[16] != '-' || strcmp(e->d_name + 81, ".part"))
+		if (strlen(e->d_name) != 86 || e->d_name[16] != '-' || (strcmp(e->d_name + 81, ".part") && strcmp(e->d_name + 81, ".bits")))
 			continue;
 		memcpy(exp, e->d_name, 16);
 		exp[16] = 0;
@@ -742,7 +944,7 @@ static int get_offer(const struct xv_ctx *ctx, const struct xp_profile *p, const
 	struct partial tmp = { -1, -1, { 0 } };
 	struct stat sb;
 	int delegated = memcmp(o->owner, o->node->pub, 32) != 0;
-	int rc, discard = 0;
+	int rc, discard = 0, slot = -1;
 	if (!sealed && (rc = xv_can_apply(ctx, o->path)))
 		return rc;
 	memcpy(item.path, o->path, strlen(o->path) + 1);
@@ -760,15 +962,27 @@ static int get_offer(const struct xv_ctx *ctx, const struct xp_profile *p, const
 		request[0] = XG_DEPUTY_GET;
 		memcpy(request + 81, o->owner, 32);
 	}
-	rc = xp_connect_session(&s, p, o->node, sk);
-	if (rc) {
-		xf_wipe(key, sizeof(key));
-		return rc;
-	}
 	xf_public(recipient, sk);
 	rc = partial_open(&tmp, ctx, p, o, recipient, sealed);
 	if (rc)
-		goto out;
+		goto close_part;
+	if (o->ranges) {
+		struct xr_receive r = {
+			.vault = ctx, .profile = p, .source = o->node, .secret = sk, .item = &item, .key = key,
+			.partdir = tmp.dir, .datafd = tmp.fd, .partname = tmp.name,
+			.sealed = sealed, .max_lanes = (unsigned)o->ranges, .guard = guard, .guard_arg = arg
+		};
+		rc = xp_range_fetch(&r, &discard);
+		goto close_part;
+	}
+	slot = xr_stream_slot(0);
+	if (slot < 0) {
+		rc = 5;
+		goto close_part;
+	}
+	rc = xp_connect_session(&s, p, o->node, sk);
+	if (rc)
+		goto close_part;
 	if (fstat(tmp.fd, &sb) || sb.st_size < 0) {
 		rc = 7;
 		goto out;
@@ -855,10 +1069,12 @@ static int get_offer(const struct xv_ctx *ctx, const struct xp_profile *p, const
 	rc = xv_receive(ctx, o->owner, &item, key, tmp.fd, sealed, guard, arg);
 	discard = !rc || rc == 5 || rc == 6;
 out:
+	xp_disconnect(&s);
+close_part:
+	if (slot >= 0) xr_stream_release(slot);
 	partial_close(&tmp, discard);
 	xf_wipe(key, 32);
 	xf_wipe(frame, sizeof(frame));
-	xp_disconnect(&s);
 	return rc;
 }
 static int choose(const struct xp_profile *p, const unsigned *counts)
@@ -1015,6 +1231,10 @@ int xp_fetch(const struct xv_ctx *ctx, const char *host, const char *dir, const 
 			continue;
 		attempted++;
 		rc = query_list(&set, &p, p.nodes + i, sk);
+		if (rc == LIST_REFUSED) {
+			rc = 5;
+			goto out;
+		}
 		status[i] = rc == 5 ? 2 : !rc;
 		if (rc) {
 			network_error = rc;

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Exercise interrupted owner transfer, proven resume, corrupt-cache fallback and IPv6.
+"""Exercise four actual network streams, sparse verified resume, hot cache and IPv6.
 Test-only local TCP forwarder counts bytes and simulates a disconnected cable.
 """
 import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -31,6 +32,10 @@ class Link:
         self.paused = threading.Event()
         self.resume = threading.Event()
         self.rx = 0
+        self.lock = threading.Lock()
+        self.workers = []
+        self.active = 0
+        self.peak = 0
         self.thread = threading.Thread(target=self.run)
         self.thread.start()
 
@@ -42,13 +47,25 @@ class Link:
                 continue
             except OSError:
                 return
-            try:
-                with client, socket.create_connection(('127.0.0.1', self.target), .5) as server:
-                    self.copy(client, server)
-            except OSError:
-                pass
+            worker = threading.Thread(target=self.forward, args=(client,))
+            self.workers.append(worker)
+            worker.start()
+
+    def forward(self, client):
+        with self.lock:
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+        try:
+            with client, socket.create_connection(('127.0.0.1', self.target), .5) as server:
+                self.copy(client, server)
+        except OSError:
+            pass
+        finally:
+            with self.lock:
+                self.active -= 1
 
     def copy(self, client, server):
+        lane_bytes = 0
         with selectors.DefaultSelector() as mux:
             mux.register(client, selectors.EVENT_READ, server)
             mux.register(server, selectors.EVENT_READ, client)
@@ -57,19 +74,27 @@ class Link:
                     data = key.fileobj.recv(65536)
                     if not data: return
                     if key.fileobj is server:
-                        if self.pause is not None and self.rx+len(data) >= self.pause:
+                        lane_bytes += len(data)
+                        with self.lock:
+                            should_pause = self.pause is not None and lane_bytes >= self.pause
+                            if self.limit is not None and lane_bytes >= self.limit:
+                                # A single failed stream creates holes among completed
+                                # non-neighboring data ranges in the persisted map.
+                                self.limit = None
+                                return
+                            self.rx += len(data)
+                        if should_pause:
                             self.paused.set()
-                            if not self.resume.wait(8): return
+                            if not self.resume.wait(20): return
                             self.pause = None
-                        if self.limit is not None and self.rx+len(data) >= self.limit:
-                            return
-                        self.rx += len(data)
                     key.data.sendall(data)
 
     def close(self):
         self.shutdown.set()
         self.listener.close()
         self.thread.join(5)
+        for w in self.workers:
+            w.join(5)
 
 def main(git,base):
     roots, envs, pubs, states, profiles = {}, {}, {}, {}, {}
@@ -119,24 +144,40 @@ def main(git,base):
         for run in (0,1):
             src.write_bytes(hashlib.shake_256(f'xfile resume sample {run}'.encode()).digest(size))
             call('A','xfile','add','--to=B','--',src.name)
-            proxy.rx=0
-            proxy.limit=5*1024*1024
+            proxy.rx = 0
+            proxy.limit = 1 * 1024 * 1024
             call('B','xfile','clone','--host=A','--file='+src.name,rc=6)
-            cache=list(states['B'].rglob('*.part'))
-            assert len(cache)==1 and cache[0].stat().st_size>4*1024*1024,cache
-            offset=cache[0].stat().st_size
+            cache = list(states['B'].rglob('*.part'))
+            maps = list(states['B'].rglob('*.bits'))
+            assert len(cache) == len(maps) == 1 and proxy.peak >= 4, (cache, maps, proxy.peak)
+            size_on_disk = cache[0].stat().st_size
+            records = maps[0].read_bytes()
+            blocksize = 4 * 1024 * 1024
+            blocks = (size_on_disk + blocksize - 1) // blocksize
+            assert len(records) == (blocks + 7) // 8 + blocks * 64
+            ready = [b for b in range(blocks) if records[b//8] & (1 << (b % 8))]
+            assert 1 < len(ready) < blocks and ready != list(range(len(ready))), ready
             if run:
+                damaged = ready.pop(0)
                 with cache[0].open('r+b') as f:
-                    f.seek(15); original=f.read(1); f.seek(15); f.write(bytes([original[0]^1]))
-            proxy.rx=0
-            proxy.limit=None
+                    f.seek(damaged * blocksize + 15)
+                    original = f.read(1)
+                    f.seek(-1, 1)
+                    f.write(bytes([original[0] ^ 1]))
+            reusable = sum(min(blocksize, size_on_disk - b * blocksize) for b in ready)
+            proxy.rx = 0
             call('B','xfile','clone','--host=A','--file='+src.name)
-            assert digest(src)==digest(roots['B']/src.name)
-            assert not list(states['B'].rglob('*.part'))
-            if not run: assert size-offset <=proxy.rx < size-offset+262144, (size,offset,proxy.rx)
-            else: assert size <= proxy.rx < size+262144, proxy.rx
-            print(json.dumps({'case':'corrupt-prefix-full-retry' if run else 'same-version-resume',
-                              'file_bytes':size,'saved_bytes':offset,'retry_wire_bytes':proxy.rx,'sha256':digest(src)}))
+            assert digest(src) == digest(roots['B']/src.name)
+            assert not list(states['B'].rglob('*.part')) and not list(states['B'].rglob('*.bits'))
+            expected = size_on_disk - reusable
+            assert expected <= proxy.rx < expected + 262144, (expected, reusable, proxy.rx)
+            print(json.dumps({'case':'sparse-resume-selective-repair' if run else 'sparse-multilane-resume',
+                              'simultaneous_connections':proxy.peak, 'reused_blocks':ready,
+                              'reused_ciphertext':reusable, 'retry_wire_bytes':proxy.rx, 'sha256':digest(src)}))
+            proxy.rx = 0
+            call('B','xfile','clone','--host=A','--file='+src.name)
+            assert proxy.rx < 16384, proxy.rx
+            print(json.dumps({'case':'online-verified-cache','logical_bytes':size,'wire_bytes':proxy.rx}))
         # The data transfer owns no Git index lock. Cancel the queued item
         # while its body is delayed, then prove it cannot revive on completion.
         new = roots['A']/'cancelled.step'
@@ -158,11 +199,53 @@ def main(git,base):
         proxy.rx=0;proxy.limit=2*1024*1024
         call('B','xfile','clone','--host=A','--file='+new.name,rc=6)
         parts=list(states['B'].rglob('*.part'));assert len(parts)==1
-        ancient=time.time()-86410;os.utime(parts[0],(ancient,ancient))
+        ancient=time.time()-86410
+        for cached in parts + list(states['B'].rglob('*.bits')):
+            os.utime(cached, (ancient, ancient))
         call('B','xfile--service','gc')
-        assert not list(states['B'].rglob('*.part'))
+        assert not list(states['B'].rglob('*.part')) and not list(states['B'].rglob('*.bits'))
         proxy.limit=None
         print(json.dumps({'case':'concurrent-code-commit-withdrawal-and-partial-gc','status':'pass'}))
+        # Hold two four-lane fetches on the wire. Independent Git invocations
+        # must share the same device budget; policy changes apply in flight.
+        cap_names = ['one.step','two.step','third.step']
+        for name in cap_names:
+            (roots['A']/name).write_bytes(src.read_bytes())
+            call('A','xfile','add','--to=B','--',name)
+        def held_slots(who):
+            held = 0
+            for path in states[who].glob('stream-*.lock'):
+                with path.open('rb') as slot:
+                    try:
+                        fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        held += 1
+            return held
+        def fetch(name):
+            return subprocess.Popen([git,'-C',str(roots['B']),'xfile','clone',
+                                     '--host=A','--file='+name],env=envs['B'],
+                                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        proxy.rx = 0
+        proxy.pause = 65536
+        proxy.paused.clear()
+        proxy.resume.clear()
+        jobs = [fetch(name) for name in cap_names[:2]]
+        try:
+            deadline = time.monotonic() + 10
+            while (held_slots('A'), held_slots('B')) != (8, 8):
+                if time.monotonic() >= deadline:
+                    raise AssertionError('two fetches did not occupy the eight device slots')
+                time.sleep(.03)
+            call('B','xfile','clone','--host=A','--file='+cap_names[2],rc=5)
+            call('A','xfile','del','--',cap_names[1])
+        finally:
+            proxy.resume.set()
+        assert [job.wait(25) for job in jobs] == [0, 5]
+        assert digest(roots['B']/cap_names[0]) == digest(src)
+        assert not (roots['B']/cap_names[1]).exists() and not (roots['B']/cap_names[2]).exists()
+        call('B','xfile','clone','--host=A','--file='+cap_names[2])
+        print(json.dumps({'case':'eight-shared-device-slots-inflight-owner-withdrawal',
+                          'concurrent_items':2, 'observed_slots_per_device':8, 'third_retry':'pass'}))
         (roots['S']/src.name).write_bytes(b'S explicit material')
         call('S','xfile','add','--to=B','--',src.name)
         call('B','xfile','clone','--file='+src.name,rc=8)

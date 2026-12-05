@@ -20,6 +20,8 @@ int xg_control(const struct xv_ctx *ctx, struct xp_session *s,
 int xg_authorize(const struct xp_profile *p, const unsigned char sk[32],
 		 const unsigned char recipient[32], const struct xv_item *item,
 		 int force);
+int xg_may_send(const struct xv_ctx *, const struct xp_profile *, const unsigned char sk[32],
+		const unsigned char recipient[32], const struct xv_item *, int force);
 int xg_recipient_key(const struct xv_ctx *ctx, const struct xp_profile *profile,
 		     const unsigned char sk[32], const unsigned char delegate[32],
 		     struct xv_item *item, unsigned char key[32]);

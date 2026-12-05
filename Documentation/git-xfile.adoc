@@ -28,9 +28,9 @@ COMMANDS
 add::
 	Publish a regular file or directory. The default for a new item is
 	local-only. Repeating this command refreshes the item. One or more
-	\x60--to\x60 options replace the entire recipient list. Use \x60--local-only\x60
+	`--to` options replace the entire recipient list. Use `--local-only`
 	to remove all grants. A duration is a positive integer followed by
-	\x60h\x60 or \x60d\x60. A tracked file conflicts. Back up and review any separate
+	`h` or `d`. A tracked file conflicts. Back up and review any separate
 	migration of a file that already occurs in project history.
 del::
 	Withdraw a local publication or forget a local subscription.
@@ -38,12 +38,12 @@ del::
 clean::
 	Withdraw all local publications and subscriptions in this working tree.
 list::
-	List local entries. Use \x60--available\x60 to query paired peers and
-	\x60--json\x60 for machine-readable output.
+	List local entries. Use `--available` to query paired peers and
+	`--json` for machine-readable output.
 clone::
 	Fetch from an authenticated peer in the current tree. A host or IP
 	selects an endpoint, while the paired public key establishes identity.
-	Use \x60--sealed-only\x60 to retain encrypted content without materializing it.
+	Use `--sealed-only` to retain encrypted content without materializing it.
 
 SECURITY AND AVAILABILITY
 -------------------------
@@ -71,3 +71,20 @@ Automatic transfers require the corresponding locally paired worktree,
 device keys and explicit item grants. Initialization of the new repository
 cannot enable this option for the user. An incomplete XFile transfer
 reports a warning and leaves the ordinary Git checkout available.
+
+TRANSFER COMPATIBILITY
+----------------------
+Modern peers negotiate separately authenticated streams to the chosen
+device. A transfer uses up to four parallel 4 MiB ciphertext ranges. An
+identity's incoming and outgoing data transfers share eight OS-locked
+slots across processes. An enrolled receiver can validate missing or
+corrupt ranges on retry, and can reuse a valid local object after renewed
+authorization. Both sides can still negotiate the legacy sequential
+transfer when talking to version 1.4-dev. A build without POSIX threads
+operates with one lane per item. Unix, direct TCP and authenticated
+multiplex-capable relays use the same per-item authorization.
+
+Paths are valid UTF-8 with portable name, length and canonical caseless
+collision checks. The Unicode 15.1 data used by those checks is compiled
+into the executable. See the release report for supported platforms and
+real network measurements.

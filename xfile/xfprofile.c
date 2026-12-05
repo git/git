@@ -5,6 +5,8 @@
 # define _XOPEN_SOURCE 700
 #endif
 #include "xfpeer_int.h"
+#include "xfkeychain.h"
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -107,22 +109,39 @@ static int read_exact(int fd, unsigned char *out, size_t n)
 	} while (k < 0 && errno == EINTR);
 	return k != 0 ? 4 : 0;
 }
-int xp_wrap(unsigned char out[32])
+enum wrap_backend { WRAP_FILE, WRAP_KEYCHAIN, WRAP_INVALID };
+
+static enum wrap_backend wrap_backend(void)
 {
-	const char *p = getenv("XFILE_UNLOCK_FILE");
-	static const char domain[] = "git-xfile/3/local-wrap";
-	unsigned char key[32];
-	char home[XV_PATH], canon[XV_PATH];
+	const char *value = getenv("XFILE_UNLOCK_BACKEND");
+	if (!value || !strcmp(value, "file"))
+		return WRAP_FILE;
+	if (!strcmp(value, "keychain") && xk_supported())
+		return WRAP_KEYCHAIN;
+	return WRAP_INVALID;
+}
+
+/* Read only an exact-length file held privately by this account. */
+static int raw_from_file(const char *home, unsigned char key[32])
+{
+	const char *path = getenv("XFILE_UNLOCK_FILE");
+	char canonical[XV_PATH];
 	int fd, rc = 4;
-	if (!p || p[0] != '/' || xp_home(home) || !realpath(p, canon) || strcmp(canon, p) || in_tree(canon, home))
-		return 4;
-	fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-	if (private_fd(fd, 0) && !read_exact(fd, key, sizeof(key)))
-		rc = xf_hkdf(NULL, 0, key, 32, domain, sizeof(domain) - 1, out, 32) ? 4 : 0;
+	if (!path || path[0] != '/' || !realpath(path, canonical) ||
+	    strcmp(canonical, path) || in_tree(canonical, home))
+		return rc;
+	fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+	if (private_fd(fd, 0))
+		rc = read_exact(fd, key, 32);
 	if (fd >= 0)
 		close(fd);
-	xf_wipe(key, 32);
 	return rc;
+}
+
+static int derive_wrap(const unsigned char raw[32], unsigned char out[32])
+{
+	static const char domain[] = "git-xfile/3/local-wrap";
+	return xf_hkdf(NULL, 0, raw, 32, domain, sizeof(domain)-1, out, 32) ? 4 : 0;
 }
 static int hex_digit(unsigned c)
 {
@@ -227,27 +246,167 @@ static int read_local(const char *name)
 	return -1;
 }
 static const unsigned char identity_label[] = "xfile/3/identity";
-int xp_load_secret(unsigned char secret[32])
+
+/* A copy of this random public identifier can be backed up with XFILE_HOME.
+ * Its Keychain item is access-controlled separately by macOS. */
+static int account_name(int create, char account[33])
 {
-	unsigned char wrap[32], record[60];
+	unsigned char id[16];
+	int fd, rc;
+	if (create) {
+		if (xf_random(id, sizeof(id)))
+			return 4;
+		rc = write_private("keychain-id", id, sizeof(id), 0);
+		if (rc && rc != 3)
+			return rc;
+	}
+	fd = read_local("keychain-id");
+	if (fd < 0)
+		return 4;
+	rc = read_exact(fd, id, sizeof(id));
+	close(fd);
+	if (!rc)
+		xp_hex(id, sizeof(id), account);
+	return rc;
+}
+
+/* Missing keys must never be replaced for a previously initialized vault.
+ * This also covers local-only use with encrypted items but no device identity. */
+static int state_is_fresh(const char *home)
+{
+	struct dirent *entry;
+	DIR *dir = opendir(home);
+	int fresh = 1;
+	if (!dir)
+		return 0;
+	for (;;) {
+		errno = 0;
+		entry = readdir(dir);
+		if (!entry) {
+			if (errno)
+				fresh = 0;
+			break;
+		}
+		if (strcmp(entry->d_name, ".") && strcmp(entry->d_name, "..") &&
+		    strcmp(entry->d_name, "keychain-id")) {
+			fresh = 0;
+			break;
+		}
+	}
+	closedir(dir);
+	return fresh;
+}
+
+int xp_wrap(unsigned char out[32])
+{
+	enum wrap_backend backend = wrap_backend();
+	unsigned char key[32] = { 0 };
+	char home[XV_PATH], account[33];
+	int rc = 4;
+	if (!xp_home(home)) {
+		if (backend == WRAP_FILE)
+			rc = raw_from_file(home, key);
+		else if (backend == WRAP_KEYCHAIN && !getenv("XFILE_UNLOCK_FILE") &&
+			 !account_name(0, account) && xk_read(account, key) == XK_OK)
+			rc = 0;
+	}
+	if (!rc)
+		rc = derive_wrap(key, out);
+	xf_wipe(key, sizeof(key));
+	return rc;
+}
+
+/* Only explicit identity initialization creates a new wrapping key. An
+ * existing or inaccessible item is never overwritten by XFile. */
+static int prepare_keychain(const char *home)
+{
+	char account[33];
+	unsigned char key[32];
+	enum xk_result state;
+	int rc = 4;
+	if (getenv("XFILE_UNLOCK_FILE"))
+		return rc;
+	if (account_name(0, account) && (!state_is_fresh(home) || account_name(1, account)))
+		return rc;
+	state = xk_read(account, key);
+	if (state == XK_OK)
+		rc = 0;
+	else if (state == XK_ABSENT && state_is_fresh(home) && !xf_random(key, 32)) {
+		state = xk_add(account, key);
+		if (state == XK_OK || state == XK_DUPLICATE)
+			rc = 0; /* xp_wrap re-reads the winner of a concurrent init. */
+	}
+	xf_wipe(key, sizeof(key));
+	return rc;
+}
+
+static int secret_with_wrap(const unsigned char wrap[32], unsigned char secret[32])
+{
+	unsigned char record[60];
 	int fd = read_local("identity"), rc = 4;
-	if (fd >= 0 && !read_exact(fd, record, sizeof(record)) && !xp_wrap(wrap) &&
+	if (fd >= 0 && !read_exact(fd, record, sizeof(record)) &&
 	    !xf_open(wrap, record, identity_label, sizeof(identity_label) - 1, record + 12, 32, record + 44, secret))
 		rc = 0;
 	if (fd >= 0)
 		close(fd);
-	xf_wipe(wrap, 32);
 	if (rc)
 		xf_wipe(secret, 32);
 	return rc;
 }
+int xp_load_secret(unsigned char secret[32])
+{
+	unsigned char wrap[32];
+	int rc = xp_wrap(wrap);
+	if (!rc)
+		rc = secret_with_wrap(wrap, secret);
+	else
+		xf_wipe(secret, 32);
+	xf_wipe(wrap, sizeof(wrap));
+	return rc;
+}
+
+/* XFILE_UNLOCK_FILE is accepted in Keychain mode ONLY for this command.
+ * When identity/state already exists, authenticate the raw recovery key
+ * against the protected identity before enrolling it with macOS. */
+int xp_keychain_import(void)
+{
+	unsigned char raw[32], existing[32], secret[32], wrap[32];
+	char home[XV_PATH], account[33];
+	enum xk_result state;
+	int rc = 4;
+	if (wrap_backend() != WRAP_KEYCHAIN || !getenv("XFILE_UNLOCK_FILE") ||
+	    init_home() || xp_home(home) || raw_from_file(home, raw) || derive_wrap(raw, wrap))
+		goto done;
+	if (!state_is_fresh(home) && secret_with_wrap(wrap, secret))
+		goto done;
+	if (account_name(1, account))
+		goto done;
+	state = xk_read(account, existing);
+	if (state == XK_ABSENT) {
+		state = xk_add(account, raw);
+		if (state == XK_OK || state == XK_DUPLICATE)
+			state = xk_read(account, existing);
+	}
+	if (state == XK_OK && !memcmp(raw, existing, sizeof(raw)))
+		rc = 0;
+done:
+	xf_wipe(raw, sizeof(raw));
+	xf_wipe(existing, sizeof(existing));
+	xf_wipe(secret, sizeof(secret));
+	xf_wipe(wrap, sizeof(wrap));
+	return rc;
+}
+
 int xp_ident(int init)
 {
 	unsigned char secret[32], wrap[32], record[60], pub[32];
 	char hex[65];
 	int rc = 4;
 	if (init) {
-		if (init_home() || xp_wrap(wrap) || xf_random(secret, 32) || xf_random(record, 12) ||
+		enum wrap_backend backend = wrap_backend();
+		char home[XV_PATH];
+		if (backend == WRAP_INVALID || init_home() || xp_home(home) ||
+		    (backend == WRAP_KEYCHAIN && prepare_keychain(home)) || xp_wrap(wrap) || xf_random(secret, 32) || xf_random(record, 12) ||
 		    xf_seal(wrap, record, identity_label, sizeof(identity_label) - 1, secret, 32, record + 12, record + 44))
 			goto end;
 		rc = write_private("identity", record, sizeof(record), 0);

@@ -1362,8 +1362,13 @@ LIB_OBJS += worktree.o
 LIB_OBJS += wrapper.o
 LIB_OBJS += write-or-die.o
 LIB_OBJS += xfile/protect.o
+LIB_OBJS += xfile/xfunicode.o
 ifeq ($(filter Windows MINGW,$(uname_S)),)
+LIB_OBJS += xfile/xfaudit.o
 LIB_OBJS += xfile/xfcrypto.o
+LIB_OBJS += xfile/xfkeychain.o
+LIB_OBJS += xfile/xfrange.o
+LIB_OBJS += xfile/xfrate.o
 LIB_OBJS += xfile/xfgrant.o
 LIB_OBJS += xfile/xflan.o
 LIB_OBJS += xfile/xfnoise.o
@@ -1873,6 +1878,10 @@ else
 		EXTLIBS += $(call libpath_template,$(ZLIB_PATH)/$(lib))
         endif
 	EXTLIBS += -lz
+endif
+
+ifeq ($(uname_S),Darwin)
+	EXTLIBS += -framework Security -framework CoreFoundation
 endif
 
 ifndef NO_OPENSSL
@@ -2918,7 +2927,9 @@ PRECOMPILED_HEADER := tools/precompiled.h
 PRECOMPILED_HEADER_GCH := $(addsuffix .gch,$(PRECOMPILED_HEADER))
 
 ifndef NO_PRECOMPILED_HEADER
-PRECOMPILED_HEADER_USERS := $(filter-out $(COMPAT_OBJS) $(REFTABLE_OBJS) $(patsubst %.c,%.o,$(THIRD_PARTY_SOURCES)),$(OBJECTS))
+# The XFile storage engine handles raw POSIX names. Git's Darwin directory
+# wrappers cannot be mixed with native fdopendir() handles.
+PRECOMPILED_HEADER_USERS := $(filter-out xfile/xf%.o $(COMPAT_OBJS) $(REFTABLE_OBJS) $(patsubst %.c,%.o,$(THIRD_PARTY_SOURCES)),$(OBJECTS))
 endif
 
 dep_files := $(foreach f,$(OBJECTS) $(PRECOMPILED_HEADER_GCH),$(dir $f).depend/$(notdir $f).d)
