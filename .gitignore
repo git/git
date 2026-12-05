@@ -193,6 +193,8 @@
 /git-whatchanged
 /git-worktree
 /git-write-tree
+/git-xfile
+/git-xfile--service
 /scalar
 /git-core-*/?*
 /git.res

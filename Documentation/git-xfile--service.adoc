@@ -1,0 +1,60 @@
+git-xfile--service(1)
+=====================
+
+NAME
+----
+git-xfile--service - Manage local XFile identity, trust and serving
+
+SYNOPSIS
+--------
+[synopsis]
+git xfile--service identity init
+git xfile--service identity show
+git xfile--service config check --file <profile>
+git xfile--service config import --file <profile>
+git xfile--service run --role=peer
+git xfile--service run --role=relay --listen=<endpoint>
+git xfile--service gc
+git xfile--service protect release -- <path>
+
+DESCRIPTION
+-----------
+Use an absolute, private local XFILE_HOME outside the worktree and a
+separate XFILE_UNLOCK_FILE containing exactly 32 random bytes, mode 0600.
+The unlock key itself must never appear in command arguments or Git
+configuration. Back up both the key and protected identity. Losing them
+can make the vault unreadable.
+
+Initialize once, exchange public keys via an independent trusted channel,
+and import a local, owner-only profile. Run the foreground peer in the
+associated checkout to serve. Stop it with the terminal interrupt.
+A source path is shared only after a per-item grant.
+Use protect release after withdrawing an entry when you intend to allow
+ordinary tracking or deletion of the remaining working file.
+
+A profile contains workspace (32 hexadecimal characters), name (local
+alias), root (absolute canonical checkout), listen (endpoint), and peer
+lines containing alias, 64-digit public key and endpoint. Both sides must
+agree on workspace. Endpoints include tcp:HOST:PORT, tcp:[IPV6]:PORT,
+and unix:/absolute/path. A listener is enabled only by explicit command.
+
+SEE ALSO
+--------
+linkgit:git-xfile[1]
+
+GIT
+---
+Part of the linkgit:git[1] suite
+
+SERVING AND RECOVERY
+--------------------
+The relay command takes a TCP listening endpoint. All three participants
+use a separate owner-only file containing 32 random bytes, named by
+XFILE_RELAY_KEY_FILE. Configure one relay process per lane and use a
+relay:HOST:PORT endpoint for the owner's listener and recipient's route.
+Relay admission authenticates the two ends to the relay. Each data session
+also follows the normal end-to-end Noise and item permission checks.
+
+Use the gc subcommand to recover pending worktree transactions and reclaim
+expired or unreferenced vault objects. The current receiver requires its
+vault and checkout to be on the same filesystem for atomic replacement.

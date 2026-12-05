@@ -10,6 +10,7 @@
 #define DISABLE_SIGN_COMPARE_WARNINGS
 
 #include "builtin.h"
+#include "xfile/protect.h"
 #include "abspath.h"
 #include "config.h"
 #include "dir.h"
@@ -919,7 +920,7 @@ static void correct_untracked_entries(struct dir_struct *dir)
 int cmd_clean(int argc,
 	      const char **argv,
 	      const char *prefix,
-	      struct repository *repo UNUSED)
+	      struct repository *repo)
 {
 	int i, res;
 	int dry_run = 0, remove_directories = 0, quiet = 0, ignored = 0;
@@ -1041,6 +1042,8 @@ int cmd_clean(int argc,
 		if (S_ISDIR(st.st_mode) && !remove_directories)
 			continue;
 
+		if (!dry_run && xfile_protected(repo, ent->name))
+			die(_("refusing to clean XFile-protected path: %s"), ent->name);
 		rel = relative_path(ent->name, prefix, &buf);
 		string_list_append(&del_list, rel);
 	}

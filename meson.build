@@ -579,6 +579,7 @@ libgit_sources = [
   'worktree.c',
   'wrapper.c',
   'write-or-die.c',
+  'xfile/protect.c',
   'ws.c',
   'wt-status.c',
   'xdiff-interface.c',
@@ -597,6 +598,19 @@ libgit_sources += custom_target(
   command: [shell, meson.current_source_dir() + '/tools/generate-cmdlist.sh', meson.current_source_dir(), '@OUTPUT@'],
   env: script_environment,
 )
+
+if host_machine.system() != 'windows'
+  libgit_sources += [
+    'xfile/xfcrypto.c',
+    'xfile/xfgrant.c',
+    'xfile/xflan.c',
+    'xfile/xfnoise.c',
+    'xfile/xfpeer.c',
+    'xfile/xfprofile.c',
+    'xfile/xfrelay.c',
+    'xfile/xfvault.c',
+  ]
+endif
 
 builtin_sources = [
   hook_list,
@@ -729,6 +743,7 @@ builtin_sources = [
   'builtin/verify-tag.c',
   'builtin/worktree.c',
   'builtin/write-tree.c',
+  'builtin/xfile.c',
 ]
 
 third_party_excludes = [

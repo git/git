@@ -1361,6 +1361,17 @@ LIB_OBJS += wildmatch.o
 LIB_OBJS += worktree.o
 LIB_OBJS += wrapper.o
 LIB_OBJS += write-or-die.o
+LIB_OBJS += xfile/protect.o
+ifeq ($(filter Windows MINGW,$(uname_S)),)
+LIB_OBJS += xfile/xfcrypto.o
+LIB_OBJS += xfile/xfgrant.o
+LIB_OBJS += xfile/xflan.o
+LIB_OBJS += xfile/xfnoise.o
+LIB_OBJS += xfile/xfpeer.o
+LIB_OBJS += xfile/xfprofile.o
+LIB_OBJS += xfile/xfrelay.o
+LIB_OBJS += xfile/xfvault.o
+endif
 LIB_OBJS += ws.o
 LIB_OBJS += wt-status.o
 LIB_OBJS += xdiff-interface.o
@@ -1521,6 +1532,7 @@ BUILTIN_OBJS += builtin/verify-pack.o
 BUILTIN_OBJS += builtin/verify-tag.o
 BUILTIN_OBJS += builtin/worktree.o
 BUILTIN_OBJS += builtin/write-tree.o
+BUILTIN_OBJS += builtin/xfile.o
 
 # THIRD_PARTY_SOURCES is a list of patterns compatible with the
 # $(filter) and $(filter-out) family of functions. They specify source

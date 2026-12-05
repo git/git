@@ -164,6 +164,8 @@ manpages = {
   'git-version.adoc' : 1,
   'git-web--browse.adoc' : 1,
   'git-worktree.adoc' : 1,
+  'git-xfile.adoc' : 1,
+  'git-xfile--service.adoc' : 1,
   'git-write-tree.adoc' : 1,
   'git.adoc' : 1,
   'gitk.adoc' : 1,

@@ -47,6 +47,9 @@
 #include "hook.h"
 #include "bundle.h"
 #include "bundle-uri.h"
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 
 /*
  * Overall FIXMEs:
@@ -56,6 +59,81 @@
  *  - dropping use-separate-remote and no-separate-remote compatibility
  *
  */
+
+/* Only protected, locally configured selections can initiate an XFile fetch.
+ * The profile additionally binds the destination worktree and device keys. */
+struct xfile_clone_options {
+	int enabled;
+	const char *origin, *host;
+	struct string_list selected;
+};
+
+static int xfile_clone_config(const char *key, const char *val,
+			     const struct config_context *ctx UNUSED, void *arg)
+{
+	struct xfile_clone_options *o = arg;
+	if (!strcmp(key, "xfile.autoclone"))
+		o->enabled = val && !strcmp(val, "approved");
+	else if (!strcmp(key, "xfile.autoorigin"))
+		o->origin = val;
+	else if (!strcmp(key, "xfile.autohost"))
+		o->host = val;
+	else if (!strcmp(key, "xfile.autopick") && val &&
+		 (starts_with(val, "file=") || starts_with(val, "dir=")))
+		string_list_append(&o->selected, val);
+	return 0;
+}
+
+/* Never search PATH for a helper while unlocking private data. */
+static char *xfile_self_executable(void)
+{
+#ifdef __linux__
+	return access("/proc/self/exe", X_OK) ? NULL : xstrdup("/proc/self/exe");
+#elif defined(__APPLE__)
+	uint32_t size = 0;
+	char *buf;
+	_NSGetExecutablePath(NULL, &size);
+	if (!size) return NULL;
+	buf = xmalloc(size);
+	if (_NSGetExecutablePath(buf, &size) || !is_absolute_path(buf)) {
+		free(buf);
+		return NULL;
+	}
+	return buf;
+#else
+	return NULL;
+#endif
+}
+
+static void xfile_after_clone(const char *origin, const char *tree)
+{
+	struct xfile_clone_options o = { .selected = STRING_LIST_INIT_DUP };
+	struct string_list_item *item;
+	char *exe = NULL;
+	git_protected_config(xfile_clone_config, &o);
+	if (!o.enabled || !o.origin || !origin || strcmp(o.origin, origin))
+		goto done;
+	exe = xfile_self_executable();
+	if (!exe) goto done;
+	for_each_string_list_item(item, &o.selected) {
+		struct child_process child = CHILD_PROCESS_INIT;
+		strvec_push(&child.args, exe);
+		child.no_stdin = 1;
+		child.dir = tree;
+		sanitize_repo_env(&child.env);
+		strvec_pushl(&child.args, "xfile", "clone", NULL);
+		strvec_pushf(&child.args, "--%s", item->string);
+		if (o.host)
+			strvec_pushf(&child.args, "--host=%s", o.host);
+		if (run_command(&child)) {
+			warning(_("XFile selection pending; retry git xfile clone in the new checkout"));
+			break;
+		}
+	}
+done:
+	free(exe);
+	string_list_clear(&o.selected, 0);
+}
 
 struct clone_opts {
 	int wants_head;
@@ -1728,6 +1806,8 @@ int cmd_clone(int argc,
 	free_refs(mapped_refs);
 	free_refs(remote_head_points_at);
 	free(unborn_head);
+	if (!err && !option_no_checkout && work_tree)
+		xfile_after_clone(repo, work_tree);
 	free(dir);
 	free(path);
 	free(repo_to_free);
