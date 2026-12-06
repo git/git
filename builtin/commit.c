@@ -781,7 +781,21 @@ static int prepare_to_commit(const char *index_file, const char *prefix,
 					  "pre-commit", NULL))
 		return 0;
 
-	if (squash_message) {
+	if (fixup_message) {
+		struct pretty_print_context ctx = {0};
+		struct commit *c;
+		char *fmt;
+		c = lookup_commit_reference_by_name(fixup_commit);
+		if (!c)
+			die(_("could not lookup commit '%s'"), fixup_commit);
+		ctx.output_encoding = get_commit_output_encoding();
+		fmt = xstrfmt("%s! %%s\n\n", fixup_prefix);
+		repo_format_commit_message(the_repository, c, fmt, &sb,
+					   &ctx);
+		free(fmt);
+		if (have_option_m && !strcmp(fixup_prefix, "amend"))
+			die(_("options '%s' and '%s:%s' cannot be used together"), "-m", "--fixup", fixup_message);
+	} else if (squash_message) {
 		/*
 		 * Insert the proper subject line before other commit
 		 * message options add their content.
@@ -801,7 +815,7 @@ static int prepare_to_commit(const char *index_file, const char *prefix,
 		}
 	}
 
-	if (have_option_m && !fixup_message) {
+	if (have_option_m) {
 		strbuf_addbuf(&sb, &message);
 		hook_arg1 = "message";
 	} else if (logfile && !strcmp(logfile, "-")) {
@@ -823,35 +837,14 @@ static int prepare_to_commit(const char *index_file, const char *prefix,
 		hook_arg1 = "commit";
 		hook_arg2 = use_message;
 	} else if (fixup_message) {
-		struct pretty_print_context ctx = {0};
-		struct commit *commit;
-		char *fmt;
-		commit = lookup_commit_reference_by_name(fixup_commit);
-		if (!commit)
-			die(_("could not lookup commit '%s'"), fixup_commit);
-		ctx.output_encoding = get_commit_output_encoding();
-		fmt = xstrfmt("%s! %%s\n\n", fixup_prefix);
-		repo_format_commit_message(the_repository, commit, fmt, &sb,
-					   &ctx);
-		free(fmt);
 		hook_arg1 = "message";
-
-		/*
-		 * Only `-m` commit message option is checked here, as
-		 * it supports `--fixup` to append the commit message.
-		 *
-		 * The other commit message options `-c`/`-C`/`-F` are
-		 * incompatible with all the forms of `--fixup` and
-		 * have already errored out while parsing the `git commit`
-		 * options.
-		 */
-		if (have_option_m && !strcmp(fixup_prefix, "fixup"))
-			strbuf_addbuf(&sb, &message);
-
 		if (!strcmp(fixup_prefix, "amend")) {
-			if (have_option_m)
-				die(_("options '%s' and '%s:%s' cannot be used together"), "-m", "--fixup", fixup_message);
-			prepare_amend_commit(commit, &sb, &ctx);
+			struct pretty_print_context ctx = {0};
+			struct commit *c = lookup_commit_reference_by_name(fixup_commit);
+			if (!c)
+				die(_("could not lookup commit '%s'"), fixup_commit);
+			ctx.output_encoding = get_commit_output_encoding();
+			prepare_amend_commit(c, &sb, &ctx);
 		}
 	} else if (!stat(git_path_merge_msg(the_repository), &statbuf)) {
 		size_t merge_msg_start;
