@@ -793,8 +793,6 @@ static int prepare_to_commit(const char *index_file, const char *prefix,
 		repo_format_commit_message(the_repository, c, fmt, &sb,
 					   &ctx);
 		free(fmt);
-		if (have_option_m && !strcmp(fixup_prefix, "amend"))
-			die(_("options '%s' and '%s:%s' cannot be used together"), "-m", "--fixup", fixup_message);
 	} else if (squash_message) {
 		/*
 		 * Insert the proper subject line before other commit
@@ -1331,9 +1329,8 @@ static int parse_and_validate_options(int argc, const char *argv[],
 	}
 	if (fixup_message && squash_message)
 		die(_("options '%s' and '%s' cannot be used together"), "--squash", "--fixup");
-	die_for_incompatible_opt4(!!use_message, "-C",
+	die_for_incompatible_opt3(!!use_message, "-C",
 				  !!edit_message, "-c",
-				  !!logfile, "-F",
 				  !!fixup_message, "--fixup");
 	die_for_incompatible_opt4(have_option_m, "-m",
 				  !!edit_message, "-c",
