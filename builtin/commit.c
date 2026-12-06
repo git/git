@@ -827,7 +827,7 @@ static int prepare_to_commit(const char *index_file, const char *prefix,
 			die_errno(_("could not read log file '%s'"),
 				  logfile);
 		hook_arg1 = "message";
-	} else if (use_message) {
+	} else if (use_message && !fixup_message) {
 		const char *buffer;
 		buffer = strstr(use_message_buffer, "\n\n");
 		if (buffer)
@@ -835,12 +835,20 @@ static int prepare_to_commit(const char *index_file, const char *prefix,
 		hook_arg1 = "commit";
 		hook_arg2 = use_message;
 	} else if (fixup_message) {
+		const char *refname = NULL;
+
 		hook_arg1 = "message";
-		if (!strcmp(fixup_prefix, "amend")) {
+		if (use_message)
+			refname = use_message;
+		else if (!strcmp(fixup_prefix, "amend"))
+			refname = fixup_commit;
+
+		if (refname) {
 			struct pretty_print_context ctx = {0};
-			struct commit *c = lookup_commit_reference_by_name(fixup_commit);
+			struct commit *c = lookup_commit_reference_by_name(refname);
+
 			if (!c)
-				die(_("could not lookup commit '%s'"), fixup_commit);
+				die(_("could not lookup commit '%s'"), refname);
 			ctx.output_encoding = get_commit_output_encoding();
 			prepare_amend_commit(c, &sb, &ctx);
 		}
@@ -1329,9 +1337,6 @@ static int parse_and_validate_options(int argc, const char *argv[],
 	}
 	if (fixup_message && squash_message)
 		die(_("options '%s' and '%s' cannot be used together"), "--squash", "--fixup");
-	die_for_incompatible_opt3(!!use_message, "-C",
-				  !!edit_message, "-c",
-				  !!fixup_message, "--fixup");
 	die_for_incompatible_opt4(have_option_m, "-m",
 				  !!edit_message, "-c",
 				  !!use_message, "-C",
@@ -1396,7 +1401,12 @@ static int parse_and_validate_options(int argc, const char *argv[],
 		} else {
 			fixup_commit = fixup_message;
 			fixup_prefix = "fixup";
-			use_editor = 0;
+			/*
+			 * The fixup! message needs no edit, except with -c,
+			 * which explicitly asks to edit it.
+			 */
+			if (!edit_message)
+				use_editor = 0;
 		}
 	}
 
