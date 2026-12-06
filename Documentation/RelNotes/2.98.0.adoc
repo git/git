@@ -262,6 +262,19 @@ UI, Workflows & Features
    other lock timeout variables consistently measure their duration in
    milliseconds.
 
+ * A duplicated word ("will be become") in the '--no-tags' option
+   description of the 'git clone' documentation has been fixed.
+
+ * Various grammar and wording issues in the gitcli(7) manual page have
+   been fixed, including pluralizing 'conventions', clarifying
+   single-argument disambiguation with '--', and making the short-option
+   splitting rule imperative.
+
+ * When 'git cherry-pick' picks multiple commits onto an unborn branch,
+   it left the saved HEAD OID uninitialized and wrote an empty
+   abort-safety file.  Both '.git/sequencer/head' and
+   '.git/sequencer/abort-safety' now record the null OID instead.
+
 
 Performance, Internal Implementation, Development Support etc.
 --------------------------------------------------------------
@@ -662,6 +675,19 @@ Performance, Internal Implementation, Development Support etc.
    dropped exit codes and hardcoded assumptions about the length of
    object names.
 
+ * The unique_tracking_name() function in checkout.c was the only
+   function that still assumed it works on 'the_repository'; the function
+   and its dependencies have been updated to take an instance of 'struct
+   repository' to work on an arbitrary repository.
+
+ * The default fetch negotiator has been updated to stop relying on the
+   global 'the_repository' variable and instead use the repository
+   context passed during its initialization.
+
+ * The header-scanning loop in has_required_headers() of 'git imap-send'
+   has been simplified to check for LF and CRLF empty lines uniformly
+   before advancing to the next line, with no change in behaviour.
+
 
 Fixes since v2.56
 -----------------
@@ -1004,6 +1030,29 @@ Fixes since v2.56
    '%(path)' placeholder verbatim instead of C-quoting it, matching
    'git ls-files --format' and the documented behavior.
    (merge 70da19118c nc/ls-tree-format-z later to maint).
+
+ * Teach t1501 test script that object names for EMPTY_BLOB and EMPTY_TREE
+   are already available from the test framework and it should not have to
+   define its own.
+   (merge f8fde77c97 rs/t1501-use-lib-supplied-empty-object-names later to maint).
+
+ * When running under '-W', 'git cvsexportcommit' has been updated to chomp
+   the saved HEAD target and invoke 'git' using list-form system() calls
+   instead of shell command strings, preventing shell metacharacters in
+   branch names from executing when restoring HEAD.
+   (merge 7961b84693 dm/cvsexportcommit-avoid-shell later to maint).
+
+ * The stat() check for '--add-file' in 'git archive' has been deferred
+   until after option parsing so '--no-add-file' can cancel earlier
+   entries, '--add-file' with '--remote' fails before probing the server,
+   and '--add-virtual-file' works remotely; zip prefix stripping is fixed.
+   (merge 181270b488 dm/archive-add-file-fixes later to maint).
+
+ * A counted variant display_mode_esc_sequence_len_counted() has been
+   added, utf8_strnwidth() has been fixed to respect string boundaries
+   when skipping ANSI escape sequences and decoding UTF-8 characters, its
+   doc comment has been corrected, and unit tests have been added.
+   (merge 26fbc2e806 dg/utf8-strnwidth-bounds later to maint).
 
  * Other code cleanup, docfix, build fix, etc.
    (merge e638de60bc kz/doc-add-rm-typofix later to maint).
