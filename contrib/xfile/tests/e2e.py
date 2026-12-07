@@ -43,8 +43,16 @@ def loopback_port():
 
 
 def digest(path):
+    sha256 = hashlib.sha256()
+
     with path.open('rb') as f:
-        return hashlib.file_digest(f, 'sha256').hexdigest()
+        while True:
+            block = f.read(1024 * 1024)
+            if not block:
+                break
+            sha256.update(block)
+
+    return sha256.hexdigest()
 
 
 def write_large(path):

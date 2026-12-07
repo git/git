@@ -43,7 +43,7 @@ class Link:
         while not self.shutdown.is_set():
             try:
                 client, _ = self.listener.accept()
-            except TimeoutError:
+            except (socket.timeout, TimeoutError):
                 continue
             except OSError:
                 return
@@ -250,15 +250,64 @@ def main(git,base):
         call('S','xfile','add','--to=B','--',src.name)
         call('B','xfile','clone','--file='+src.name,rc=8)
         call('B','xfile','clone','--host=127.0.0.1','--file='+src.name,rc=8)
-        proc[-1].terminate();proc[-1].wait(5)
-        with socket.socket(socket.AF_INET6) as probe:
-            probe.bind(('::1',0)); ports['S']=probe.getsockname()[1]
-        config('S',f'tcp:[::1]:{ports["S"]}',{'B':f'tcp:127.0.0.1:{ports["B"]}'})
-        config('B',f'tcp:127.0.0.1:{ports["B"]}',{'S':f'tcp:[::1]:{ports["S"]}'})
-        proc.append(start('S','::1'))
-        call('B','xfile','clone','--host=::1','--file='+src.name,rc=3)
-        assert digest(src)==digest(roots['B']/src.name)
-        print(json.dumps({'case':'alias-and-shared-IP-ambiguity-ipv6-cross-owner-conflict','status':'pass'}))
+        print(json.dumps({
+            'case': 'alias-and-shared-IP-ambiguity',
+            'status': 'pass'
+        }))
+
+        try:
+            with socket.socket(socket.AF_INET6) as probe:
+                probe.bind(('::1', 0))
+                ipv6_port = probe.getsockname()[1]
+
+        except OSError as exc:
+            import errno
+
+            if exc.errno not in (
+                errno.EADDRNOTAVAIL,
+                errno.EAFNOSUPPORT,
+                errno.EPROTONOSUPPORT
+            ):
+                raise
+
+            call('B', 'xfile', 'clone',
+                 '--host=S', '--file='+src.name, rc=3)
+
+            assert digest(src) == digest(roots['B']/src.name)
+
+            print(json.dumps({
+                'case': 'ipv4-cross-owner-conflict',
+                'status': 'pass'
+            }))
+
+            print(json.dumps({
+                'case': 'ipv6-cross-owner-conflict',
+                'status': 'skip',
+                'reason': str(exc)
+            }))
+
+        else:
+            proc[-1].terminate()
+            proc[-1].wait(5)
+            ports['S'] = ipv6_port
+
+            config('S', f'tcp:[::1]:{ports["S"]}',
+                   {'B': f'tcp:127.0.0.1:{ports["B"]}'})
+
+            config('B', f'tcp:127.0.0.1:{ports["B"]}',
+                   {'S': f'tcp:[::1]:{ports["S"]}'})
+
+            proc.append(start('S', '::1'))
+
+            call('B', 'xfile', 'clone',
+                 '--host=::1', '--file='+src.name, rc=3)
+
+            assert digest(src) == digest(roots['B']/src.name)
+
+            print(json.dumps({
+                'case': 'ipv6-cross-owner-conflict',
+                'status': 'pass'
+            }))
     finally:
         proxy.close()
         for p in proc:

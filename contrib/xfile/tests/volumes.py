@@ -64,7 +64,7 @@ def test_volumes(git, base, roots, envs, keys, endpoints, workspace, device, ser
                 while not stop.is_set():
                     try:
                         conn, _ = listener.accept()
-                    except TimeoutError:
+                    except (socket.timeout, TimeoutError):
                         continue
                     observed.append(1)
                     conn.close()
