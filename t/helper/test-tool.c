@@ -4,6 +4,27 @@
 #include "trace2.h"
 #include "parse-options.h"
 
+#ifndef GIT_WINDOWS_NATIVE
+#include "xfile/xfrnet.h"
+
+/* Exercise the real UDP discovery and TCP listener without any external
+ * network dependency. Invoked by contrib/xfile/tests/stun.py. */
+static int xfile_route(int argc, const char **argv)
+{
+	struct xg_route route;
+	int fd;
+
+	if (argc != 2)
+		return 2;
+	fd = xn_open(&route, argv[1]);
+	if (fd < 0)
+		return 1;
+	printf("%s\n%s\n%u\n", route.lan, route.wan, (unsigned)route.port);
+	close(fd);
+	return 0;
+}
+#endif
+
 static const char * const test_tool_usage[] = {
 	"test-tool [-C <directory>] <command [<arguments>...]]",
 	NULL
@@ -90,6 +111,9 @@ static struct test_cmd cmds[] = {
 	{ "trace2", cmd__trace2 },
 	{ "truncate", cmd__truncate },
 	{ "userdiff", cmd__userdiff },
+#ifndef GIT_WINDOWS_NATIVE
+	{ "xfile-route", xfile_route },
+#endif
 	{ "xml-encode", cmd__xml_encode },
 	{ "wildmatch", cmd__wildmatch },
 #ifdef GIT_WINDOWS_NATIVE

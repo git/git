@@ -45,6 +45,7 @@ static const char service_usage[] =
 # include "xfile/xfpair-store.h"
 # include "xfile/xfrelay.h"
 # include "xfile/xflink-config.h"
+# include "xfile/xfbulletin.h"
 # include "xfile/xflink-service.h"
 # include "xfile/xfcrypto.h"
 # include <sys/file.h>
@@ -898,18 +899,41 @@ static int link_settings(const char *key, const char *value,
 	struct xh_config *cfg = data;
 	if (!strcmp(key, "xfile.linkdirect"))
 		cfg->relay_only = !git_config_bool(key, value);
+	else if (cfg->git_routes && !strcmp(key, "xfile.stun")) {
+		if (!value || !*value || strlen(value) >= sizeof(cfg->stun))
+			die("invalid protected xfile.stun endpoint");
+		xsnprintf(cfg->stun, sizeof(cfg->stun), "%s", value);
+	} else if (cfg->git_routes && !strcmp(key, "xfile.alloweddevice")) {
+		if (!value || cfg->nr_allowed >= ARRAY_SIZE(cfg->allowed) ||
+		    xp_decode_hex(value, cfg->allowed[cfg->nr_allowed], 32))
+			die("invalid protected xfile.allowedDevice public key");
+		cfg->nr_allowed++;
+	}
 	return 0;
 }
 
-static int link_binding(struct repository *r, const struct xh_config *cfg, int create)
+static int link_backend(const char *key, const char *value,
+			const struct config_context *context UNUSED, void *data)
+{
+	int *use_coordinator = data;
+	if (!strcmp(key, "xfile.linkbackend")) {
+		if (!value || (strcmp(value, "git") && strcmp(value, "coordinator")))
+			die("xfile.linkBackend must be git or coordinator");
+		*use_coordinator = !strcmp(value, "coordinator");
+	}
+	return 0;
+}
+
+static int link_binding(struct repository *r, const char *record,
+			const struct xh_config *cfg, int create)
 {
 	unsigned char digest[32], stored[32];
-	int rc = local_record(r, "xfile-link-binding", 0, NULL, stored);
+	int rc = local_record(r, record, 0, NULL, stored);
 	if (!create && rc == 5)
 		return 0;
 	if ((rc && rc != 5) || !cfg || binding_digest(r, cfg->workspace, digest))
 		return 4;
-	return local_record(r, "xfile-link-binding", create, digest, stored);
+	return local_record(r, record, create, digest, stored);
 }
 
 static int link_clone(struct repository *r, struct xv_ctx *ctx,
@@ -919,9 +943,15 @@ static int link_clone(struct repository *r, struct xv_ctx *ctx,
 	struct apply_index apply = { .repo = r, .lock = LOCK_INIT };
 	struct xv_transfer transfer = { .release_guard = release_apply_index };
 	size_t nr = 0;
-	int rc = xh_list(cfg, nodes, &nr);
-	if (rc)
+	struct xg_remote remote = { .root = cfg->git_root, .url = cfg->git_origin };
+	int rc = cfg->git_routes ?
+		xb_lookup(&remote, cfg, cfg->stun[0] ? cfg->stun : NULL,
+			  nodes, ARRAY_SIZE(nodes), &nr) : xh_list(cfg, nodes, &nr);
+	if (rc) {
+		if (cfg->git_routes && rc == 5)
+			error("no live publisher granted this device access; check write access to origin's XFile requests and any publisher device pins");
 		return rc;
+	}
 	if (!nr) {
 		if (!o->after_clone)
 			fputs("xfile: no enrolled publisher online for this project\n", stderr);
@@ -931,7 +961,13 @@ static int link_clone(struct repository *r, struct xv_ctx *ctx,
 	if (!rc)
 		rc = xp_link_clone(ctx, cfg, nodes, nr, o->host, o->dir, o->all,
 				   o->sealed, lock_apply_index, &apply);
+	if (rc == 5 && cfg->git_routes)
+		fputs("XFile transfer unavailable: check the selected scope and whether either peer can receive TCP. Git origin carries discovery records only.\n", stderr);
 	release_apply_index(&apply);
+	if (cfg->git_routes)
+		for (size_t i = 0; i < nr; i++)
+			xb_clear_node(nodes + i);
+	xf_wipe(nodes, sizeof(nodes));
 	ctx->transfer = NULL;
 	return rc;
 }
@@ -955,11 +991,13 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	char endpoint[XP_ENDPOINT] = { 0 };
 	unsigned char origin[32];
 	struct pairing pair = { .repo = repo, .ctx = &ctx };
-	struct xh_config hub = { 0 };
-	int rc, clone, inviting, linking, managed = 0;
+	struct xh_config hub = { 0 }, git_cfg = { .git_routes = 1 };
+	const struct xh_config *active;
+	int coordinator = 0, enrolled = 0;
+	int rc, clone, inviting, linking, managed = 0, git_link = 0;
 #endif
 	if (argc == 2 && !strcmp(argv[1], "--version")) {
-		puts("git xfile 1.4-dev.5");
+		puts("git xfile 1.4-dev.6");
 		return 0;
 	}
 	if (argc <= 1 || (argc == 2 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help-all")))) {
@@ -979,12 +1017,48 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		rc = xl_project(origin, repo_get_work_tree(repo), &hub);
 		if (rc != 0 && rc != 5)
 			goto out;
-		managed = !rc;
+		enrolled = !rc;
+		git_protected_config(link_backend, &coordinator);
+		managed = enrolled && (coordinator || o.after_clone);
+		memcpy(git_cfg.workspace, origin, sizeof(git_cfg.workspace));
+		git_cfg.git_root = repo_get_work_tree(repo);
+		if (repo_config_get_string_tmp(repo, "remote.origin.url", &git_cfg.git_origin)) {
+			rc = 4;
+			goto out;
+		}
 		if (managed)
 			git_protected_config(link_settings, &hub);
+		else if (!coordinator && linking)
+			git_link = 1;
+		else if (!coordinator && clone && !o.after_clone && !o.file && !o.name &&
+			 !o.connect && !o.code && !o.iface) {
+			struct xg_remote r = { .root = git_cfg.git_root, .url = git_cfg.git_origin };
+			unsigned char stored[32];
+			size_t nr = 0;
+			struct xg_ref records[XP_MAX_PEERS];
+			int bound = !local_record(repo, "xfile-git-binding", 0, NULL, stored);
+			/* Skip the remote for a legacy paired checkout, unless this
+			 * checkout also has a Git link binding or explicitly asks for all. */
+			if (o.all || bound || xp_check_root(git_cfg.git_root)) {
+				rc = xg_list(&r, "refs/xfile/v6/offers/", records, ARRAY_SIZE(records), &nr);
+				if (rc && (o.all || bound))
+					goto out;
+				git_link = !rc && nr;
+				if (!git_link && (o.all || bound)) {
+					error("no XFile publisher on origin; run git xfile link on the source");
+					rc = 5;
+					goto out;
+				}
+			}
+		}
+		if (git_link)
+			git_protected_config(link_settings, &git_cfg);
 	}
-	if ((linking && !o.stop && !managed) || (clone && o.all && !managed)) {
-		error("no trusted XFile coordinator enrollment for this project");
+	active = git_link ? &git_cfg : &hub;
+	if ((linking && !o.stop && !managed && !git_link) ||
+	    (clone && o.all && !managed && !git_link)) {
+		error(coordinator ? "no trusted XFile coordinator enrollment for this project" :
+			"this checkout needs an origin for XFile rendezvous");
 		rc = 4;
 		goto out;
 	}
@@ -999,7 +1073,7 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	}
 	if (inviting && !can_prompt())
 		return report_result(2);
-	if (clone && (!managed || o.connect || o.code || o.iface || o.name) && !o.dir && !o.file &&
+	if (clone && ((!managed && !git_link) || o.connect || o.code || o.iface || o.name) && !o.dir && !o.file &&
 	    (o.interactive || o.connect || o.name || o.iface || o.code || can_prompt())) {
 		int proceed = 0;
 		int paired = repo && repo_get_work_tree(repo) && !xp_check_root(repo_get_work_tree(repo));
@@ -1034,16 +1108,18 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		goto out;
 	}
 	if (!rc)
-		rc = link_binding(repo, managed ? &hub : NULL, 0);
-	if (!rc && (linking || (managed && clone && !o.file &&
+		rc = link_binding(repo, "xfile-link-binding", enrolled ? &hub : NULL, 0);
+	if (!rc)
+		rc = link_binding(repo, "xfile-git-binding", git_cfg.git_origin ? &git_cfg : NULL, 0);
+	if (!rc && (linking || ((managed || git_link) && clone && !o.file &&
 	    !o.connect && !o.code && !o.iface && !o.name))) {
 		rc = binding(repo, &ctx, 0);
 		if (!rc)
-			rc = link_binding(repo, &hub, 1);
+			rc = link_binding(repo, git_link ? "xfile-git-binding" : "xfile-link-binding", active, 1);
 		if (!rc && linking)
-			rc = xl_publish(&ctx, &hub, o.name, path, o.all, o.foreground);
+			rc = xl_publish(&ctx, active, o.name, path, o.all, o.foreground);
 		else if (!rc)
-			rc = link_clone(repo, &ctx, &hub, &o);
+			rc = link_clone(repo, &ctx, active, &o);
 		goto out;
 	}
 	if (!rc && endpoint[0]) {
@@ -1067,6 +1143,7 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	} else if (!rc)
 		rc = execute(repo, &ctx, argv[1], &o, path);
 out:
+	xf_wipe(&git_cfg, sizeof(git_cfg));
 	free(path);
 	xf_wipe(&hub, sizeof(hub));
 	xf_wipe(ctx.wrap, sizeof(ctx.wrap));

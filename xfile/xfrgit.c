@@ -1,0 +1,636 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE 1
+#endif
+#ifndef _XOPEN_SOURCE
+#define _XOPEN_SOURCE 700
+#endif
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE 1
+#endif
+#include "xfrgit.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <ftw.h>
+#include <limits.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
+#ifdef __linux__
+#include <sys/syscall.h>
+#endif
+
+extern char **environ;
+#define XG_PREFIX "refs/xfile/v6/"
+#define XG_MAX_REFS 512
+#define XG_TIMEOUT 30
+#define XG_FILE_LIMIT (4U * 1024U * 1024U)
+
+struct scratch {
+	char path[4096], git[4096], helpers[4112], protocols[48];
+	char *searchpath;
+	char **env;
+	size_t hashlen;
+};
+
+static int hexchars(const char *s, size_t n)
+{
+	for (size_t i = 0; i < n; i++)
+		if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f')))
+			return 0;
+	return 1;
+}
+
+static int oid_ok(const char *s)
+{
+	size_t n = s ? strlen(s) : 0;
+	return (n == 40 || n == 64) && hexchars(s, n) && s[strspn(s, "0")];
+}
+
+static int ref_ok(const char *ref, int prefix)
+{
+	const char *p;
+	size_t n;
+	int offers;
+
+	if (!ref || strncmp(ref, XG_PREFIX, sizeof(XG_PREFIX) - 1))
+		return 0;
+	p = ref + sizeof(XG_PREFIX) - 1;
+	offers = !strncmp(p, "offers/", 7);
+	if (offers || !strncmp(p, "grants/", 7))
+		p += 7;
+	else if (!strncmp(p, "requests/", 9))
+		p += 9;
+	else
+		return 0;
+	n = strlen(p);
+	if (offers)
+		return (prefix && !n) || (n == 64 && hexchars(p, 64));
+	return (n == 129 || (prefix && n == 65)) &&
+		hexchars(p, 64) && p[64] == '/' &&
+		(n == 65 || hexchars(p + 65, 64));
+}
+
+static int url_ok(const char *url)
+{
+	const char *colon;
+
+	if (!url || !*url || strlen(url) > 3500 || *url == '-')
+		return 0;
+	for (const char *p = url; *p; p++)
+		if ((unsigned char)*p < 32 || (unsigned char)*p == 127)
+			return 0;
+	if (*url == '/' || !strncmp(url, "file:///", 8) ||
+	    !strncmp(url, "https://", 8) || !strncmp(url, "ssh://", 6))
+		return 1;
+	colon = strchr(url, ':'); /* conventional SSH host:path notation */
+	return colon && colon > url && colon[1] && colon[1] != ':' &&
+		!strstr(url, "://") && strcspn(url, "/ ") >= (size_t)(colon - url);
+}
+
+/* Never carry repository paths, template configuration, object stores or
+ * runtime -c settings into the isolated transport repository. Identity,
+ * credential helpers and SSH agent settings from the host remain usable. */
+static int omit_env(const char *s)
+{
+	static const char *const skip[] = {
+		"GIT_DIR=", "GIT_COMMON_DIR=", "GIT_WORK_TREE=", "GIT_INDEX_FILE=",
+		"GIT_OBJECT_DIRECTORY=", "GIT_ALTERNATE_OBJECT_DIRECTORIES=", "GIT_NAMESPACE=",
+		"GIT_SHALLOW_FILE=", "GIT_GRAFT_FILE=", "GIT_REPLACE_REF_BASE=",
+		"GIT_CONFIG=", "GIT_CONFIG_PARAMETERS=", "GIT_CONFIG_COUNT=", "GIT_CONFIG_KEY_",
+		"GIT_CONFIG_VALUE_", "GIT_QUARANTINE_PATH=", "GIT_ALLOW_PROTOCOL=",
+		"GIT_TERMINAL_PROMPT=", "GIT_NO_REPLACE_OBJECTS=", "GIT_NO_LAZY_FETCH=",
+		"GIT_CEILING_DIRECTORIES=", "GIT_TEMPLATE_DIR=", "GIT_DEFAULT_HASH=",
+		"GIT_PROTOCOL_FROM_USER=", "LC_ALL=", NULL
+	};
+	for (size_t i = 0; skip[i]; i++)
+		if (!strncmp(s, skip[i], strlen(skip[i])))
+			return 1;
+	return 0;
+}
+
+/* In-tree ./git works before installation, even with an older Git first in
+ * PATH. A standalone library test can use the host Git for plumbing. */
+static int self_git(char *buf, size_t cap)
+{
+#if defined(__linux__)
+	ssize_t n = readlink("/proc/self/exe", buf, cap - 1);
+	if (n < 0 || (size_t)n >= cap - 1)
+		return 0;
+	buf[n] = 0;
+#elif defined(__APPLE__)
+	uint32_t n = (uint32_t)cap;
+	if (_NSGetExecutablePath(buf, &n))
+		return 0;
+#else
+	(void)buf;
+	(void)cap;
+	return 0;
+#endif
+	return *buf == '/' && strrchr(buf, '/') && !strcmp(strrchr(buf, '/') + 1, "git");
+}
+
+static int allowed_protocol(const char *list, const char *name)
+{
+	size_t len = strlen(name);
+	if (!list)
+		return 1;
+	while (*list) {
+		size_t n = strcspn(list, ":");
+		if (n == len && !memcmp(list, name, n))
+			return 1;
+		if (!list[n])
+			break;
+		list += n + 1;
+	}
+	return 0;
+}
+
+static int init_exec(struct scratch *s)
+{
+	const char *path = getenv("PATH"), *p;
+	int native;
+	size_t n = 0, used = 0;
+
+	p = path;
+	native = self_git(s->git, sizeof(s->git));
+	if (!native) {
+		while (p && *p) {
+			size_t len = strcspn(p, ":");
+			if (*p == '/' && len + 5 < sizeof(s->git)) {
+				memcpy(s->git, p, len);
+				memcpy(s->git + len, "/git", 5);
+				if (!access(s->git, X_OK))
+					break;
+			}
+			p = p[len] ? p + len + 1 : NULL;
+		}
+		if (!p || !*p)
+			return 7;
+	}
+	if (native) {
+		char helper[4130];
+		size_t dirlen = (size_t)(strrchr(s->git, '/') - s->git);
+		size_t needed = dirlen + (path ? strlen(path) : 0) + 7;
+
+		s->searchpath = malloc(needed);
+		if (!s->searchpath)
+			return 7;
+		snprintf(s->searchpath, needed, "PATH=%.*s%s%s", (int)dirlen, s->git,
+			 path ? ":" : "", path ? path : "");
+		/* In the build tree the builtins and helpers live beside ./git.
+		 * Installed Git uses its own libexec path when they live elsewhere. */
+		snprintf(helper, sizeof(helper), "%.*s/git-rev-list", (int)dirlen, s->git);
+		if (!access(helper, X_OK)) {
+			snprintf(helper, sizeof(helper), "%.*s/git-upload-pack", (int)dirlen, s->git);
+			if (!access(helper, X_OK))
+				snprintf(s->helpers, sizeof(s->helpers), "GIT_EXEC_PATH=%.*s",
+					 (int)dirlen, s->git);
+		}
+	}
+	while (environ[n])
+		n++;
+	s->env = calloc(n + 9, sizeof(*s->env));
+	if (!s->env)
+		return 7;
+	for (size_t i = 0; i < n; i++)
+		if (!omit_env(environ[i]) && !(s->searchpath && !strncmp(environ[i], "PATH=", 5)) &&
+		    !(*s->helpers && !strncmp(environ[i], "GIT_EXEC_PATH=", 14)))
+			s->env[used++] = environ[i];
+	{
+		static const char *const names[] = { "file", "https", "ssh" };
+		const char *restriction = getenv("GIT_ALLOW_PROTOCOL");
+		strcpy(s->protocols, "GIT_ALLOW_PROTOCOL=");
+		for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+			if (!allowed_protocol(restriction, names[i]))
+				continue;
+			if (s->protocols[strlen(s->protocols) - 1] != '=')
+				strcat(s->protocols, ":");
+			strcat(s->protocols, names[i]);
+		}
+		s->env[used++] = s->protocols;
+	}
+	s->env[used++] = (char *)"GIT_TERMINAL_PROMPT=0";
+	s->env[used++] = (char *)"GIT_NO_REPLACE_OBJECTS=1";
+	s->env[used++] = (char *)"GIT_NO_LAZY_FETCH=1";
+	s->env[used++] = (char *)"LC_ALL=C";
+	if (s->searchpath)
+		s->env[used++] = s->searchpath;
+	if (*s->helpers)
+		s->env[used++] = s->helpers;
+	return 0;
+}
+
+static int64_t now_ms(void)
+{
+	struct timespec t;
+	if (clock_gettime(CLOCK_MONOTONIC, &t))
+		return -1;
+	return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+static void close_extra(long limit)
+{
+#if defined(__linux__) && defined(SYS_close_range)
+	if (!syscall(SYS_close_range, 3U, ~0U, 0U))
+		return;
+#endif
+	for (int fd = 3; fd < limit; fd++)
+		close(fd);
+}
+
+/* Run stock Git plumbing. Stdio is private and bounded, the deadline covers
+ * credential/transport subprocesses too. A short read must never look like
+ * a valid empty ref list. No shell command is assembled from remote data. */
+static int command(const struct scratch *s, const char *cwd, const char *const args[],
+		   const void *input, size_t inlen, void *out, size_t cap, size_t *n)
+{
+	const char *argv[38] = { s->git, "-C", cwd };
+	FILE *in = NULL, *capture = NULL;
+	int nullfd = -1, infd, outfd, status, rc = 7;
+	size_t argc = 3;
+	pid_t pid, done;
+	struct stat st;
+	struct rlimit filesize;
+	long maxfd = sysconf(_SC_OPEN_MAX);
+	int64_t start = now_ms();
+	/* A local receive-pack updates the real server's packed-refs. A size
+	 * ceiling there could interrupt a valid multi-megabyte ref rewrite. */
+	int limit_files = strcmp(args[0], "push") != 0;
+
+	*n = 0;
+	if (start < 0 || maxfd < 3 || getrlimit(RLIMIT_FSIZE, &filesize))
+		return 7;
+	if (filesize.rlim_cur > XG_FILE_LIMIT)
+		filesize.rlim_cur = XG_FILE_LIMIT;
+	for (size_t i = 0; args[i]; i++) {
+		if (argc + 1 >= sizeof(argv) / sizeof(argv[0]))
+			return 2;
+		argv[argc++] = args[i];
+	}
+	in = tmpfile();
+	capture = tmpfile();
+	nullfd = open("/dev/null", O_WRONLY);
+	if (!in || !capture || nullfd < 0 || (inlen && fwrite(input, 1, inlen, in) != inlen) ||
+	    fseek(in, 0, SEEK_SET))
+		goto finish;
+	infd = fileno(in);
+	outfd = fileno(capture);
+	pid = fork();
+	if (pid < 0)
+		goto finish;
+	if (!pid) {
+		if (setpgid(0, 0) || (limit_files && setrlimit(RLIMIT_FSIZE, &filesize)) ||
+		    dup2(infd, 0) < 0 || dup2(outfd, 1) < 0 ||
+		    dup2(nullfd, 2) < 0)
+			_exit(127);
+		close_extra(maxfd);
+		execve(s->git, (char *const *)argv, s->env);
+		_exit(127);
+	}
+	setpgid(pid, pid);
+	for (;;) {
+		int64_t now;
+		const struct timespec pause = { 0, 3000000 };
+		done = waitpid(pid, &status, WNOHANG);
+		if (done == pid)
+			break;
+		if (done < 0 && errno != EINTR)
+			goto finish;
+		now = now_ms();
+		if (now < 0 || now - start >= XG_TIMEOUT * 1000 ||
+		    fstat(fileno(capture), &st) || (uintmax_t)st.st_size > cap) {
+			kill(-pid, SIGKILL);
+			kill(pid, SIGKILL);
+			while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+				;
+			rc = (now >= 0 && now - start < XG_TIMEOUT * 1000) ? 6 : 5;
+			goto finish;
+		}
+		nanosleep(&pause, NULL);
+	}
+	if (fstat(fileno(capture), &st) || st.st_size < 0)
+		goto finish;
+	if ((uintmax_t)st.st_size > cap) {
+		rc = 6;
+		goto finish;
+	}
+	*n = (size_t)st.st_size;
+	if (fseek(capture, 0, SEEK_SET) || (*n && fread(out, 1, *n, capture) != *n))
+		goto finish;
+	rc = WIFEXITED(status) && !WEXITSTATUS(status) ? 0 : 5;
+finish:
+	if (in)
+		fclose(in);
+	if (capture)
+		fclose(capture);
+	if (nullfd >= 0)
+		close(nullfd);
+	return rc;
+}
+
+static int remove_entry(const char *p, const struct stat *st, int type, struct FTW *info)
+{
+	(void)st;
+	(void)type;
+	(void)info;
+	return remove(p);
+}
+
+static void cleanup(struct scratch *s)
+{
+	if (*s->path)
+		nftw(s->path, remove_entry, 8, FTW_DEPTH | FTW_PHYS);
+	free(s->env);
+	free(s->searchpath);
+}
+
+static int prepare(struct scratch *s, const struct xg_remote *r)
+{
+	const char *cfg[] = { "config", "--local", "--includes", "--null", "--get-regexp",
+		"^(remote\\.origin\\.(push)?url|extensions\\.objectformat)$", NULL };
+	char buf[16385];
+	size_t n;
+	int got = 0, rc;
+	const char *tmp = getenv("TMPDIR");
+	const char *init[] = { "init", "--quiet", "--bare", "--template=", NULL, ".", NULL };
+
+	if (!r || !r->root || *r->root != '/' || !url_ok(r->url))
+		return 4;
+	rc = init_exec(s);
+	if (rc)
+		return rc;
+	rc = command(s, r->root, cfg, NULL, 0, buf, sizeof(buf) - 1, &n);
+	if (rc || !n || buf[n - 1])
+		return 4;
+	s->hashlen = 40;
+	for (size_t i = 0; i < n;) {
+		char *key = buf + i, *val = strchr(key, '\n');
+		i += strlen(key) + 1;
+		if (!val)
+			return 4;
+		*val++ = 0;
+		if (!strcmp(key, "extensions.objectformat")) {
+			if (!strcmp(val, "sha256"))
+				s->hashlen = 64;
+			else if (strcmp(val, "sha1"))
+				return 4;
+		} else {
+			if (strcmp(val, r->url))
+				return 4;
+			if (!strcmp(key, "remote.origin.url"))
+				got = 1;
+		}
+	}
+	if (!got)
+		return 4;
+	if (!tmp || *tmp != '/')
+		tmp = "/tmp";
+	if (snprintf(buf, sizeof(buf), "%s/git-xfile-mail-XXXXXX", tmp) >= (int)sizeof(s->path) ||
+	    !mkdtemp(buf))
+		return 7;
+	strcpy(s->path, buf);
+	init[4] = s->hashlen == 64 ? "--object-format=sha256" : "--object-format=sha1";
+	rc = command(s, s->path, init, NULL, 0, buf, sizeof(buf), &n);
+	if (!rc) {
+		FILE *cfgfile;
+		int good;
+		snprintf(buf, sizeof(buf), "%s/config", s->path);
+		cfgfile = fopen(buf, "a");
+		if (!cfgfile)
+			return 7;
+		good = fputs("\n[core]\n\thooksPath = /dev/null\n[gc]\n\tauto = 0\n"
+			     "[maintenance]\n\tauto = false\n", cfgfile) >= 0;
+		if (fclose(cfgfile) || !good)
+			return 7;
+	}
+	return rc;
+}
+
+int xg_list(const struct xg_remote *r, const char *prefix, struct xg_ref *refs,
+	    size_t cap, size_t *nr)
+{
+	struct scratch s = { 0 };
+	char pattern[184], *buf = NULL;
+	const char *args[] = { "ls-remote", "--refs", "--", NULL, pattern, NULL };
+	size_t n, used = 0, len, max;
+	int rc;
+
+	if (!nr || !refs || !cap || !ref_ok(prefix, 1))
+		return 2;
+	*nr = 0;
+	if (cap > XG_MAX_REFS)
+		cap = XG_MAX_REFS;
+	max = cap * (sizeof(struct xg_ref) + 2);
+	buf = malloc(max + 1);
+	if (!buf)
+		return 7;
+	len = strlen(prefix);
+	snprintf(pattern, sizeof(pattern), "%s%s", prefix, prefix[len - 1] == '/' ? "*" : "");
+	rc = prepare(&s, r);
+	if (rc)
+		goto finish;
+	args[3] = r->url;
+	rc = command(&s, s.path, args, NULL, 0, buf, max, &n);
+	if (rc)
+		goto finish;
+	buf[n] = 0;
+	rc = 6;
+	for (size_t i = 0; i < n;) {
+		char *oid = buf + i, *name = strchr(oid, '\t'), *eol;
+		if (!name || (size_t)(name - oid) != s.hashlen)
+			goto finish;
+		*name++ = 0;
+		eol = strchr(name, '\n');
+		if (!eol || used == cap)
+			goto finish;
+		*eol = 0;
+		if (!oid_ok(oid) || !ref_ok(name, 0) || strncmp(name, prefix, len) ||
+		    (prefix[len - 1] != '/' && strcmp(name, prefix)))
+			goto finish;
+		strcpy(refs[used].oid, oid);
+		strcpy(refs[used++].name, name);
+		i = (size_t)(eol + 1 - buf);
+	}
+	*nr = used;
+	rc = 0;
+finish:
+	cleanup(&s);
+	free(buf);
+	return rc;
+}
+
+int xg_read(const struct xg_remote *r, const struct xg_ref *ref, void *out,
+	    size_t cap, size_t *len)
+{
+	struct scratch s = { 0 };
+	char buf[300], spec[232], query[67], header[128], *data = NULL, *nl;
+	const char *fetch[] = { "-c", "fetch.unpackLimit=1", "fetch", "--quiet",
+		"--depth=1", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no",
+		"--no-auto-maintenance", "--refmap=", "--", NULL, spec, NULL };
+	const char *resolved[] = { "rev-parse", "--verify", "refs/xfile-mail/read", NULL };
+	const char *check[] = { "cat-file", "--batch-check", NULL };
+	const char *cat[] = { "cat-file", "--batch", NULL };
+	size_t n, body;
+	int rc;
+
+	if (!ref || !ref_ok(ref->name, 0) || !oid_ok(ref->oid) || !out || !len)
+		return 2;
+	*len = 0;
+	rc = prepare(&s, r);
+	if (rc)
+		goto finish;
+	if (strlen(ref->oid) != s.hashlen) {
+		rc = 6;
+		goto finish;
+	}
+	fetch[11] = r->url;
+	snprintf(spec, sizeof(spec), "%s:refs/xfile-mail/read", ref->name);
+	rc = command(&s, s.path, fetch, NULL, 0, buf, sizeof(buf), &n);
+	if (!rc)
+		rc = command(&s, s.path, resolved, NULL, 0, buf, sizeof(buf), &n);
+	if (rc)
+		goto finish;
+	if (n != s.hashlen + 1 || buf[s.hashlen] != '\n' || memcmp(buf, ref->oid, s.hashlen)) {
+		rc = 3; /* The ref moved between the advertisement and fetch. */
+		goto finish;
+	}
+	if (cap > XG_RECORD_MAX)
+		cap = XG_RECORD_MAX;
+	snprintf(query, sizeof(query), "%s\n", ref->oid);
+	rc = command(&s, s.path, check, query, strlen(query), buf, sizeof(buf) - 1, &n);
+	if (rc)
+		goto finish;
+	buf[n] = 0;
+	/* Refuse trees, tags and oversized blobs before decompressing content. */
+	if (n <= s.hashlen + 7 || memcmp(buf, ref->oid, s.hashlen) ||
+	    memcmp(buf + s.hashlen, " blob ", 6) || buf[n - 1] != '\n') {
+		rc = 6;
+		goto finish;
+	}
+	body = 0;
+	for (size_t i = s.hashlen + 6; i < n - 1; i++) {
+		if (buf[i] < '0' || buf[i] > '9' ||
+		    (body = body * 10 + (size_t)(buf[i] - '0')) > cap) {
+			rc = 6;
+			goto finish;
+		}
+	}
+	data = malloc(body + sizeof(header) + 1);
+	if (!data) {
+		rc = 7;
+		goto finish;
+	}
+	rc = command(&s, s.path, cat, query, strlen(query), data, body + sizeof(header), &n);
+	if (rc)
+		goto finish;
+	rc = 6;
+	nl = memchr(data, '\n', n);
+	if (!nl || nl - data >= (int)sizeof(header) || n < (size_t)(nl + 1 - data) + 1 ||
+	    data[n - 1] != '\n')
+		goto finish;
+	body = n - (size_t)(nl + 1 - data) - 1;
+	snprintf(header, sizeof(header), "%s blob %zu", ref->oid, body);
+	if (body > cap || strlen(header) != (size_t)(nl - data) ||
+	    memcmp(data, header, strlen(header)))
+		goto finish;
+	memcpy(out, nl + 1, body);
+	*len = body;
+	rc = 0;
+finish:
+	free(data);
+	cleanup(&s);
+	return rc;
+}
+
+static int push(const struct scratch *s, const struct xg_remote *r, const char *name,
+		const char *new_oid, const char *expected)
+{
+	char lease[270], spec[250], status[4097];
+	const char *args[] = { "push", "--porcelain", "--no-verify", "--no-follow-tags",
+		"--signed=no", "--recurse-submodules=no", lease, "--", r->url, spec, NULL };
+	size_t n;
+	int rc;
+
+	snprintf(lease, sizeof(lease), "--force-with-lease=%s:%s", name, expected);
+	snprintf(spec, sizeof(spec), "%s:%s", new_oid, name);
+	rc = command(s, s->path, args, NULL, 0, status, sizeof(status) - 1, &n);
+	status[n] = 0;
+	if (rc == 5 && strstr(status, "[rejected]") && strstr(status, "(stale info)"))
+		return 3;
+	/* Two publishers may both pass Git's client-side lease check before
+	 * receive-pack serializes the updates. Distinguish this race from a
+	 * server policy refusal, preserving the original failure otherwise. */
+	if (rc == 5 && strstr(status, "[remote rejected]")) {
+		struct xg_ref observed;
+		size_t nr;
+		if (!xg_list(r, name, &observed, 1, &nr) &&
+		    strcmp(nr ? observed.oid : "", expected))
+			return 3;
+	}
+	return rc;
+}
+
+int xg_put(const struct xg_remote *r, const char *name, const void *content, size_t len,
+	   const char *old, char result_oid[65])
+{
+	struct scratch s = { 0 };
+	const char *hash[] = { "hash-object", "-w", "--stdin", NULL };
+	char oid[66], expected[65];
+	size_t n;
+	int rc;
+
+	if (!old)
+		old = "";
+	if (!result_oid || !ref_ok(name, 0) || (*old && !oid_ok(old)) ||
+	    (!content && len) || len > XG_RECORD_MAX)
+		return 2;
+	strcpy(expected, old);
+	*result_oid = 0;
+	rc = prepare(&s, r);
+	if (rc)
+		goto finish;
+	if (*expected && strlen(expected) != s.hashlen) {
+		rc = 2;
+		goto finish;
+	}
+	rc = command(&s, s.path, hash, content, len, oid, sizeof(oid) - 1, &n);
+	if (rc)
+		goto finish;
+	if (n != s.hashlen + 1 || oid[s.hashlen] != '\n' || !hexchars(oid, s.hashlen)) {
+		rc = 7;
+		goto finish;
+	}
+	oid[s.hashlen] = 0;
+	rc = push(&s, r, name, oid, expected);
+	if (!rc)
+		strcpy(result_oid, oid);
+finish:
+	cleanup(&s);
+	return rc;
+}
+
+int xg_drop(const struct xg_remote *r, const struct xg_ref *ref)
+{
+	struct scratch s = { 0 };
+	int rc;
+
+	if (!ref || !ref_ok(ref->name, 0) || !oid_ok(ref->oid))
+		return 2;
+	rc = prepare(&s, r);
+	if (!rc)
+		rc = strlen(ref->oid) == s.hashlen ? push(&s, r, ref->name, "", ref->oid) : 2;
+	cleanup(&s);
+	return rc;
+}

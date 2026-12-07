@@ -1,0 +1,143 @@
+"""Exercise two-command Git-origin discovery with ordinary working clones."""
+import contextlib
+import hashlib
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+
+from invitations import Terminal
+
+
+def scenario(git, base):
+    origin = base / 'origin.git'
+    envs = {}
+    repos = {}
+    for who in ('A', 'B', 'C', 'D', 'reverse', 'readonly'):
+        home = base / ('home-' + who)
+        home.mkdir(mode=0o700)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('XFILE_', 'GIT_'))}
+        env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / '.config'),
+                   GIT_CONFIG_GLOBAL=str(home / '.gitconfig'), GIT_CONFIG_NOSYSTEM='1',
+                   GIT_AUTHOR_NAME='Test', GIT_COMMITTER_NAME='Test', GIT_AUTHOR_EMAIL='a@example.invalid',
+                   GIT_COMMITTER_EMAIL='a@example.invalid', XFILE_UNLOCK_BACKEND='file')
+        envs[who] = env
+        repos[who] = base / ('repo-' + who)
+
+    def run(who, *args, expected=0):
+        result = subprocess.run([git, *map(str, args)], env=envs[who], cwd=base,
+                                stdin=subprocess.DEVNULL, capture_output=True, timeout=100)
+        if expected is not None and result.returncode != expected:
+            raise AssertionError((who, args, result.returncode, result.stderr[-1200:]))
+        return result
+
+    def xf(who, *args, **kw):
+        return run(who, '-C', repos[who], 'xfile', *args, **kw)
+
+    def remote(*args):
+        return run('A', '--git-dir', origin, *args).stdout
+
+    def term(who, subcommand):
+        return contextlib.closing(Terminal([git, '-C', repos[who], 'xfile', subcommand], envs[who]))
+
+    def publish(who, dirname, payload):
+        d = repos[who] / dirname
+        d.mkdir()
+        (d / 'cad.step').write_bytes(payload)
+        xf(who, 'add', '--', dirname)
+
+    def verify(who, dirname, content):
+        path = Path(dirname) / 'cad.step'
+        assert hashlib.sha256((repos[who] / path).read_bytes()).digest() == hashlib.sha256(content).digest()
+        assert not run(who, '-C', repos[who], 'ls-files', '--', path).stdout
+        run(who, '-C', repos[who], 'check-ignore', '--', path)
+
+    run('A', 'init', '--bare', '-q', origin)
+    for who in repos:
+        run(who, 'config', '--global', 'xfile.stun', 'off')
+        run(who, 'clone', '-q', origin, repos[who])
+        if who == 'A':
+            (repos[who] / 'README').write_text('project code\n')
+            run(who, '-C', repos[who], 'add', 'README')
+            run(who, '-C', repos[who], 'commit', '-qm', 'seed')
+            run(who, '-C', repos[who], 'push', '-q', 'origin', 'HEAD')
+    before = remote('for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads', 'refs/tags')
+    data = os.urandom(5 * 1024 * 1024 + 17)
+    publish('A', 'xfdoc-secret', data)
+    publish('A', 'private', b'not selected for sharing')
+    publish('C', 'parts-secret', b'another publisher')
+    with contextlib.ExitStack() as stack:
+        with term('A', 'link') as t:
+            transcript = t.expect(rb"(?s)(.*?)directory number, 'all'").group(1)
+            index = re.search(rb'(\d+)\s+xfdoc-secret', transcript)
+            assert index and b"write this origin" in transcript
+            t.send(index.group(1))
+            t.finish()
+        stack.callback(xf, 'A', 'link', '--stop')
+        refs = remote('for-each-ref', '--format=%(objectname)', 'refs/xfile/v6/offers').splitlines()
+        assert len(refs) == 1
+        advert = remote('cat-file', 'blob', refs[0].decode())
+        assert b'xfdoc-secret' not in advert and b'private' not in advert
+        xf('C', 'link', '--all', '--name=Second')
+        stack.callback(xf, 'C', 'link', '--stop')
+        with term('B', 'clone') as t:
+            menu = t.expect(rb'(?s)(.*?)Select source number', timeout=70).group(1)
+            assert b'Second' in menu and b' via ' not in menu
+            # The unselected publisher disappears while the user is looking
+            # at the encrypted directory catalog. A should still transfer.
+            xf('C', 'link', '--stop')
+            row = next(line for line in menu.splitlines()
+                       if re.match(rb'\d+\s+', line) and b'Second' not in line)
+            t.send(row.split()[0])
+            dirs = t.expect(rb'(?s)(.*?)Select directory number').group(1)
+            assert b'private' not in dirs and b'xfdoc-secret' in dirs
+            t.send(b'1')
+            t.finish()
+        verify('B', 'xfdoc-secret', data)
+        assert not (repos['B'] / 'parts-secret').exists()
+        xf('C', 'link')
+        xf('D', 'clone', '--all')
+        verify('D', 'xfdoc-secret', data)
+        verify('D', 'parts-secret', b'another publisher')
+        assert not (repos['D'] / 'private').exists()
+        assert not run('D', '-C', repos['D'], 'status', '--porcelain').stdout
+        print('PASS Git-origin rendezvous: independent identities, two publishers, interactive selection, all sources, exact bytes')
+        if sys.platform.startswith('linux'):
+            lib = base / 'deny-outbound.so'
+            fixture = Path(__file__).with_name('deny_outbound.c')
+            subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-shared', '-fPIC',
+                            str(fixture), '-ldl', '-o', str(lib)], check=True)
+            envs['reverse']['LD_PRELOAD'] = str(lib)
+            result = xf('reverse', 'clone', '--dir=xfdoc-secret')
+            assert b'reverse direct' in result.stderr, result.stderr
+            verify('reverse', 'xfdoc-secret', data)
+            print('PASS receiver cannot dial outbound TCP: publisher-initiated transfer and SHA-256')
+            xf('C', 'link', '--stop')
+            envs['C']['LD_PRELOAD'] = str(lib)
+            xf('C', 'link')
+            failed = xf('reverse', 'clone', '--host=Second', '--all', expected=5)
+            assert b'can receive TCP' in failed.stderr
+            assert not (repos['reverse'] / 'parts-secret').exists()
+            print('PASS both directions blocked: reported failure without a partial checkout')
+        remote('config', 'receive.hideRefs', 'refs/xfile/v6/requests')
+        try:
+            result = xf('readonly', 'clone', '--all', expected=None)
+            assert result.returncode and not (repos['readonly'] / 'xfdoc-secret').exists()
+            assert b'xfdoc-secret' not in result.stderr and b'Second' not in result.stderr
+        finally:
+            remote('config', '--unset', 'receive.hideRefs')
+        listing = remote('cat-file', '--batch-all-objects', '--batch-check=%(objecttype) %(objectsize)')
+        assert all(int(line.split()[1]) < 65537 for line in listing.splitlines()), listing
+        assert remote('for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads', 'refs/tags') == before
+        for who in ('A', 'B', 'C', 'D'):
+            assert not run(who, '-C', repos[who], 'for-each-ref', 'refs/xfile').stdout
+    assert not remote('for-each-ref', 'refs/xfile')
+    print('PASS read-only denial, encrypted advertisement, unchanged branches/tags, no payload objects, withdrawal')
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory(prefix='xf-origin-') as d:
+        scenario(str(Path(sys.argv[1]).resolve()), Path(d).resolve())

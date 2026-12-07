@@ -97,6 +97,8 @@ def scenario(git, base, previous_git=None, outbound_only=False):
                 raise AssertionError((who, options, result.returncode, result.stderr))
             time.sleep(.12)
 
+    for who in accounts:
+        run(who, 'config', '--global', 'xfile.linkBackend', 'coordinator')
     run('hub', 'init', '-q', '--bare', origin)
     run('A', 'clone', '-q', origin, repos['A'])
     (repos['A'] / 'README').write_text('ordinary tracked project\n')

@@ -1,6 +1,6 @@
 # Git XFile 开发交付
 
-dev.5 项目设备上线、发现与跨网同步见 [link 部署与操作](link-dev5.md)。
+dev.6 默认通过项目的 Git 远端发现设备。在 A 执行 `git xfile link` 选择发布范围，在 B 执行 `git xfile clone` 选择主机和目录。见 [Git 远端发现与真机操作](link-dev6.md)。已有托管协调器可通过受保护配置选择，部署方法见 [dev.5 托管模式](link-dev5.md)。
 
 本分支为 Git 增加 C 内建命令 `git xfile` 和 `git xfile--service`。普通代码继续通过 Git 远端提交、克隆和拉取。协作文件使用独立的加密保险库，授权绑定到设备公钥、项目和条目。1.4-dev.4 增加一次性邀请。发布者指定授权目录，接收者从新克隆或已有的工作树选择主机和目录。
 

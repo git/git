@@ -45,7 +45,13 @@ else
 fi
 mkdir -m 700 "$tmp/pair-dir"
 (cd "$tmp/pair-dir" && "$tmp/pair-tx")
-for t in pick_directories invitations link auto_init e2e publish_lock namespace routes peer_resume offline_cache delegate peer_profiles lan_discovery
+if test -x "$tree/t/helper/test-tool"
+then
+	python3 "$here/tests/stun.py" "$tree/t/helper/test-tool"
+else
+	echo "SKIP native STUN fixture: run make all in the source checkout to build t/helper/test-tool"
+fi
+for t in pick_directories invitations link git_rendezvous bulletin_security auto_init e2e publish_lock namespace routes peer_resume offline_cache delegate peer_profiles lan_discovery
 do
 	python3 "$here/tests/$t.py" "$candidate"
 done

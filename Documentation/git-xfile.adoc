@@ -11,6 +11,8 @@ SYNOPSIS
 git xfile add [--dry-run] [--to=<device>...] [--serve-via=<device>...] [--local-only] [--ttl=<duration>] -- <path>
 git xfile del -- <path>
 git xfile clean
+git xfile link [--dir=<path> | --all] [--name=<alias>] [--foreground] | --stop
+git xfile clone [--host=<name-or-address>] [--dir=<path> | --all] [--sealed-only]
 git xfile list [--available] [--json]
 git xfile invite (--dir=<path> | --all) [--name=<alias>] [--interface=<IPv4-or-none>] [--port=<port>] [--data-port=<port>] [--code]
 git xfile clone [--interactive] [--connect=tcp:<IPv4>:<port>] [--name=<alias>] [--interface=<IPv4-or-none>] [--code]
@@ -68,6 +70,27 @@ clean::
 list::
 	List local entries. Use `--available` to query paired peers and
 	`--json` for machine-readable output.
+link::
+	Publish an encrypted device and directory advertisement on this checkout's
+	origin. On first use in a terminal, select the published directories to
+	share. Scripts can specify `--dir` or `--all`. A subsequent run restores
+	the selected snapshots. The default starts a background publisher. Use
+	`--foreground` for diagnostics and `--stop` to withdraw this checkout.
++
+Both endpoints need permission to update the repository's `refs/xfile/v6/`
+namespace with noninteractive Git credentials, and must use identical origin
+URLs. Each requester proves possession of its device key. By default, choosing
+the scope admits writers to the request namespace. Set one or more protected
+`xfile.allowedDevice` values (64-digit hexadecimal public keys) before linking
+to restrict that policy. A regular Git clone does not request a grant on origin.
++
+The ref names disclose device public keys and relationships. Host labels, TCP
+candidates, directory names and per-device grants are encrypted. File bytes
+travel on authenticated peer streams. Direct TCP can run in either direction.
+UDP STUN observes an egress address; a TCP connection must succeed independently.
+Protected `xfile.stun` accepts `off` or an observer host and port. Two networks
+that block both TCP directions require a relay. An existing enrolled deployment
+can select protected `xfile.linkBackend=coordinator` on both devices.
 invite::
 	Open a five-minute invitation for one peer. Use `--dir` for an
 	exact published directory or `--all` for all current, unexpired,
@@ -97,6 +120,11 @@ address and forward both ports. Keep the advertised data port number
 on the receiver-facing side. During an invitation, discovery reveals
 the device label and lets observers test guesses of the Git origin.
 clone::
+	On a Git-linked project, fetch the available advertisements, request device
+	access, then select a publisher and directory in the terminal. Use
+	`--host=<name> --all` for one publisher or `--all` for all authorized
+	publishers. The publisher must remain online during transfer.
++
 	Fetch from an authenticated peer in the current tree. A host or IP
 	selects an endpoint, while the paired public key establishes identity.
 	In a terminal, omitting path selectors opens a directory menu.

@@ -7,6 +7,7 @@
 #endif
 #include "xflink-transport.h"
 #include "xfrelay.h"
+#include "xfrnet.h"
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
@@ -134,6 +135,53 @@ static int candidate(struct xp_session *s, const char *address, uint16_t port,
 	return 6;
 }
 
+static int git_candidate(struct xp_session *s, const char *addr, const struct xh_node *src,
+			 const struct xh_config *cfg, const unsigned char sk[32])
+{
+	int fd = xn_dial(addr, src->port);
+	if (fd < 0)
+		return 5;
+	if (!establish(s, fd, cfg, sk, src->pub, 1800))
+		return 0;
+	close(fd);
+	return 6;
+}
+
+static int git_reverse(struct xp_session *s, const struct xh_node *src,
+		       const struct xh_config *cfg, const unsigned char sk[32], int *kind)
+{
+	int fd = xn_reverse_take(src, sk);
+	if (fd < 0)
+		return 5;
+	if (!establish(s, fd, cfg, sk, src->pub, 3000)) {
+		if (kind)
+			*kind = 2;
+		return 0;
+	}
+	close(fd);
+	return 6;
+}
+
+static int git_connect(struct xp_session *s, const struct xh_config *base,
+		       const struct xh_node *src, const unsigned char sk[32],
+		       int prefer_reverse, int *kind)
+{
+	struct xh_config cfg = *base;
+	int rc = 5;
+	memcpy(cfg.token, src->token, sizeof(cfg.token));
+	if (prefer_reverse && !git_reverse(s, src, &cfg, sk, kind))
+		rc = 0;
+	else if (*src->local && !git_candidate(s, src->local, src, &cfg, sk))
+		rc = 0;
+	else if (*src->address && strcmp(src->address, src->local) &&
+		 !git_candidate(s, src->address, src, &cfg, sk))
+		rc = 0;
+	else if (!prefer_reverse)
+		rc = git_reverse(s, src, &cfg, sk, kind);
+	xf_wipe(cfg.token, sizeof(cfg.token));
+	return rc;
+}
+
 int xp_link_connect(struct xp_session *s, const struct xp_profile *p,
 		    const struct xp_node *node, const unsigned char secret[32], int *relayed)
 {
@@ -141,6 +189,8 @@ int xp_link_connect(struct xp_session *s, const struct xp_profile *p,
 	int fd, rc;
 	if (relayed)
 		*relayed = 0;
+	if (p->link->git_routes)
+		return git_connect(s, p->link, peer, secret, node->prefer_relay == 2, relayed);
 	if (peer->port >= 1024 && !p->link->relay_only && !node->prefer_relay) {
 		if (*peer->local && strcmp(peer->local, peer->address) &&
 		    on_link(peer->local) && !candidate(s, peer->local, peer->port, p->link, secret, node->pub))

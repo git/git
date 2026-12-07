@@ -9,6 +9,7 @@
 #endif
 #include "xfpeer_int.h"
 #include "xflink-transport.h"
+#include "xfrnet.h"
 #include "xfunicode.h"
 #include "xfrate.h"
 #include "xfrelay.h"
@@ -145,7 +146,7 @@ static int uid_ok(int fd)
 	return 0;
 #endif
 }
-static int socket_options(int fd)
+int xn_socket_options(int fd)
 {
 	struct timeval tv = { 15, 0 };
 #if defined(SO_NOSIGPIPE)
@@ -196,7 +197,7 @@ int xp_socket_open(const char *endpoint, int server)
 		fd = socket(AF_UNIX, SOCK_STREAM, 0);
 		if (fd < 0)
 			return -1;
-		if (!socket_options(fd) && (server ? !bind(fd, (struct sockaddr *)&addr, sizeof(addr)) :
+		if (!xn_socket_options(fd) && (server ? !bind(fd, (struct sockaddr *)&addr, sizeof(addr)) :
 						     !connect_deadline(fd, (struct sockaddr *)&addr, sizeof(addr)) && uid_ok(fd))) {
 			if (!server || (!chmod(addr.sun_path, 0600) && !listen(fd, 16)))
 				return fd;
@@ -215,7 +216,7 @@ int xp_socket_open(const char *endpoint, int server)
 		fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
 		if (fd < 0)
 			continue;
-		if (!socket_options(fd)) {
+		if (!xn_socket_options(fd)) {
 			if (server) {
 				setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
 				if (!bind(fd, ai->ai_addr, ai->ai_addrlen) && !listen(fd, 16))
@@ -507,10 +508,14 @@ struct listener_state {
 	const unsigned char *sk, *pk;
 	const struct xv_item *offers;
 	size_t offer_count;
+	int (*allowed)(void *, const unsigned char[32]);
+	void *allow_arg;
 #ifndef NO_PTHREADS
 	pthread_mutex_t lock;
 	pthread_cond_t idle;
-	unsigned clients;
+	unsigned clients, authenticated;
+	uint64_t last_done;
+	int active[16]; /* Git-mode workers can terminate a scoped session at expiry. */
 #endif
 };
 struct accepted {
@@ -527,15 +532,27 @@ static void *serve_client(void *opaque)
 	struct xp_session s;
 	free(job);
 	if (p->link) {
-		if (!socket_options(fd) && !xp_link_accept(&s, fd, p->link, server->sk)) {
+		if (!xn_socket_options(fd) && !xp_link_accept(&s, fd, p->link, server->sk) &&
+		    (!server->allowed || server->allowed(server->allow_arg, s.remote))) {
 			struct xv_link_grant grant = {
 				.peer = s.remote, .offers = server->offers, .count = server->offer_count
 			};
 			struct xv_ctx scoped = *server->ctx;
 			scoped.link = &grant;
+#ifndef NO_PTHREADS
+			pthread_mutex_lock(&server->lock);
+			server->authenticated++;
+			pthread_mutex_unlock(&server->lock);
+#endif
 			serve_request(&scoped, &s, p, server->sk, server->pk);
+#ifndef NO_PTHREADS
+			pthread_mutex_lock(&server->lock);
+			server->authenticated--;
+			server->last_done = (uint64_t)time(NULL);
+			pthread_mutex_unlock(&server->lock);
+#endif
 		}
-	} else if (!socket_options(fd) && (strncmp(p->listen, "unix:", 5) || uid_ok(fd)) &&
+	} else if (!xn_socket_options(fd) && (strncmp(p->listen, "unix:", 5) || uid_ok(fd)) &&
 	    !xp_load_profile(&live) && !strcmp(live.root, p->root) &&
 	    !strcmp(live.listen, p->listen) && !memcmp(live.workspace, p->workspace, 16) &&
 	    !xp_handshake(&s, fd, 0, server->sk, NULL, p->workspace)) {
@@ -547,12 +564,20 @@ static void *serve_client(void *opaque)
 		}
 	}
 	xf_wipe(&s, sizeof(s));
-	close(fd);
 #ifndef NO_PTHREADS
 	pthread_mutex_lock(&server->lock);
+	for (unsigned i = 0; i < server->clients; i++) {
+		if (server->active[i] == fd) {
+			server->active[i] = server->active[server->clients - 1];
+			break;
+		}
+	}
+	close(fd);
 	server->clients--;
 	pthread_cond_broadcast(&server->idle);
 	pthread_mutex_unlock(&server->lock);
+#else
+	close(fd);
 #endif
 	return NULL;
 }
@@ -576,7 +601,7 @@ static void dispatch(struct listener_state *state, int fd)
 		close(fd);
 		free(job);
 	} else {
-		state->clients++;
+		state->active[state->clients++] = fd;
 		pthread_detach(worker);
 	}
 	pthread_mutex_unlock(&state->lock);
@@ -713,6 +738,126 @@ int xp_link_serve(const struct xv_ctx *ctx, const struct xh_config *cfg, const c
 	}
 }
 
+/* A reverse TCP connection changes the caller of connect(2), not the
+ * Noise roles: the recipient still initiates IK and pins the publisher. */
+static int reverse_recipient(void *arg, const unsigned char peer[32])
+{
+	return !memcmp(arg, peer, 32);
+}
+
+static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
+		     const struct xv_item *offers, size_t count, int listener,
+		     int (*allowed)(void *, const unsigned char[32]), void *allow_arg,
+		     const struct xg_route *route, const unsigned char challenge[16],
+		     uint64_t until)
+{
+	unsigned char sk[32], pk[32];
+	struct xp_profile p = { .link = cfg };
+	struct listener_state state = {
+		.ctx = ctx, .profile = &p, .sk = sk, .pk = pk, .offers = offers,
+		.offer_count = count, .allowed = allowed, .allow_arg = allow_arg,
+#ifndef NO_PTHREADS
+		.lock = PTHREAD_MUTEX_INITIALIZER, .idle = PTHREAD_COND_INITIALIZER
+#endif
+	};
+	int prefer_wan = 0, claimed = 0, rc = 0;
+	if (!cfg->git_routes || (count && !offers) || count > XV_PAIR_MAX || xp_load_secret(sk))
+		return 4;
+	memcpy(p.workspace, cfg->workspace, sizeof(p.workspace));
+	xf_public(pk, sk);
+	for (;;) {
+		int fd;
+		if (route) {
+			const char *candidate[2] = { route->lan, route->wan };
+			time_t now = time(NULL);
+			uint64_t expire = until;
+			int64_t wait_ms;
+#ifndef NO_PTHREADS
+			/* Freshness gates first contact. Let an authenticated live
+			 * transfer finish even on a slow link; keep a bounded
+			 * reconnection window for the next directory or lane. */
+			pthread_mutex_lock(&state.lock);
+			if (state.authenticated)
+				expire = (uint64_t)now + 180;
+			else if (state.last_done && state.last_done + 180 > expire)
+				expire = state.last_done + 180;
+			pthread_mutex_unlock(&state.lock);
+#endif
+			if (now < 0 || (uint64_t)now >= expire)
+				break;
+			wait_ms = (int64_t)(expire - (uint64_t)now) * 1000;
+			if (wait_ms > (claimed ? 12000 : 3600))
+				wait_ms = claimed ? 12000 : 3600;
+			if (!candidate[prefer_wan][0])
+				prefer_wan = !prefer_wan;
+			fd = xn_dial(candidate[prefer_wan], route->port);
+			if (fd < 0 || xn_reverse_offer(fd, cfg->token, pk, allow_arg, challenge,
+						      xp_monotonic_ms() + wait_ms)) {
+				if (fd >= 0)
+					close(fd);
+				if (!claimed && candidate[!prefer_wan][0] &&
+				    strcmp(candidate[0], candidate[1]))
+					prefer_wan = !prefer_wan;
+				sleep(1);
+				continue;
+			}
+			claimed = 1;
+		} else {
+			struct pollfd pf = { listener, POLLIN, 0 };
+			int ready = poll(&pf, 1, -1);
+			if (ready < 0 && errno == EINTR)
+				continue;
+			if (ready <= 0 || !(pf.revents & POLLIN)) {
+				rc = 5;
+				break;
+			}
+			fd = accept(listener, NULL, NULL);
+			if (fd < 0) {
+				if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK ||
+				    errno == ECONNABORTED)
+					continue;
+				rc = 5;
+				break;
+			}
+			if (fcntl(fd, F_SETFL, 0) < 0) {
+				close(fd);
+				continue;
+			}
+		}
+		dispatch(&state, fd);
+	}
+#ifndef NO_PTHREADS
+	pthread_mutex_lock(&state.lock);
+	for (unsigned i = 0; i < state.clients; i++)
+		shutdown(state.active[i], SHUT_RDWR);
+	while (state.clients)
+		pthread_cond_wait(&state.idle, &state.lock);
+	pthread_mutex_unlock(&state.lock);
+	pthread_cond_destroy(&state.idle);
+	pthread_mutex_destroy(&state.lock);
+#endif
+	xf_wipe(sk, sizeof(sk));
+	return rc;
+}
+
+int xn_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
+	     const struct xv_item *offers, size_t count, int listener,
+	     int (*allowed)(void *, const unsigned char[32]), void *arg)
+{
+	return git_serve(ctx, cfg, offers, count, listener, allowed, arg, NULL, NULL, 0);
+}
+
+int xn_reverse_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
+		     const struct xv_item *offers, size_t count, const struct xg_route *route,
+		     const unsigned char recipient[32], const unsigned char challenge[16],
+		     uint64_t until)
+{
+	unsigned char peer[32];
+	memcpy(peer, recipient, sizeof(peer));
+	return git_serve(ctx, cfg, offers, count, -1, reverse_recipient, peer,
+			 route, challenge, until);
+}
+
 int xp_service(const struct xv_ctx *ctx, int argc, const char **argv)
 {
 	if (argc == 2 && !strcmp(argv[0], "keychain") && !strcmp(argv[1], "import"))
@@ -806,7 +951,7 @@ static int query_list_mode(int modern, int *legacy, struct offers *set, const st
 	if (p->link) {
 		node->prefer_relay = relayed;
 		fprintf(stderr, "xfile: %s via %s\n", node->alias,
-			relayed ? "coordinator" : "direct");
+			relayed == 2 ? "reverse direct" : relayed ? "coordinator" : "direct");
 	}
 	rc = send_code(&s, modern ? XR_LIST : LIST);
 	while (!rc) {
@@ -1610,9 +1755,13 @@ static int link_path_order(const void *left, const void *right)
 	return xfu_cmp_path((*a)->path, (*b)->path);
 }
 
-static int link_pick(const struct xv_ctx *ctx, struct xp_profile *p, struct offers *offers,
-		     const unsigned char sk[32], const char *dir, int all, int sealed,
-		     xv_guard guard, void *arg)
+struct link_selection {
+	struct offer **dirs;
+	size_t nr;
+};
+
+static int link_select(struct xp_profile *p, const struct offers *offers, const char *dir,
+		       int all, int metadata, struct link_selection *result)
 {
 	struct offer **dirs;
 	size_t hosts[XP_MAX_PEERS], counts[XP_MAX_PEERS] = { 0 };
@@ -1676,7 +1825,10 @@ static int link_pick(const struct xv_ctx *ctx, struct xp_profile *p, struct offe
 		for (size_t i = 0; i < n; i++) {
 			fprintf(stderr, "%zu  ", i + 1);
 			menu_text(dirs[i]->path);
-			fprintf(stderr, "  (%" PRIu64 " bytes)\n", dirs[i]->bytes);
+			if (metadata)
+				fputc('\n', stderr);
+			else
+				fprintf(stderr, "  (%" PRIu64 " bytes)\n", dirs[i]->bytes);
 		}
 		fputs("Select directory number or 'all' (Enter to cancel): ", stderr);
 		selection = menu_line(line, sizeof(line));
@@ -1703,18 +1855,100 @@ static int link_pick(const struct xv_ctx *ctx, struct xp_profile *p, struct offe
 			rc = 8;
 			goto done;
 		}
-	for (size_t i = 0; i < n; i++) {
-		rc = get_offer(ctx, p, dirs[i], sk, sealed, guard, arg);
-		if (rc) {
-			fprintf(stderr, "xfile: stopped after %zu/%zu directories at ", i, n);
-			menu_text(dirs[i]->path);
-			fputc('\n', stderr);
-			break;
-		}
-	}
+	result->dirs = dirs;
+	result->nr = n;
+	return 0;
 done:
 	free(dirs);
 	return rc;
+}
+
+static int fetch_link_selection(const struct xv_ctx *ctx, struct xp_profile *profile,
+				const struct link_selection *picked, const unsigned char sk[32],
+				int sealed, xv_guard guard, void *arg)
+{
+	for (size_t i = 0; i < picked->nr; i++) {
+		const struct offer *o = picked->dirs[i];
+		int rc = get_offer(ctx, profile, o, sk, sealed, guard, arg);
+		if (rc) {
+			fprintf(stderr, "xfile: stopped after %zu/%zu directories at ", i, picked->nr);
+			menu_text(o->path);
+			fputc('\n', stderr);
+			return rc;
+		}
+	}
+	return 0;
+}
+
+static int link_host_matches(const struct xh_node *node, const char *host, int git_routes)
+{
+	if (!host || !strcmp(host, node->name))
+		return 1;
+	/* An address is only a selector over the authenticated catalog. */
+	return git_routes && ((node->local[0] && equal_ip(node->local, host)) ||
+			      (node->address[0] && equal_ip(node->address, host)));
+}
+
+/* Only an authenticated grant opens a catalog. Borrow its validated paths
+ * for the picker; the live, pinned Noise session supplies content identity,
+ * integrity metadata and current authorization after selection. */
+static int catalog_pick(struct xp_profile *p, const char *host, const char *dir,
+			int all, struct offers *catalog, struct link_selection *selection)
+{
+	size_t nr = 0;
+	for (size_t i = 0; i < p->count; i++) {
+		const struct xh_node *n = &p->linked_nodes[i];
+		if (n->nr_dirs > XV_PAIR_MAX || (n->nr_dirs && !n->dirs))
+			return 6;
+		nr += n->nr_dirs;
+	}
+	catalog->v = calloc(nr ? nr : 1, sizeof(*catalog->v));
+	if (!catalog->v)
+		return 7;
+	for (size_t i = 0; i < p->count; i++) {
+		const struct xh_node *n = &p->linked_nodes[i];
+		if (!link_host_matches(n, host, 1))
+			continue;
+		for (size_t j = 0; j < n->nr_dirs; j++) {
+			struct offer *o = &catalog->v[catalog->n++];
+			o->kind = 'd';
+			o->path = n->dirs[j];
+			o->node = &p->nodes[i];
+			memcpy(o->owner, n->pub, 32);
+		}
+	}
+	return link_select(p, catalog, dir, all, 1, selection);
+}
+
+static int source_path_cmp(const void *left, const void *right)
+{
+	const struct offer *a = left, *b = right;
+	if (a->node != b->node)
+		return a->node < b->node ? -1 : 1;
+	return strcmp(a->path, b->path);
+}
+
+/* Resolve every advertised selection against live inventory before the
+ * first destination is written. Missing/duplicated selections fail closed. */
+static int resolve_selection(struct link_selection *picked, struct offers *live)
+{
+	for (size_t i = 0; i < live->n; i++)
+		if (live->v[i].kind != 'd' || memcmp(live->v[i].owner, live->v[i].node->pub, 32))
+			return 6;
+	if (!live->n)
+		return 5;
+	qsort(live->v, live->n, sizeof(*live->v), source_path_cmp);
+	for (size_t i = 1; i < live->n; i++)
+		if (!source_path_cmp(&live->v[i - 1], &live->v[i]))
+			return 6;
+	for (size_t i = 0; i < picked->nr; i++) {
+		struct offer *found = bsearch(picked->dirs[i], live->v, live->n,
+					      sizeof(*live->v), source_path_cmp);
+		if (!found)
+			return 5;
+		picked->dirs[i] = found;
+	}
+	return 0;
 }
 
 int xp_link_clone(const struct xv_ctx *ctx, const struct xh_config *cfg, const struct xh_node *nodes,
@@ -1722,7 +1956,9 @@ int xp_link_clone(const struct xv_ctx *ctx, const struct xh_config *cfg, const s
 		  xv_guard guard, void *arg)
 {
 	struct xp_profile p = { .link = cfg, .linked_nodes = nodes };
-	struct offers offers = { 0 };
+	struct offers offers = { 0 }, catalog = { 0 };
+	struct link_selection selected = { 0 };
+	unsigned char needed[XP_MAX_PEERS] = { 0 };
 	unsigned char secret[32];
 	size_t matched = 0;
 	int rc = 0;
@@ -1739,16 +1975,25 @@ int xp_link_clone(const struct xv_ctx *ctx, const struct xh_config *cfg, const s
 		struct xp_node *peer = &p.nodes[i];
 		memcpy(peer->alias, src->name, sizeof(peer->alias));
 		memcpy(peer->pub, src->pub, sizeof(peer->pub));
-		if (!host || !strcmp(host, peer->alias))
+		if (link_host_matches(src, host, cfg->git_routes))
 			matched++;
 	}
 	if (!matched || (host && matched > 1)) {
 		rc = matched ? 8 : 5;
 		goto done;
 	}
+	if (cfg->git_routes) {
+		rc = catalog_pick(&p, host, dir, all, &catalog, &selected);
+		if (rc || !selected.nr)
+			goto done;
+		for (size_t i = 0; i < selected.nr; i++)
+			needed[selected.dirs[i]->node - p.nodes] = 1;
+	}
 	for (size_t i = 0; i < count; i++) {
 		int legacy = 0;
-		if (host && strcmp(host, nodes[i].name))
+		if (cfg->git_routes && !needed[i])
+			continue;
+		if (!link_host_matches(&nodes[i], host, cfg->git_routes))
 			continue;
 		rc = query_list_mode(1, &legacy, &offers, &p, &p.nodes[i], secret);
 		if (rc == LIST_REFUSED)
@@ -1760,8 +2005,15 @@ int xp_link_clone(const struct xv_ctx *ctx, const struct xh_config *cfg, const s
 			goto done;
 		}
 	}
-	rc = link_pick(ctx, &p, &offers, secret, dir, all, sealed, guard, arg);
+	if (cfg->git_routes)
+		rc = resolve_selection(&selected, &offers);
+	else
+		rc = link_select(&p, &offers, dir, all, 0, &selected);
+	if (!rc)
+		rc = fetch_link_selection(ctx, &p, &selected, secret, sealed, guard, arg);
 done:
+	free(selected.dirs);
+	free(catalog.v);
 	for (size_t i = 0; i < offers.n; i++)
 		free(offers.v[i].path);
 	free(offers.v);

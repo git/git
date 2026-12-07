@@ -5,6 +5,7 @@
 #include "quote.h"
 #include "strbuf.h"
 #include "xflink-service.h"
+#include "xfrpublish.h"
 #include "xflan.h"
 #include "wrapper.h"
 #include <sys/file.h>
@@ -123,12 +124,16 @@ out:
 	return rc;
 }
 
-static int select_first(struct scope *s)
+static int select_first(struct scope *s, const struct xh_config *cfg)
 {
 	char answer[48], *end;
 	unsigned long pick;
 	size_t i;
 	if (!s->nr || !isatty(0) || !isatty(2) || !git_env_bool("GIT_TERMINAL_PROMPT", 1)) {
+		if (cfg->git_routes) {
+			error("select a published directory with --dir or --all for the first link");
+			return 5;
+		}
 		s->nr = 0; /* Existing individual grants only. */
 		return 0;
 	}
@@ -137,11 +142,16 @@ static int select_first(struct scope *s)
 		quote_c_style(s->items[i].path, NULL, stderr, 0);
 		fputc('\n', stderr);
 	}
-	fputs("Share with enrolled project devices: directory number, 'all', or Enter for existing grants only: ", stderr);
+	if (cfg->git_routes)
+		fprintf(stderr, "Share with %s: directory number, 'all', or Enter to cancel: ",
+			cfg->nr_allowed ? "pinned devices able to write XFile refs" :
+			"devices able to write this origin's XFile refs");
+	else
+		fputs("Share with enrolled project devices: directory number, 'all', or Enter for existing grants only: ", stderr);
 	fflush(stderr);
 	if (!fgets(answer, sizeof(answer), stdin) || !strcmp(answer, "\n")) {
 		s->nr = 0;
-		return 0;
+		return cfg->git_routes ? 5 : 0;
 	}
 	if (!strcmp(answer, "all\n"))
 		return 0;
@@ -267,11 +277,18 @@ int xl_publish(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	struct scope s = { .dir = dir };
 	struct xh_node online[XP_MAX_PEERS];
 	size_t count;
-	char name[XP_ALIAS], *policy = xstrfmt("%s/link-scope", ctx->store);
+	char name[XP_ALIAS], *policy;
+	unsigned char digest[32];
+	char policy_id[65];
 	int fd = service_file(ctx), project_lock = -1, rc = 4;
 #ifndef NO_PTHREADS
 	pthread_t watcher;
 #endif
+	/* A change from pinned to unpinned admission requires a fresh selection. */
+	xf_sha256(cfg->allowed, cfg->nr_allowed * 32, digest);
+	xp_hex(digest, 32, policy_id);
+	policy = cfg->git_routes ? xstrfmt("%s/link-git-scope-%s", ctx->store, policy_id) :
+		xstrfmt("%s/link-scope", ctx->store);
 	if (fd < 0)
 		goto out;
 	if (flock(fd, LOCK_EX | LOCK_NB)) {
@@ -302,7 +319,7 @@ int xl_publish(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	if (!dir && !all) {
 		rc = load_scope(policy, name, &s);
 		if (rc == 5)
-			rc = select_first(&s);
+			rc = select_first(&s, cfg);
 	} else if (!s.nr)
 		rc = 5;
 	if (rc)
@@ -313,6 +330,16 @@ int xl_publish(const struct xv_ctx *ctx, const struct xh_config *cfg,
 			goto out;
 		}
 		xsnprintf(name, sizeof(name), "%s", alias);
+	}
+	if (cfg->git_routes) {
+		if (!s.nr) {
+			rc = 5;
+			goto out;
+		}
+		rc = save_scope(policy, name, &s);
+		if (!rc)
+			rc = xg_publish_service(ctx, cfg, name, s.items, s.nr, fd, foreground);
+		goto out;
 	}
 	rc = xh_list(cfg, online, &count);
 	if (rc) {

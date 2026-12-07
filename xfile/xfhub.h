@@ -8,12 +8,21 @@ struct xh_config {
 	char endpoint[XP_ENDPOINT];
 	unsigned char server[32], token[32], workspace[16];
 	int relay_only;
+	int git_routes;
+	const char *git_root, *git_origin;
+	char stun[XP_ENDPOINT];
+	unsigned char allowed[XV_ACL][32];
+	size_t nr_allowed;
 };
 
 struct xh_node {
 	char name[XP_ALIAS];
 	unsigned char pub[32];
 	uint16_t port;
+	unsigned char token[32], challenge[16]; /* Git rendezvous grant and request binding. */
+	int reverse_fd;
+	char **dirs;
+	size_t nr_dirs;
 	char local[64]; /* Private address candidate, same observed egress only. */
 	char address[64]; /* Observed by the hub. Reachability is not implied. */
 };
