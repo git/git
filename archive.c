@@ -86,11 +86,12 @@ static void *object_file_to_archive(const struct archiver_args *args,
 				    const char *path,
 				    const struct object_id *oid,
 				    unsigned int mode,
+				    bool export_subst,
 				    enum object_type *type,
 				    size_t *sizep)
 {
 	void *buffer;
-	const struct commit *commit = args->convert ? args->commit : NULL;
+	const struct commit *commit = export_subst ? args->commit : NULL;
 	struct checkout_metadata meta;
 
 	init_checkout_metadata(&meta, args->refname,
@@ -161,8 +162,8 @@ static int write_archive_entry(const struct object_id *oid, const char *base,
 	size_t size;
 	void *buffer;
 	enum object_type type;
+	bool export_subst = 0;
 
-	args->convert = 0;
 	strbuf_reset(&path);
 	strbuf_grow(&path, PATH_MAX);
 	strbuf_add(&path, args->base, args->baselen);
@@ -177,7 +178,7 @@ static int write_archive_entry(const struct object_id *oid, const char *base,
 		check = get_archive_attrs(args->repo->index, path_without_prefix);
 		if (check_attr_export_ignore(check))
 			return 0;
-		args->convert = check_attr_export_subst(check);
+		export_subst = check_attr_export_subst(check);
 	}
 
 	if (args->prefix) {
@@ -214,12 +215,13 @@ static int write_archive_entry(const struct object_id *oid, const char *base,
 	}
 
 	/* Stream it? */
-	if (S_ISREG(mode) && !args->convert &&
+	if (S_ISREG(mode) && !export_subst &&
 	    odb_read_object_info(args->repo->objects, oid, &size) == OBJ_BLOB &&
 	    size > repo_settings_get_big_file_threshold(the_repository))
 		return write_entry(args, oid, path.buf, path.len, mode, NULL, size);
 
-	buffer = object_file_to_archive(args, path.buf, oid, mode, &type, &size);
+	buffer = object_file_to_archive(args, path.buf, oid, mode, export_subst,
+					&type, &size);
 	if (!buffer)
 		return error(_("cannot read '%s'"), oid_to_hex(oid));
 	err = write_entry(args, oid, path.buf, path.len, mode, buffer, size);
