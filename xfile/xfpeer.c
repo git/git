@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <inttypes.h>
+#include "parse.h"
 #ifndef O_CLOEXEC
 # define O_CLOEXEC 0
 #endif
@@ -89,6 +90,8 @@ static int match_host(const struct xp_node *node, const char *wanted)
 	unsigned char raw[16];
 	struct addrinfo hints = { 0 }, *res = NULL, *ai;
 	int match = 0;
+	if (!strcmp(node->endpoint, "receive:only"))
+		return 0;
 	if (!wanted || !strcmp(wanted, node->alias))
 		return 1;
 	if (xp_endpoint(node->endpoint, host, sizeof(host), port) != 0)
@@ -566,7 +569,7 @@ static void dispatch(struct listener_state *state, int fd)
 #endif
 }
 
-static int serve(const struct xv_ctx *ctx)
+int xp_serve(const struct xv_ctx *ctx, int prebound)
 {
 	struct xp_profile p;
 	unsigned char sk[32], pk[32];
@@ -588,7 +591,7 @@ static int serve(const struct xv_ctx *ctx)
 		return 5;
 	}
 	if (!relay)
-		listening = xp_socket_open(p.listen, 1);
+		listening = prebound >= 0 ? prebound : xp_socket_open(p.listen, 1);
 	if (!relay && listening < 0) {
 		if (unix_lock >= 0)
 			close(unix_lock);
@@ -596,7 +599,8 @@ static int serve(const struct xv_ctx *ctx)
 		return 5;
 	}
 	if (p.discovery[0] && !relay && (lan_fd = xp_lan_open(&p)) < 0) {
-		close(listening);
+		if (prebound < 0)
+			close(listening);
 		if (unix_lock >= 0)
 			close(unix_lock);
 		xf_wipe(sk, 32);
@@ -626,7 +630,7 @@ static int serve(const struct xv_ctx *ctx)
 #endif
 	if (lan_fd >= 0)
 		close(lan_fd);
-	if (listening >= 0)
+	if (listening >= 0 && prebound < 0)
 		close(listening);
 	if (unix_lock >= 0) {
 		unlink(p.listen + 5);
@@ -646,7 +650,7 @@ int xp_service(const struct xv_ctx *ctx, int argc, const char **argv)
 	    (!strcmp(argv[1], "check") || !strcmp(argv[1], "import")) && !strcmp(argv[2], "--file"))
 		return xp_config(argv[3], !strcmp(argv[1], "import"));
 	if (argc == 2 && !strcmp(argv[0], "run") && !strcmp(argv[1], "--role=peer"))
-		return serve(ctx);
+		return xp_serve(ctx, -1);
 	return 2;
 }
 int xp_connect_session(struct xp_session *s, const struct xp_profile *p,
@@ -1087,7 +1091,8 @@ static int choose(const struct xp_profile *p, const unsigned *counts)
 			indices[choices++] = (unsigned)i;
 	if (choices == 1)
 		return (int)indices[0];
-	if (!choices || !isatty(STDIN_FILENO))
+	if (!choices || !isatty(STDIN_FILENO) || !isatty(STDERR_FILENO) ||
+	    !git_env_bool("GIT_TERMINAL_PROMPT", 1))
 		return -1;
 	for (unsigned j = 0; j < choices; j++) {
 		const struct xp_node *node = &p->nodes[indices[j]];
@@ -1102,6 +1107,169 @@ static int choose(const struct xp_profile *p, const unsigned *counts)
 	if (errno || end == line || (*end && *end != '\n') || n < 1 || n > (long)choices)
 		return -1;
 	return (int)indices[n - 1];
+}
+/* Read one whole line so a truncated reply cannot authorize this or the
+ * next prompt. Empty input and EOF both cancel. */
+static int menu_line(char *buf, size_t size)
+{
+	char *end;
+	int ch;
+	fflush(stderr);
+	if (!fgets(buf, size, stdin))
+		return 0;
+	end = strchr(buf, '\n');
+	if (!end) {
+		while ((ch = getchar()) != '\n' && ch != EOF)
+			;
+		return -1;
+	}
+	*end = 0;
+	return *buf ? 1 : 0;
+}
+
+static int menu_number(const char *buf, size_t count, size_t *index)
+{
+	size_t number = 0;
+	for (; *buf; buf++) {
+		unsigned digit;
+		if (*buf < '0' || *buf > '9')
+			return -1;
+		digit = (unsigned)(*buf - '0');
+		if (digit > count || number > (count - digit) / 10)
+			return -1;
+		number = number * 10 + digit;
+	}
+	if (!number)
+		return -1;
+	*index = number - 1;
+	return 0;
+}
+
+/* Input is valid UTF-8 (validated at inventory decoding). Preserve readable
+ * international filenames, and quote terminal controls, direction marks and
+ * Unicode line/paragraph separators even inside an authenticated path. */
+static void menu_text(const char *text)
+{
+	const unsigned char *p = (const unsigned char *)text;
+	while (*p) {
+		unsigned char c = *p;
+		if (c < 32 || c == 127 || c == '\\') {
+			fprintf(stderr, "\\x%02x", (unsigned)c);
+			p++;
+		} else if ((c == 0xd8 && p[1] == 0x9c) ||
+			   (c == 0xc2 && p[1] == 0xad)) {
+			fprintf(stderr, "\\u%04x", c == 0xd8 ? 0x61c : 0xad);
+			p += 2;
+		} else if (c == 0xe2 && ((p[1] == 0x80 && p[2] >= 0x8b && p[2] <= 0x8f) ||
+					(p[1] == 0x80 && p[2] >= 0xa8 && p[2] <= 0xae) ||
+					(p[1] == 0x81 && p[2] >= 0xa0 && p[2] <= 0xaf))) {
+			fprintf(stderr, "\\u%04x", 0x2000u + ((p[1] & 63u) << 6) + (p[2] & 63u));
+			p += 3;
+		} else {
+			fputc(c, stderr);
+			p++;
+		}
+	}
+}
+
+static int path_order(const void *a, const void *b)
+{
+	const struct offer *const *left = a, *const *right = b;
+	return strcmp((*left)->path, (*right)->path);
+}
+
+static int pick_directories(const struct xv_ctx *ctx, const struct xp_profile *p,
+			    struct offers *set, const unsigned char sk[32], int sealed,
+			    xv_guard guard, void *arg)
+{
+	struct offer **dirs = NULL;
+	size_t hosts[XP_MAX_PEERS], counts[XP_MAX_PEERS] = { 0 };
+	size_t n = 0, host_count = 0, first = 0, limit, selected_host = 0;
+	char line[32];
+	uint64_t total = 0;
+	int rc = 0;
+
+	for (size_t i = 0; i < set->n; i++)
+		if (set->v[i].kind == 'd')
+			counts[set->v[i].node - p->nodes]++;
+	for (size_t i = 0; i < p->count; i++)
+		if (counts[i])
+			hosts[host_count++] = i;
+	if (!host_count) {
+		fputs("xfile: no authorized directories available\n", stderr);
+		return 5;
+	}
+	if (host_count > 1) {
+		fputs("XFile sources with authorized directories:\n", stderr);
+		for (size_t i = 0; i < host_count; i++) {
+			const struct xp_node *node = p->nodes + hosts[i];
+			char hex[65];
+			xp_hex(node->pub, 32, hex);
+			fprintf(stderr, "%zu  %s  %s  (%zu directories)\n",
+				i + 1, node->alias, hex, counts[hosts[i]]);
+		}
+		fputs("Select source number (Enter to cancel): ", stderr);
+		rc = menu_line(line, sizeof(line));
+		if (rc <= 0)
+			return rc < 0 ? 8 : 0;
+		if (menu_number(line, host_count, &selected_host))
+			return 8;
+	}
+	selected_host = hosts[selected_host];
+	dirs = calloc(counts[selected_host], sizeof(*dirs));
+	if (!dirs)
+		return 7;
+	for (size_t i = 0; i < set->n; i++)
+		if (set->v[i].node == p->nodes + selected_host && set->v[i].kind == 'd')
+			dirs[n++] = set->v + i;
+	qsort(dirs, n, sizeof(*dirs), path_order);
+	fprintf(stderr, "Directories from %s:\n", p->nodes[selected_host].alias);
+	for (size_t i = 0; i < n; i++) {
+		fprintf(stderr, "%zu  ", i + 1);
+		menu_text(dirs[i]->path);
+		fprintf(stderr, "  (%" PRIu64 " bytes)\n", dirs[i]->bytes);
+	}
+	fputs("Select directory number or 'all' (Enter to cancel): ", stderr);
+	rc = menu_line(line, sizeof(line));
+	if (rc <= 0) {
+		rc = rc < 0 ? 8 : 0;
+		goto out;
+	}
+	limit = n;
+	if (strcmp(line, "all")) {
+		if (menu_number(line, n, &first)) {
+			rc = 8;
+			goto out;
+		}
+		limit = first + 1;
+	}
+	for (size_t i = first; i < limit; i++) {
+		if ((i && !strcmp(dirs[i - 1]->path, dirs[i]->path)) ||
+		    (i + 1 < n && !strcmp(dirs[i + 1]->path, dirs[i]->path))) {
+			rc = 8;
+			goto out;
+		}
+		total += dirs[i]->bytes;
+	}
+	fprintf(stderr, "Receive %zu director%s (%" PRIu64 " bytes) from %s? [y/N] ",
+		limit - first, limit - first == 1 ? "y" : "ies", total, p->nodes[selected_host].alias);
+	rc = menu_line(line, sizeof(line));
+	if (rc != 1 || (strcmp(line, "y") && strcmp(line, "yes"))) {
+		rc = rc < 0 ? 8 : 0;
+		goto out;
+	}
+	for (size_t i = first; i < limit; i++) {
+		rc = get_offer(ctx, p, dirs[i], sk, sealed, guard, arg);
+		if (rc) {
+			fprintf(stderr, "xfile: stopped after %zu/%zu directories at ", i - first, limit - first);
+			menu_text(dirs[i]->path);
+			fputc('\n', stderr);
+			break;
+		}
+	}
+out:
+	free(dirs);
+	return rc;
 }
 struct forgotten_id {
 	unsigned char owner[32], share[16], version[16];
@@ -1198,8 +1366,8 @@ static int check_sub(const struct xv_item *item, void *opaque)
 	k->missing = 1;
 	return 0;
 }
-int xp_fetch(const struct xv_ctx *ctx, const char *host, const char *dir, const char *file,
-	     int list_only, int json, int sealed, xv_guard guard, void *arg)
+static int fetch(const struct xv_ctx *ctx, const char *host, const char *dir, const char *file,
+		 int list_only, int json, int sealed, int interactive, xv_guard guard, void *arg)
 {
 	struct xp_profile p;
 	struct offers set = { 0 };
@@ -1232,13 +1400,20 @@ int xp_fetch(const struct xv_ctx *ctx, const char *host, const char *dir, const 
 		attempted++;
 		rc = query_list(&set, &p, p.nodes + i, sk);
 		if (rc == LIST_REFUSED) {
+			if (interactive) {
+				/* This owner explicitly refused a listing; existing local
+				 * grants may no longer be used as an offline fallback. */
+				status[i] = 1;
+				continue;
+			}
 			rc = 5;
 			goto out;
 		}
 		status[i] = rc == 5 ? 2 : !rc;
 		if (rc) {
-			network_error = rc;
-			if (rc != 5)
+			if (!interactive || !network_error || rc != 5)
+				network_error = rc;
+			if (rc != 5 && !(interactive && rc == 6))
 				goto out;
 		}
 	}
@@ -1274,6 +1449,11 @@ int xp_fetch(const struct xv_ctx *ctx, const char *host, const char *dir, const 
 			puts("]");
 		if (network_error && !set.n)
 			rc = network_error;
+		goto out;
+	}
+	if (interactive) {
+		rc = !set.n && network_error ? network_error :
+			pick_directories(ctx, &p, &set, sk, sealed, guard, arg);
 		goto out;
 	}
 	if (!host && !dir && !file && known.missing) {
@@ -1323,4 +1503,18 @@ out:
 	free(set.v);
 	xf_wipe(sk, 32);
 	return rc;
+}
+
+int xp_fetch(const struct xv_ctx *ctx, const char *host, const char *dir, const char *file,
+	     int list_only, int json, int sealed, xv_guard guard, void *arg)
+{
+	return fetch(ctx, host, dir, file, list_only, json, sealed, 0, guard, arg);
+}
+
+int xp_pick_fetch(const struct xv_ctx *ctx, const char *host, int sealed,
+		  xv_guard guard, void *arg)
+{
+	if (!isatty(STDIN_FILENO) || !isatty(STDERR_FILENO))
+		return 8;
+	return fetch(ctx, host, NULL, NULL, 0, 0, sealed, 1, guard, arg);
 }

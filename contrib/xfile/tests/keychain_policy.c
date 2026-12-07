@@ -2,13 +2,14 @@
 /* Offline policy tests. The in-memory Keychain double is linked only to
  * this test binary. Run in an empty disposable directory. */
 #define _POSIX_C_SOURCE 200809L
-#include "xfpeer_int.h"
+#include "xfpair-store.h"
 #include "xfkeychain.h"
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "failed at line %d: %s\n", __LINE__, #c); exit(1); } } while (0)
@@ -106,6 +107,66 @@ static void test_default_backends(const char *cwd)
 	CHECK(access(unlock, F_OK) < 0 && add_calls == creates + 1);
 }
 
+static void test_pair_profiles(const char *cwd)
+{
+	char root[XV_PATH], unlock[XV_PATH], state[XV_PATH], name[73], file[XV_PATH];
+	unsigned char keys[3][32] = { { 1 }, { 2 }, { 3 } };
+	unsigned char hash[32], other[16] = { 57 };
+	struct xp_profile base, live, proposed;
+	const char *route = "tcp:127.0.0.1:7362";
+	pid_t pid;
+	int fd, status;
+	struct stat st;
+	use_test_account(cwd, "pair-user", unlock);
+	CHECK(!setenv("XFILE_UNLOCK_BACKEND", "file", 1) && !xp_bootstrap(1));
+	path_for(root, sizeof(root), cwd, "pair-project");
+	CHECK(!mkdir(root, 0700));
+	CHECK(!xp_pair_prepare(root, NULL, route, NULL, &base) && !base.pair_existing);
+	CHECK(!xp_pair_prepare(root, NULL, route, base.workspace, &proposed));
+	CHECK(!strcmp(base.name, proposed.name));
+	CHECK(!xp_pair_check(&base, "Receiver", keys[0], "receive:only"));
+	CHECK(!xp_pair_prepare(root, NULL, route, base.workspace, &proposed) && !proposed.pair_existing);
+	CHECK(!xp_pair_merge(&base, "Receiver", keys[0], "receive:only"));
+	CHECK(!xp_pair_prepare(root, NULL, route, NULL, &live) && live.pair_existing && live.count == 1);
+	CHECK(xp_pair_prepare(root, NULL, route, other, &proposed) == 3);
+	CHECK(xp_pair_check(&live, "Receiver", keys[1], route) == 3);
+	CHECK(xp_pair_merge(&live, "Receiver", keys[1], route) == 3);
+	CHECK(xp_pair_merge(&live, "Different", keys[0], route) == 3);
+	CHECK(!xp_pair_check(&live, "Receiver", keys[0], route));
+	CHECK(!xp_pair_prepare(root, NULL, route, NULL, &proposed) &&
+	      !strcmp(proposed.nodes[0].endpoint, "receive:only"));
+	CHECK(!xp_pair_merge(&live, "Receiver", keys[0], route));
+	CHECK(!xp_pair_merge(&live, "Receiver", keys[0], "receive:only"));
+	CHECK(!xp_pair_prepare(root, NULL, route, NULL, &live));
+	CHECK(live.count == 1 && !strcmp(live.nodes[0].endpoint, route));
+	CHECK(xp_pair_merge(&live, "Receiver", keys[0], "tcp:127.0.0.1:8000") == 3);
+
+	pid = fork();
+	CHECK(pid >= 0);
+	if (!pid)
+		_exit(xp_pair_merge(&live, "Studio", keys[1], route));
+	CHECK(!xp_pair_merge(&live, "Laptop", keys[2], route));
+	CHECK(waitpid(pid, &status, 0) == pid && WIFEXITED(status) && !WEXITSTATUS(status));
+	CHECK(!xp_pair_prepare(root, NULL, route, NULL, &live) && live.count == 3);
+	CHECK(!xp_home(state));
+	memcpy(name, "profile-", 8);
+	xf_sha256(root, strlen(root), hash);
+	xp_hex(hash, 32, name + 8);
+	path_for(file, sizeof(file), state, name);
+	CHECK(!lstat(file, &st) && S_ISREG(st.st_mode) && (st.st_mode & 0777) == 0600);
+	CHECK(!unlink(file));
+	CHECK(xp_pair_merge(&live, "Receiver", keys[0], route) && access(file, F_OK) < 0);
+	CHECK(!symlink(unlock, file) && xp_pair_prepare(root, NULL, route, NULL, &proposed));
+	CHECK(!lstat(file, &st) && S_ISLNK(st.st_mode));
+	CHECK(!unlink(file));
+	fd = open(file, O_CREAT | O_WRONLY | O_EXCL, 0600);
+	CHECK(fd >= 0 && write(fd, "broken", 6) == 6 && !close(fd));
+	CHECK(xp_pair_prepare(root, NULL, route, NULL, &proposed));
+	CHECK(xp_pair_merge(&base, "Receiver", keys[0], route));
+	CHECK(!lstat(file, &st) && st.st_size == 6);
+	puts("PASS pinned profile merge, reverse enrollment, concurrent enrollment and damaged profile refusal");
+}
+
 int main(void)
 {
 	unsigned char raw[32], wrong[32], old_secret[32], current[32];
@@ -145,6 +206,7 @@ int main(void)
 	CHECK(!xp_ident(1) && add_calls==creates+1);
 	CHECK(!setenv("XFILE_UNLOCK_BACKEND","bad-backend",1) && xp_wrap(current)==4);
 	test_default_backends(cwd);
+	test_pair_profiles(cwd);
 	puts("PASS automatic Keychain, legacy file reuse, migration, stable identity, locked/missing key and recovery");
 	return 0;
 }

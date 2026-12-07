@@ -7,7 +7,7 @@
 #ifndef _XOPEN_SOURCE
 # define _XOPEN_SOURCE 700
 #endif
-#include "xfpeer_int.h"
+#include "xfpair-store.h"
 #include "xfkeychain.h"
 #include <dirent.h>
 #include <stdio.h>
@@ -723,6 +723,8 @@ int xp_endpoint(const char *value, char *host, size_t hostcap, char port[6])
 	const char *v, *colon;
 	size_t n;
 	unsigned long pn = 0;
+	if (!strcmp(value, "receive:only"))
+		return 4;
 	if (!strcmp(value, "lan:auto"))
 		return 3;
 	if (!strncmp(value, "unix:", 5))
@@ -801,7 +803,8 @@ static int parse_profile(char *data, struct xp_profile *p)
 				return 2;
 			fields |= 4;
 		} else if (!strcmp(line, "listen") && !(fields & 8)) {
-			if (xp_endpoint(val, host, sizeof(host), port) < 0 || !strcmp(val, "lan:auto") ||
+			int kind = xp_endpoint(val, host, sizeof(host), port);
+			if (kind < 0 || kind > 2 ||
 			    text_copy(p->listen, sizeof(p->listen), val))
 				return 2;
 			fields |= 8;
@@ -848,7 +851,17 @@ static void profile_name(const char *root, char name[73])
 	xf_sha256(root, strlen(root), digest);
 	xp_hex(digest, 32, name + 8);
 }
-static int read_profile(int fd, struct xp_profile *p, int save)
+static int profile_location_ok(const char *root)
+{
+	char home[XV_PATH], key[XV_PATH], canonical[XV_PATH];
+	if (xp_home(home) || in_tree(home, root) || in_tree(root, home) ||
+	    xp_file_path(key) || (*key && (!realpath(key, canonical) ||
+					   strcmp(canonical, key) || in_tree(key, root))))
+		return 4;
+	return 0;
+}
+
+static int read_profile(int fd, struct xp_profile *p, char **original)
 {
 	struct stat sb;
 	char *data, *copy;
@@ -869,17 +882,12 @@ static int read_profile(int fd, struct xp_profile *p, int save)
 	}
 	rc = parse_profile(copy, p);
 	free(copy);
-	if (!rc) {
-		char home[XV_PATH], key[XV_PATH], canonical[XV_PATH];
-		if (xp_home(home) || in_tree(home, p->root) || in_tree(p->root, home) ||
-		    xp_file_path(key) || (*key && (!realpath(key, canonical) ||
-						   strcmp(canonical, key) || in_tree(key, p->root))))
-			rc = 4;
-	}
-	if (!rc && save) {
-		char name[73];
-		profile_name(p->root, name);
-		rc = write_private(name, data, (size_t)sb.st_size, 1);
+	if (!rc)
+		rc = profile_location_ok(p->root);
+
+	if (!rc && original) {
+		*original = data;
+		data = NULL;
 	}
 end:
 	free(data);
@@ -895,7 +903,7 @@ int xp_load_profile(struct xp_profile *p)
 		profile_name(cwd, name);
 		fd = read_local(name);
 		if (fd >= 0) {
-			rc = read_profile(fd, p, 0);
+			rc = read_profile(fd, p, NULL);
 			close(fd);
 			return !rc && !strcmp(cwd, p->root) ? 0 : 4;
 		}
@@ -909,20 +917,288 @@ int xp_load_profile(struct xp_profile *p)
 	fd = read_local("profile");
 	if (fd < 0)
 		return 4;
-	rc = read_profile(fd, p, 0);
+	rc = read_profile(fd, p, NULL);
 	close(fd);
 	return rc;
 }
+/* Serialize explicit imports and invitation merges. The directory inode is
+ * stable across atomic profile replacement. Readers see whole profiles. */
+static int profile_dir(void)
+{
+	char home[XV_PATH];
+	int fd;
+	if (xp_home(home))
+		return -1;
+	fd = open(home, O_DIRECTORY | O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+	if (private_fd(fd, 1) && !lock_directory(fd))
+		return fd;
+	if (fd >= 0)
+		close(fd);
+	return -1;
+}
+
 int xp_config(const char *file, int save)
 {
 	struct xp_profile p;
+	char *raw = NULL, name[73];
 	int fd = open(file, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK), rc = 4;
 	if (private_fd(fd, 0))
-		rc = read_profile(fd, &p, save);
+		rc = read_profile(fd, &p, save ? &raw : NULL);
 	if (fd >= 0)
 		close(fd);
+	if (!rc && save) {
+		int dir = profile_dir();
+		profile_name(p.root, name);
+		rc = dir < 0 ? 4 : write_private_at(dir, name, raw, strlen(raw), 1);
+		if (dir >= 0)
+			close(dir);
+	}
+	free(raw);
 	return rc;
 }
+
+/* Keep absent distinct from malformed/inaccessible. A legacy profile for
+ * this root is carried forward only after passing all its original checks. */
+static int pair_read(int dir, const char *root, struct xp_profile *out, char **raw)
+{
+	char name[73];
+	int fd, legacy = 0, rc;
+	profile_name(root, name);
+	fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+	if (fd < 0 && errno == ENOENT) {
+		legacy = 1;
+		fd = openat(dir, "profile", O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+	}
+	if (fd < 0)
+		return errno == ENOENT ? 5 : 4;
+	rc = private_fd(fd, 0) ? read_profile(fd, out, raw) : 4;
+	close(fd);
+	if (!rc && strcmp(root, out->root)) {
+		if (raw) {
+			free(*raw);
+			*raw = NULL;
+		}
+		rc = legacy ? 5 : 4;
+	}
+	return rc;
+}
+
+static int pair_public_key(unsigned char pub[32])
+{
+	unsigned char secret[32];
+	int rc = xp_load_secret(secret);
+	if (!rc)
+		xf_public(pub, secret);
+	xf_wipe(secret, sizeof(secret));
+	return rc;
+}
+
+static int pair_device_name(char name[XP_ALIAS])
+{
+	char host[256] = { 0 }, suffix[13];
+	unsigned char pub[32];
+	size_t at = 0;
+	if (pair_public_key(pub))
+		return 4;
+	xp_hex(pub, 6, suffix);
+	if (gethostname(host, sizeof(host) - 1))
+		memcpy(host, "device", 7);
+	for (const char *p = host; *p && at < XP_ALIAS - sizeof(suffix) - 1; p++) {
+		unsigned char c = (unsigned char)*p;
+		name[at++] = (c < 128 && (isalnum(c) || c == '-' || c == '.' || c == '_')) ?
+			     (char)c : '-';
+	}
+	name[at++] = '-';
+	memcpy(name + at, suffix, sizeof(suffix));
+	return 0;
+}
+
+int xp_pair_prepare(const char *root, const char *name, const char *listen,
+		    const unsigned char *workspace, struct xp_profile *out)
+{
+	char canonical[XV_PATH], hostname[XP_ALIAS], host[XP_ENDPOINT], port[6];
+	int dir, rc;
+	if (!root || strpbrk(root, "\n\r\t") || !realpath(root, canonical) ||
+	    strcmp(root, canonical) || !listen)
+		return 2;
+	if (profile_location_ok(root))
+		return 4;
+	dir = profile_dir();
+	if (dir < 0)
+		return 4;
+	rc = pair_read(dir, root, out, NULL);
+	close(dir);
+	if (rc != 5) {
+		if (!rc) {
+			out->pair_existing = 1;
+			if (workspace && memcmp(workspace, out->workspace, 16))
+				rc = 3;
+		}
+		return rc;
+	}
+
+	memset(out, 0, sizeof(*out));
+	if (!name) {
+		if (pair_device_name(hostname))
+			return 4;
+		name = hostname;
+	}
+	if (!valid_name(name) || text_copy(out->name, sizeof(out->name), name) ||
+	    xp_endpoint(listen, host, sizeof(host), port) != 0 ||
+	    text_copy(out->listen, sizeof(out->listen), listen) ||
+	    text_copy(out->root, sizeof(out->root), root))
+		return 2;
+	if (workspace)
+		memcpy(out->workspace, workspace, 16);
+	else if (xf_random(out->workspace, 16))
+		return 7;
+	return 0;
+}
+
+/* An authenticated peer that used to receive only may now offer a
+ * route. Replace just its route, retaining all unrelated profile text. */
+static int upgrade_receive_route(int dir, const char *root, char *raw,
+				 const char *alias, const char *endpoint, int save)
+{
+	size_t alias_len = strlen(alias), old_len = strlen("receive:only");
+	char name[73], *line = raw;
+	while (*line) {
+		char *end = strchr(line, '\n'), *route;
+		size_t len = end ? (size_t)(end - line) : strlen(line);
+		if (len && line[len - 1] == '\r')
+			len--;
+		/* peer <alias> <64 hex> receive:only */
+		if (len == 5 + alias_len + 1 + 64 + 1 + old_len &&
+		    !memcmp(line, "peer ", 5) && !memcmp(line + 5, alias, alias_len) &&
+		    line[5 + alias_len] == ' ') {
+			size_t cap = strlen(raw) - old_len + strlen(endpoint) + 1;
+			char *updated;
+			int rc = 7;
+			route = line + len - old_len;
+			if (memcmp(route, "receive:only", old_len) || cap > CFG_LIMIT + 1)
+				return 3;
+			if (!save)
+				return 0;
+			updated = malloc(cap);
+			if (updated) {
+				size_t head = (size_t)(route - raw);
+				memcpy(updated, raw, head);
+				strcpy(updated + head, endpoint);
+				strcpy(updated + head + strlen(endpoint), route + old_len);
+				profile_name(root, name);
+				rc = write_private_at(dir, name, updated, cap - 1, 1);
+				free(updated);
+			}
+			return rc;
+		}
+		if (!end)
+			break;
+		line = end + 1;
+	}
+	return 3;
+}
+
+static int pair_update(const struct xp_profile *base, const char *alias,
+		       const unsigned char pub[32], const char *endpoint, int save)
+{
+	struct xp_profile live;
+	char *raw = NULL, *data = NULL;
+	char name[73], key[65], workspace[33], host[XP_ENDPOINT], port[6];
+	unsigned char local[32];
+	size_t rawlen, cap;
+	int dir, rc, n, kind;
+	if (!valid_name(alias) || !strcmp(alias, base->name) || !endpoint)
+		return 2;
+	if (pair_public_key(local) || !memcmp(local, pub, 32))
+		return 4;
+	kind = xp_endpoint(endpoint, host, sizeof(host), port);
+	if (kind != 0 && kind != 4)
+		return 2;
+	dir = profile_dir();
+	if (dir < 0)
+		return 4;
+	rc = pair_read(dir, base->root, &live, &raw);
+	if (rc == 5 && !base->pair_existing) {
+		live = *base;
+		live.count = 0;
+		rc = 0;
+	}
+	if (rc)
+		goto out;
+	if (strcmp(live.name, base->name) || strcmp(live.listen, base->listen) ||
+	    memcmp(live.workspace, base->workspace, 16)) {
+		rc = 3;
+		goto out;
+	}
+	for (size_t i = 0; i < live.count; i++) {
+		const struct xp_node *peer = &live.nodes[i];
+		int same_key = !memcmp(pub, peer->pub, 32);
+		int same_alias = !strcmp(alias, peer->alias);
+		if (same_key || same_alias) {
+			/* A source may already know an inbound route for this
+			 * receiver. Do not replace it with receive:only. */
+			rc = 3;
+			if (same_key && same_alias) {
+				if (kind == 4 || !strcmp(endpoint, peer->endpoint))
+					rc = 0;
+				else if (raw && !strcmp(peer->endpoint, "receive:only"))
+					rc = upgrade_receive_route(dir, base->root, raw, alias, endpoint, save);
+			}
+			goto out;
+		}
+	}
+	if (live.count == XP_MAX_PEERS) {
+		rc = 3;
+		goto out;
+	}
+	for (size_t i = 0; i < base->count; i++)
+		if (!strcmp(alias, base->nodes[i].alias) || !memcmp(pub, base->nodes[i].pub, 32)) {
+			rc = 3; /* Revoked while the invitation was open. */
+			goto out;
+		}
+
+	/* Append to existing text verbatim, preserving comments, discovery,
+	 * routes, and concurrent enrollment of other authorized peers. */
+	rawlen = raw ? strlen(raw) : 0;
+	cap = rawlen + XV_PATH + 3 * XP_ENDPOINT + 3 * XP_ALIAS + 256;
+	data = malloc(cap);
+	if (!data) {
+		rc = 7;
+		goto out;
+	}
+	xp_hex(pub, 32, key);
+	if (raw) {
+		n = snprintf(data, cap, "%s%speer %s %s %s\n", raw,
+			     raw[rawlen - 1] == '\n' ? "" : "\n", alias, key, endpoint);
+	} else {
+		xp_hex(base->workspace, 16, workspace);
+		n = snprintf(data, cap, "workspace %s\nname %s\nroot %s\nlisten %s\npeer %s %s %s\n",
+			     workspace, base->name, base->root, base->listen, alias, key, endpoint);
+	}
+	if (n < 0 || (size_t)n >= cap || n > CFG_LIMIT) {
+		rc = 7;
+		goto out;
+	}
+	profile_name(base->root, name);
+	rc = save ? write_private_at(dir, name, data, (size_t)n, 1) : 0;
+out:
+	free(data);
+	free(raw);
+	close(dir);
+	return rc;
+}
+int xp_pair_check(const struct xp_profile *base, const char *alias,
+		  const unsigned char pub[32], const char *endpoint)
+{
+	return pair_update(base, alias, pub, endpoint, 0);
+}
+
+int xp_pair_merge(const struct xp_profile *base, const char *alias,
+		  const unsigned char pub[32], const char *endpoint)
+{
+	return pair_update(base, alias, pub, endpoint, 1);
+}
+
 int xp_peer_key(const char *alias, unsigned char out[32])
 {
 	struct xp_profile p;

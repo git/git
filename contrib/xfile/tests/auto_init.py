@@ -270,7 +270,7 @@ def native_keychain(git, repo, home):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('git', type=Path)
-    parser.add_argument('--old-git', type=Path, help='dev.2 binary for the upgrade fixture')
+    parser.add_argument('--old-git', type=Path, help='dev.2 or dev.3 binary for the matching upgrade fixture')
     parser.add_argument('--use-disposable-user-keychain', action='store_true',
                         help='also test default Keychain selection on a dedicated macOS test account')
     args = parser.parse_args()
@@ -296,6 +296,23 @@ def main():
         legacy_upgrade(git, old_git, *fixture('legacy'))
         custom_key_upgrade(git, old_git, *fixture('custom'))
         if args.old_git:
+            repo, home = fixture('version-upgrade')
+            env = user_env(home)
+            old_version = run(old_git, repo, env, 'xfile', '--version')
+            if old_version not in ('git xfile 1.4-dev.2', 'git xfile 1.4-dev.3'):
+                parser.error('the upgrade fixtures support dev.2 and dev.3')
+            if old_version.endswith('dev.3'):
+                directory = repo / 'xfdoc'
+                directory.mkdir()
+                (directory / 'part.step').write_bytes(b'dev.3 local-only publication')
+                run(old_git, repo, env, 'xfile', 'add', '--', 'xfdoc')
+                before = run(old_git, repo, env, 'xfile', 'list', '--json')
+                pub = public_key(old_git, repo, env)
+                assert public_key(git, repo, env) == pub
+                assert run(git, repo, env, 'xfile', 'list', '--json') == before
+                assert run(git, repo, env, 'check-ignore', 'xfdoc/') == 'xfdoc/'
+                print('PASS dev.3 default identity, published directory and exclusion survive upgrade')
+        if args.old_git and old_version.endswith('dev.2'):
             legacy_vault_only(git, old_git, *fixture('vault-only'))
             legacy_vault_only(git, old_git, *fixture('separate-vault-only'), separate=True)
         unsafe_state(git, *fixture('unsafe'))

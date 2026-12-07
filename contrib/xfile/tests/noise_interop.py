@@ -19,7 +19,8 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 lib = c.CDLL(sys.argv[1])
 class Session(c.Structure):
     _fields_ = [('fd', c.c_int), ('send', c.c_ubyte*32), ('recv', c.c_ubyte*32),
-                ('remote', c.c_ubyte*32), ('send_ctr', c.c_uint64), ('recv_ctr', c.c_uint64)]
+                ('remote', c.c_ubyte*32), ('send_ctr', c.c_uint64), ('recv_ctr', c.c_uint64),
+                ('deadline_ms', c.c_int64)]
 lib.xp_handshake.argtypes = [c.POINTER(Session), c.c_int, c.c_int, c.c_char_p, c.c_char_p, c.c_char_p]
 lib.xp_recv.argtypes = [c.POINTER(Session), c.c_void_p, c.c_size_t, c.POINTER(c.c_size_t)]
 lib.xp_send.argtypes = [c.POINTER(Session), c.c_void_p, c.c_size_t]

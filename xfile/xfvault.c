@@ -285,6 +285,10 @@ static int parent_at(int root, const char *path, int create, char leaf[256])
 	memcpy(leaf, p, strlen(p) + 1);
 	return cur;
 }
+#define PAIR_INTENT "pair-grants"
+#define PAIR_HEADER 36U /* magic and recipient public key */
+#define PAIR_ENTRY 40U  /* share ID, version ID and expected policy epoch */
+static int recover_pair(struct locked *l);
 static int recover_pending(struct locked *l);
 static int audit_replay(struct locked *l);
 static int enter(struct locked *l, const struct xv_ctx *c, int write_lock)
@@ -303,10 +307,23 @@ static int enter(struct locked *l, const struct xv_ctx *c, int write_lock)
 		goto fail;
 	if (flock(l->lock, write_lock ? LOCK_EX : LOCK_SH))
 		goto fail;
+	/* After a crash a reader can be the first to reopen the vault. Do
+	 * not serve a partially applied batch. flock upgrade can race, so
+	 * recovery re-reads the journal once the exclusive lock is held. */
+	if (!write_lock) {
+		if (!fstatat(l->dir, PAIR_INTENT, &st, AT_SYMLINK_NOFOLLOW)) {
+			if (flock(l->lock, LOCK_EX))
+				goto fail;
+			write_lock = 1;
+		} else if (errno != ENOENT)
+			goto fail;
+	}
 	if (write_lock) {
 		int rc = audit_replay(l);
 		if (!rc)
 			rc = recover_pending(l);
+		if (!rc)
+			rc = recover_pair(l);
 		if (rc) {
 			close(l->lock);
 			close(l->dir);
@@ -1258,6 +1275,116 @@ static size_t canonical_keys(unsigned char a[][32], size_t n)
 	}
 	return w;
 }
+/* The durable intent is the commit point. Each record and its audit event
+ * can then be replayed exactly once. Readers never see a subset of grants. */
+static int recover_pair(struct locked *l)
+{
+	struct record r;
+	unsigned char *intent = NULL;
+	size_t size = 0, off;
+	int rc = xfa_open_blob(l->dir, l->ctx->wrap, PAIR_INTENT,
+			       PAIR_HEADER + PAIR_ENTRY * XV_PAIR_MAX, &intent, &size);
+	if (rc == 5)
+		return 0;
+	if (rc)
+		return rc;
+	if (size <= PAIR_HEADER || (size - PAIR_HEADER) % PAIR_ENTRY || memcmp(intent, "XPG1", 4)) {
+		rc = 6;
+		goto out;
+	}
+	for (off = PAIR_HEADER; off < size; off += PAIR_ENTRY) {
+		const unsigned char *row = intent + off;
+		uint64_t epoch = get64(row + 32);
+		char file[36];
+		objname(file, 'm', row);
+		rc = get_record(l, file, &r);
+		if (rc)
+			goto out;
+		if (r.item.received || r.item.kind != 'd' || memcmp(r.item.version, row + 16, 16) ||
+		    epoch == UINT64_MAX) {
+			rc = 6;
+			goto out;
+		}
+		if (r.item.epoch == epoch + 1 &&
+		    key_in((const unsigned char (*)[32])r.acl, r.n, intent + 4))
+			continue;
+		if (r.item.epoch != epoch || r.n >= XV_ACL ||
+		    key_in((const unsigned char (*)[32])r.acl, r.n, intent + 4)) {
+			rc = 6;
+			goto out;
+		}
+		memcpy(r.acl[r.n++], intent + 4, 32);
+		canonical_keys(r.acl, r.n);
+		r.item.epoch++;
+		rc = put_record(l, &r);
+		if (rc)
+			goto out;
+	}
+	if (unlinkat(l->dir, PAIR_INTENT, 0) || fsync(l->dir))
+		rc = 7;
+out:
+	xf_wipe(&r, sizeof(r));
+	xf_wipe(intent, size);
+	free(intent);
+	return rc;
+}
+
+int xv_pair_grant(const struct xv_ctx *ctx, const struct xv_item *offers, size_t count,
+		  const unsigned char pub[32])
+{
+	unsigned char intent[PAIR_HEADER + PAIR_ENTRY * XV_PAIR_MAX];
+	struct locked l;
+	struct record r;
+	size_t size = PAIR_HEADER, i;
+	int rc;
+	if (!offers || !count || count > XV_PAIR_MAX || !pub)
+		return 2;
+	rc = enter(&l, ctx, 1);
+	if (rc)
+		return rc;
+	memcpy(intent, "XPG1", 4);
+	memcpy(intent + 4, pub, 32);
+	for (i = 0; i < count; i++) {
+		const struct xv_item *offer = &offers[i];
+		char name[36];
+		size_t j;
+		objname(name, 'm', offer->share);
+		rc = get_record(&l, name, &r);
+		if (rc)
+			goto out;
+		if (r.item.kind != 'd' || r.item.received || timed_out(r.item.expires) ||
+		    strcmp(r.item.path, offer->path) || memcmp(r.item.version, offer->version, 16)) {
+			rc = 3;
+			goto out;
+		}
+		for (j = 0; j < i; j++)
+			if (!memcmp(offer->share, offers[j].share, 16)) {
+				rc = 2;
+				goto out;
+			}
+		if (key_in((const unsigned char (*)[32])r.acl, r.n, pub))
+			continue; /* Already authorized. No write, epoch or audit event. */
+		if (r.item.epoch != offer->epoch || r.n == XV_ACL || r.item.epoch == UINT64_MAX) {
+			rc = 3;
+			goto out;
+		}
+		memcpy(intent + size, offer->share, 16);
+		memcpy(intent + size + 16, offer->version, 16);
+		put64(intent + size + 32, offer->epoch);
+		size += PAIR_ENTRY;
+	}
+	if (size != PAIR_HEADER) {
+		rc = xfa_save_blob(l.dir, ctx->wrap, PAIR_INTENT, intent, size);
+		if (!rc)
+			rc = recover_pair(&l);
+	}
+out:
+	leave(&l);
+	xf_wipe(intent, sizeof(intent));
+	xf_wipe(&r, sizeof(r));
+	return rc;
+}
+
 int xv_add_via(const struct xv_ctx *c, const char *path, const unsigned char (*acl)[32], size_t n,
 	       int replace_acl, uint64_t expires, int set_expiry, int dry_run,
 	       const unsigned char (*via)[32], size_t nvia, int replace_via)

@@ -36,7 +36,16 @@ then
 	mkdir -m 700 "$tmp/audit-dir"
 	(cd "$tmp/audit-dir" && "$tmp/audit-crash")
 fi
-for t in auto_init e2e publish_lock namespace routes peer_resume offline_cache delegate peer_profiles lan_discovery
+if test "$(uname -s)" = Linux
+then
+	"$ccbin" -std=c99 -O2 -DXF_TEST_PAIR_CRASH -Wl,--wrap=renameat -I"$tree/xfile" \
+		"$@" "$here/tests/pair_transactions.c" -o "$tmp/pair-tx"
+else
+	"$ccbin" -std=c99 -O2 -I"$tree/xfile" "$@" "$here/tests/pair_transactions.c" -o "$tmp/pair-tx"
+fi
+mkdir -m 700 "$tmp/pair-dir"
+(cd "$tmp/pair-dir" && "$tmp/pair-tx")
+for t in pick_directories invitations auto_init e2e publish_lock namespace routes peer_resume offline_cache delegate peer_profiles lan_discovery
 do
 	python3 "$here/tests/$t.py" "$candidate"
 done

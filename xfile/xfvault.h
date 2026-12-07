@@ -47,6 +47,11 @@ int xv_add(const struct xv_ctx *, const char *, const unsigned char (*)[32],
 int xv_add_via(const struct xv_ctx *, const char *, const unsigned char (*)[32],
 	       size_t, int replace_acl, uint64_t expires, int set_expiry, int dry_run,
 	       const unsigned char (*via)[32], size_t nvia, int replace_via);
+/* A confirmed invitation authorizes only the offered immutable directory
+ * records. Preflight and publication share the worktree vault lock. */
+#define XV_PAIR_MAX 128
+int xv_pair_grant(const struct xv_ctx *, const struct xv_item *offers, size_t count,
+		  const unsigned char pub[32]);
 int xv_permit(const struct xv_ctx *, const unsigned char delegate[32],
 	      const unsigned char recipient[32], const unsigned char share[16],
 	      const unsigned char version[16], uint64_t epoch, uint64_t *expires);

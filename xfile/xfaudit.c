@@ -72,7 +72,7 @@ static int encryption_key(const unsigned char wrap[32], const unsigned char salt
 	return xf_hkdf(salt, 32, wrap, 32, name, strlen(name), key, 32);
 }
 
-static int open_blob(int dir, const unsigned char wrap[32], const char *name, size_t max,
+int xfa_open_blob(int dir, const unsigned char wrap[32], const char *name, size_t max,
 		     unsigned char **plain, size_t *size)
 {
 	int fd, rc = 6;
@@ -112,7 +112,7 @@ out:
 	return rc;
 }
 
-static int save_blob(int dir, const unsigned char wrap[32], const char *name,
+int xfa_save_blob(int dir, const unsigned char wrap[32], const char *name,
 		     const unsigned char *plain, size_t n)
 {
 	unsigned char salt[32], key[32], nonce[12] = { 0 }, tag[16], *cipher;
@@ -208,7 +208,7 @@ static int load_window(int dir, const unsigned char wrap[32], struct window *w)
 	unsigned i;
 	int rc;
 	memset(w, 0, sizeof(*w));
-	rc = open_blob(dir, wrap, LOG, LOG_MAX, &w->bytes, &w->len);
+	rc = xfa_open_blob(dir, wrap, LOG, LOG_MAX, &w->bytes, &w->len);
 	if (rc == 5)
 		return 0;
 	if (rc)
@@ -287,7 +287,7 @@ int xfa_prepare(int dir, const unsigned char wrap[32], unsigned char mode,
 		buf[4] = mode;
 		memcpy(buf + 5, expected, 32);
 		n = encode(event, buf + 37);
-		rc = save_blob(dir, wrap, JOURNAL, buf, 37 + n);
+		rc = xfa_save_blob(dir, wrap, JOURNAL, buf, 37 + n);
 		xf_wipe(buf, 37 + n);
 	}
 	release_window(&w);
@@ -322,7 +322,7 @@ static int append(int dir, const unsigned char wrap[32], const unsigned char *ev
 		memcpy(data + 8, w.bytes + start, retained);
 	set4(data + 8 + retained, (uint32_t)n);
 	memcpy(data + 12 + retained, event, n);
-	rc = save_blob(dir, wrap, LOG, data, end);
+	rc = xfa_save_blob(dir, wrap, LOG, data, end);
 	xf_wipe(data, end);
 out:
 	free(data);
@@ -335,7 +335,7 @@ int xfa_recover(int dir, const unsigned char wrap[32], xfa_state probe, void *ar
 	unsigned char *p = NULL, actual[32];
 	size_t n = 0;
 	unsigned char mode;
-	int present = 0, rc = open_blob(dir, wrap, JOURNAL, EVENT_MAX + 37, &p, &n);
+	int present = 0, rc = xfa_open_blob(dir, wrap, JOURNAL, EVENT_MAX + 37, &p, &n);
 	if (rc == 5)
 		return 0;
 	if (rc)

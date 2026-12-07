@@ -1,6 +1,6 @@
 # Git XFile 开发交付
 
-本分支为 Git 增加 C 内建命令 `git xfile` 和 `git xfile--service`。普通代码继续通过 Git 远端提交、克隆和拉取。协作文件使用独立的加密保险库，授权绑定到设备公钥、项目和条目。一个含五个子命令的开发版 Git 可以完成现场联调，正式放行状态见随包验收报告。
+本分支为 Git 增加 C 内建命令 `git xfile` 和 `git xfile--service`。普通代码继续通过 Git 远端提交、克隆和拉取。协作文件使用独立的加密保险库，授权绑定到设备公钥、项目和条目。1.4-dev.4 增加一次性邀请。发布者指定授权目录，接收者从新克隆或已有的工作树选择主机和目录。
 
 ## 从源码安装
 
@@ -28,13 +28,15 @@ git xfile list --json
 git check-ignore -v -- xfdoc/
 ```
 
-在全新工作树中，第一次列举输出 `[]`。首个 XFile 操作按当前操作系统账号自动准备身份。Linux 和 macOS 都沿用 `~/.local/state/git-xfile`（0700）。Linux 自动生成 32 字节随机解锁材料，保存在 `~/.xfile-device-unlock`（0600）。全新 macOS 设备使用登录用户的钥匙串。全程无需修改 Shell 配置。每个账号在首次运行 XFile 时获得自己的身份，因此管理员可以在制作 Docker 镜像时仅安装程序。需要与其他设备配对时运行 `git xfile--service identity show` 获取公钥。
+在全新工作树中，第一次列举输出 `[]`。首个 XFile 操作按当前操作系统账号自动准备身份。Linux 和 macOS 都沿用 `~/.local/state/git-xfile`（0700）。Linux 自动生成 32 字节随机解锁材料，保存在 `~/.xfile-device-unlock`（0600）。全新 macOS 设备使用登录用户的钥匙串。全程无需修改 Shell 配置。每个账号在首次运行 XFile 时获得自己的身份，因此管理员可以在制作 Docker 镜像时仅安装程序。需要手工核对完整公钥时运行 `git xfile--service identity show`。
 
 从 dev.2 升级时保留原状态目录、解锁材料和保险库。使用上述标准路径时可以直接使用新版；自定义过路径的设备继续提供原有覆盖设置。用 `identity show` 核对升级前后的公钥，再用 `git xfile list --json` 核对既有登记。旧身份的解锁材料缺失或钥匙串拒绝访问时，恢复原文件或解锁原钥匙串再重试。
 
 ## 配对和使用
 
-在两台设备上分别查询本机公钥，交换和核对公钥，然后导入本机私有配对文件。下列命令假设 A 已配对 B，B 信任 A。逐条授权和各网络模式的完整示例见[配对与点对点传输](配对与点对点传输.md)。
+在同一局域网的两台设备安装 dev.4。发布端在项目里执行 `git xfile add -- xfdoc`，然后运行 `git xfile invite --dir=xfdoc` 并保持终端打开。接收端使用相同的 origin URL 运行交互式 `git clone`，或在已有克隆中运行 `git xfile clone`。选择发出邀请的主机，对照两台设备显示的整串指纹，相同时在双方终端各输入 `yes`。接收端选择目录编号或 `all`，再确认接收。两端自动保存配对，已有设备的授权继续有效。Docker Desktop 与 macOS 宿主间的直连命令、端口和测试见[配对与点对点传输](配对与点对点传输.md)。
+
+下面的单文件示例假设 A 和 B 已相互配对。预先交换完整公钥、导入本机私有配对文件的流程仍适用于已有部署和中继环境。
 
 ```sh
 # A 的工作树。先从 Git 的跟踪状态和历史确认资料的原有可见范围。
@@ -63,7 +65,7 @@ owner 撤销后阻止后续授权。已经解封的明文由接收者掌握。de
 git xfile--service run --role=relay --listen=tcp:0.0.0.0:7362
 ```
 
-普通 clone 默认只取源码。首次需要自动领取时，在本机受保护 Git 配置显式指定 xfile.autoClone=approved、xfile.autoOrigin（原始远端 URL 完全匹配）、xfile.autoHost 和可重复的 xfile.autoPick（file=相对路径或 dir=目录条目）。先把目标工作树绝对路径写入已验证的本机配对 profile。允许在已有的空目录内执行 git clone。profile 定位本地项目；新工作树另有独立随机实例，同路径重建不会继承旧保险库。已授权实例的 workspaceID 或 origin 发生变化时，重新使用独立工作树和明确的授权。未成功的自动领取会保留正常克隆结果。
+交互式 clone 在代码检出后短暂查找相同 origin 的邀请。没有匹配邀请和既有配对时直接结束。可用 `git config --global xfile.autoClone off` 关闭 clone 后的询问，使用 `ask` 恢复默认交互。脚本需要预先批准的自动领取时，在本机受保护 Git 配置显式指定 xfile.autoClone=approved、xfile.autoOrigin（原始远端 URL 完全匹配）、可选的 xfile.autoHost 和可重复的 xfile.autoPick（file=相对路径或 dir=目录条目）。先把目标工作树绝对路径写入已验证的本机配对 profile。允许在已有的空目录内执行 git clone。profile 定位本地项目；新工作树另有独立随机实例，同路径重建不会继承旧保险库。已授权实例的 workspaceID 或 origin 发生变化时，重新使用独立工作树和明确的授权。未成功的自动领取会保留正常克隆结果。
 
 ## 验证
 

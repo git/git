@@ -18,14 +18,21 @@ struct xp_profile {
 	unsigned char workspace[16];
 	struct xp_node nodes[XP_MAX_PEERS];
 	size_t count;
+	int pair_existing; /* Local snapshot flag, never serialized. */
 };
 struct xp_session {
 	int fd;
 	unsigned char send_key[32], recv_key[32], remote[32];
 	uint64_t send_ctr, recv_ctr;
+	int64_t deadline_ms; /* absolute CLOCK_MONOTONIC milliseconds, zero for ordinary peer I/O */
 };
 int xp_handshake(struct xp_session *, int fd, int initiator, const unsigned char secret[32],
 		 const unsigned char responder[32], const unsigned char workspace[16]);
+int xp_handshake_until(struct xp_session *, int fd, int initiator,
+		       const unsigned char secret[32], const unsigned char responder[32],
+		       const unsigned char workspace[16], int64_t deadline_ms);
+int64_t xp_monotonic_ms(void);
+int xp_pair_io(int fd, void *buf, size_t n, int writing, int64_t deadline);
 int xp_send(struct xp_session *, const void *, size_t);
 int xp_recv(struct xp_session *, void *, size_t, size_t *);
 int xp_load_profile(struct xp_profile *);

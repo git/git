@@ -608,6 +608,7 @@ if host_machine.system() != 'windows'
     'xfile/xfrange.c',
     'xfile/xfrate.c',
     'xfile/xfgrant.c',
+    'xfile/xfinvite.c',
     'xfile/xflan.c',
     'xfile/xfnoise.c',
     'xfile/xfpeer.c',

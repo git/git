@@ -5,6 +5,8 @@
 #include "json-writer.h"
 #include "lockfile.h"
 #include "path.h"
+#include "parse.h"
+#include "quote.h"
 #include "repository.h"
 #include "read-cache-ll.h"
 #include "setup.h"
@@ -15,8 +17,10 @@ static const char xfile_usage[] =
 	"usage: git xfile add [--dry-run] [--to=<device>...] [--serve-via=<device>...] [--local-only] [--ttl=<duration>] -- <path>\n"
 	"   or: git xfile del -- <path>\n"
 	"   or: git xfile clean\n"
+	"   or: git xfile invite (--dir=<path> | --all) [--name=<alias>] [--interface=<IPv4-or-none>] [--port=<port>] [--data-port=<port>] [--code]\n"
 	"   or: git xfile list [--available] [--json]\n"
-	"   or: git xfile clone [--host=<name-or-address>] [--dir=<name> | --file=<path>] [--sealed-only]";
+	"   or: git xfile clone [--host=<name-or-address>] [--dir=<name> | --file=<path>] [--sealed-only]\n"
+	"   or: git xfile clone [--interactive] [--connect=tcp:<IPv4>:<port>] [--name=<alias>] [--interface=<IPv4-or-none>] [--code]";
 
 static const char service_usage[] =
 	"usage: git xfile--service identity init\n"
@@ -32,6 +36,8 @@ static const char service_usage[] =
 
 #ifndef _WIN32
 # include "xfile/xfpeer.h"
+# include "xfile/xfinvite.h"
+# include "xfile/xfpair-store.h"
 # include "xfile/xfrelay.h"
 # include "xfile/xfcrypto.h"
 # include <sys/file.h>
@@ -145,11 +151,26 @@ out:
  * network operation binds this instance, refreshing it requires the same
  * trusted workspace ID and remote. Reusing a former checkout gets a fresh
  * instance even when it has the exact same pathname. */
+static int binding_digest(struct repository *r, const unsigned char workspace[16],
+			  unsigned char digest[32])
+{
+	struct xf_sha256_ctx hash;
+	char *origin = NULL;
+	if (repo_config_get_string(r, "remote.origin.url", &origin) < 0)
+		return 4;
+	xf_sha256_init(&hash);
+	xf_sha256_update(&hash, "git-xfile:workspace-origin", 26);
+	xf_sha256_update(&hash, workspace, 16);
+	if (origin)
+		xf_sha256_update(&hash, origin, strlen(origin));
+	xf_sha256_final(&hash, digest);
+	free(origin);
+	return 0;
+}
+
 static int binding(struct repository *r, const struct xv_ctx *ctx, int network)
 {
 	unsigned char workspace[16], digest[32], stored[32];
-	struct xf_sha256_ctx hash;
-	char *origin = NULL;
 	int rc;
 	if (!network) {
 		rc = local_record(r, "xfile-binding", 0, NULL, stored);
@@ -158,18 +179,8 @@ static int binding(struct repository *r, const struct xv_ctx *ctx, int network)
 		if (rc)
 			return rc;
 	}
-	if (xp_workspace(ctx->root, workspace))
+	if (xp_workspace(ctx->root, workspace) || binding_digest(r, workspace, digest))
 		return 4;
-	rc = repo_config_get_string(r, "remote.origin.url", &origin);
-	if (rc < 0)
-		return 4;
-	xf_sha256_init(&hash);
-	xf_sha256_update(&hash, "git-xfile:workspace-origin", 26);
-	xf_sha256_update(&hash, workspace, sizeof(workspace));
-	if (origin)
-		xf_sha256_update(&hash, origin, strlen(origin));
-	xf_sha256_final(&hash, digest);
-	free(origin);
 	return local_record(r, "xfile-binding", network, digest, stored);
 }
 
@@ -354,14 +365,30 @@ struct options {
 	size_t recipients, delegates;
 	uint64_t expires;
 	int dry, local, ttl, available, json, sealed;
+	const char *iface, *connect, *name;
+	int interactive, after_clone, all, code;
+	unsigned port, data_port;
 };
+
+/* Keep the port syntax identical for bind and connect. */
+static int port_number(const char *value, unsigned *port)
+{
+	unsigned long parsed;
+	if (!*value || strlen(value) > 5 || strspn(value, "0123456789") != strlen(value))
+		return 0;
+	parsed = strtoul(value, NULL, 10);
+	if (!parsed || parsed > 65535)
+		return 0;
+	*port = (unsigned)parsed;
+	return 1;
+}
 
 static int parse_args(int argc, const char **argv, struct options *o)
 {
 	const char *op = argv[1];
 	int add = !strcmp(op, "add"), del = !strcmp(op, "del"), list = !strcmp(op, "list");
-	int clone = !strcmp(op, "clone"), i, end = 0;
-	if (!add && !del && !list && !clone && strcmp(op, "clean"))
+	int clone = !strcmp(op, "clone"), invite = !strcmp(op, "invite"), i, end = 0;
+	if (!add && !del && !list && !clone && !invite && strcmp(op, "clean"))
 		return 2;
 	for (i = 2; i < argc; i++) {
 		const char *a = argv[i], *v;
@@ -388,7 +415,27 @@ static int parse_args(int argc, const char **argv, struct options *o)
 				o->sealed = 1;
 			else if (clone && !o->host && skip_prefix(a, "--host=", &v) && *v)
 				o->host = v;
-			else if (clone && !o->dir && skip_prefix(a, "--dir=", &v) && *v)
+			else if (clone && !strcmp(a, "--interactive"))
+				o->interactive = 1;
+			else if (clone && !strcmp(a, "--after-clone"))
+				o->after_clone = 1;
+			else if (clone && !o->connect && skip_prefix(a, "--connect=", &v) && *v)
+				o->connect = v;
+			else if ((invite || clone) && !strcmp(a, "--code"))
+				o->code = 1;
+			else if ((invite || clone) && !o->name && skip_prefix(a, "--name=", &v) && *v)
+				o->name = v;
+			else if ((invite || clone) && !o->iface && skip_prefix(a, "--interface=", &v) && *v)
+				o->iface = v;
+			else if (invite && !strcmp(a, "--all"))
+				o->all = 1;
+			else if (invite && !o->port && skip_prefix(a, "--port=", &v)) {
+				if (!port_number(v, &o->port))
+					return 2;
+			} else if (invite && !o->data_port && skip_prefix(a, "--data-port=", &v)) {
+				if (!port_number(v, &o->data_port))
+					return 2;
+			} else if ((invite || clone) && !o->dir && skip_prefix(a, "--dir=", &v) && *v)
 				o->dir = v;
 			else if (clone && !o->file && skip_prefix(a, "--file=", &v) && *v)
 				o->file = v;
@@ -399,10 +446,232 @@ static int parse_args(int argc, const char **argv, struct options *o)
 		else
 			return 2;
 	}
+	if (invite && (!!o->all == !!o->dir))
+		return 2;
+	if (clone && ((o->after_clone && !o->interactive) ||
+	    ((o->interactive || o->connect || o->name || o->iface || o->code) && (o->dir || o->file)) ||
+	    (o->connect && o->host)))
+		return 2;
 	return ((add || del) && !o->path) || (o->local && o->recipients) ||
 			       (o->dir && o->file) ?
 		       2 :
 		       0;
+}
+
+#define DATA_PORT 47362
+#define DEFAULT_LISTEN "tcp:0.0.0.0:47362"
+
+struct pairing {
+	struct repository *repo;
+	const struct xv_ctx *ctx;
+	struct xp_profile base;
+	struct xv_item *offers;
+	size_t count, alloc;
+	const char *wanted;
+	char source[XP_ALIAS], advertised[XP_ALIAS];
+	unsigned char origin[32];
+};
+
+static int can_prompt(void)
+{
+	return isatty(STDIN_FILENO) && isatty(STDERR_FILENO) &&
+		git_env_bool("GIT_TERMINAL_PROMPT", 1);
+}
+
+static const char *invite_interface(const struct options *o)
+{
+	return o->iface ? o->iface : getenv("XFILE_INVITE_INTERFACE");
+}
+
+static int project_origin(struct repository *r, unsigned char digest[32])
+{
+	char *url = NULL;
+	if (!r || repo_config_get_string(r, "remote.origin.url", &url) || !url || !*url) {
+		free(url);
+		return 4;
+	}
+	xf_sha256(url, strlen(url), digest);
+	free(url);
+	return 0;
+}
+
+static int collect_directory(const struct xv_item *item, void *data)
+{
+	struct pairing *pair = data;
+	if (item->kind != 'd' || item->received ||
+	    (item->expires && item->expires <= (uint64_t)time(NULL)) ||
+	    (pair->wanted && strcmp(pair->wanted, item->path)))
+		return 0;
+	if (pair->count >= XV_PAIR_MAX) {
+		error("too many directories for one invitation; use --dir");
+		return 2;
+	}
+	ALLOC_GROW(pair->offers, pair->count + 1, pair->alloc);
+	pair->offers[pair->count++] = *item;
+	return 0;
+}
+
+/* Check the binding before a new profile can become visible. A damaged or
+ * removed profile cannot replace a workspace already bound to this checkout. */
+static int check_pair(const unsigned char workspace[16], const struct xp_node *remote,
+		       void *opaque)
+{
+	struct pairing *pair = opaque;
+	unsigned char stored[32], expected[32], origin[32];
+	int rc;
+	repo_config_clear(pair->repo);
+	if (project_origin(pair->repo, origin) || memcmp(origin, pair->origin, sizeof(origin)) ||
+	    (*pair->advertised && strcmp(pair->advertised, remote->alias)))
+		return 4;
+	rc = local_record(pair->repo, "xfile-binding", 0, NULL, stored);
+	if (rc != 5 && (rc || !pair->base.pair_existing ||
+			binding_digest(pair->repo, workspace, expected) ||
+			memcmp(stored, expected, sizeof(stored))))
+		return 4;
+	if ((pair->count || pair->base.pair_existing) && memcmp(workspace, pair->base.workspace, 16))
+		return 4;
+	if (!pair->count)
+		memcpy(pair->base.workspace, workspace, 16);
+	return xp_pair_check(&pair->base, remote->alias, remote->pub, remote->endpoint);
+}
+
+static int accept_pair(const unsigned char workspace[16], const struct xp_node *remote,
+		       void *opaque)
+{
+	struct pairing *pair = opaque;
+	int rc = check_pair(workspace, remote, opaque);
+	if (rc)
+		return rc;
+	rc = xp_pair_merge(&pair->base, remote->alias, remote->pub, remote->endpoint);
+	if (!rc)
+		rc = binding(pair->repo, pair->ctx, 1);
+	if (!rc && pair->count)
+		rc = xv_pair_grant(pair->ctx, pair->offers, pair->count, remote->pub);
+	if (!rc)
+		xsnprintf(pair->source, sizeof(pair->source), "%s", remote->alias);
+	return rc;
+}
+
+static int invite(struct repository *r, const struct xv_ctx *ctx, const struct options *o,
+		  const char *dir)
+{
+	struct pairing pair = { .repo = r, .ctx = ctx, .wanted = dir };
+	char listen[XP_ENDPOINT], host[XP_ENDPOINT], port[6];
+	int fd = -1, rc;
+	unsigned data_port;
+	size_t i;
+	rc = project_origin(r, pair.origin);
+	if (rc) {
+		error("set remote.origin.url to the same project URL on both devices");
+		return rc;
+	}
+	rc = xv_list(ctx, NULL, collect_directory, &pair);
+	if (rc)
+		goto out;
+	if (!pair.count) {
+		error("no matching, unexpired, locally published directory; use git xfile add first");
+		rc = 5;
+		goto out;
+	}
+	xsnprintf(listen, sizeof(listen), "tcp:0.0.0.0:%u", o->data_port ? o->data_port : DATA_PORT);
+	rc = xp_pair_prepare(ctx->root, o->name, listen, NULL, &pair.base);
+	if (rc)
+		goto out;
+	if (xp_endpoint(pair.base.listen, host, sizeof(host), port) != 0) {
+		error("interactive invitations require a TCP data listener");
+		rc = 2;
+		goto out;
+	}
+	data_port = (unsigned)strtoul(port, NULL, 10);
+	if ((o->data_port && o->data_port != data_port) ||
+	    (o->name && strcmp(o->name, pair.base.name))) {
+		error("requested name or data port conflicts with this project's existing profile");
+		rc = 3;
+		goto out;
+	}
+	if (data_port == (o->port ? o->port : XI_DEFAULT_INVITE_PORT)) {
+		error("use distinct invitation and data ports");
+		rc = 2;
+		goto out;
+	}
+	fd = xp_socket_open(pair.base.listen, 1);
+	if (fd < 0) {
+		error("cannot bind data listener %s; stop the existing listener or choose an available port", pair.base.listen);
+		rc = 5;
+		goto out;
+	}
+	fprintf(stderr, "Invitation grants the accepted device access to %zu published director%s:\n",
+		pair.count, pair.count == 1 ? "y" : "ies");
+	for (i = 0; i < pair.count; i++) {
+		fputs("  ", stderr);
+		quote_c_style(pair.offers[i].path, NULL, stderr, 0);
+		fputc('\n', stderr);
+	}
+	fprintf(stderr, "Invitation TCP port %u, data TCP port %u.\n",
+		o->port ? o->port : XI_DEFAULT_INVITE_PORT, data_port);
+	rc = xi_offer(invite_interface(o), o->port ? o->port : XI_DEFAULT_INVITE_PORT,
+		      data_port, pair.base.name, pair.base.workspace, pair.origin, !o->code, accept_pair, &pair);
+	if (!rc) {
+		fprintf(stderr, "Paired with %s. Serving authorized content; Ctrl-C to stop.\n", pair.source);
+		rc = xp_serve(ctx, fd);
+	}
+out:
+	if (fd >= 0)
+		close(fd);
+	free(pair.offers);
+	return rc;
+}
+
+/* Probe without opening the vault, allocating an identity, or importing a
+ * profile. Plain git clone gets this far only in an interactive terminal. */
+static int select_source(const struct options *o, const unsigned char origin[32],
+			 int paired, char endpoint[XP_ENDPOINT], char advertised[XP_ALIAS], int *proceed)
+{
+	struct xi_candidate hosts[XI_MAX];
+	size_t i, displayed = 0, index[XI_MAX], found;
+	char line[48], *end;
+	unsigned long pick;
+	*proceed = 0;
+	if (o->connect) {
+		if (strlen(o->connect) >= XP_ENDPOINT)
+			return 2;
+		xsnprintf(endpoint, XP_ENDPOINT, "%s", o->connect);
+		*proceed = 1;
+		return 0;
+	}
+	found = xi_discover(invite_interface(o), origin, hosts);
+	for (i = 0; i < found; i++) {
+		if (o->host && strcmp(o->host, hosts[i].name))
+			continue;
+		index[displayed++] = i;
+		fprintf(stderr, "%zu  %s  %s (invitation)\n", displayed, hosts[i].name, hosts[i].endpoint);
+	}
+	if (!displayed) {
+		*proceed = paired;
+		if (!paired && !o->after_clone) {
+			fputs("No matching XFile invitation. Start git xfile invite on the publisher, or use --connect.\n", stderr);
+			return 5;
+		}
+		return 0;
+	}
+	if (paired)
+		fputs("p  Browse previously paired devices\n", stderr);
+	fputs("Select invitation number (Enter to skip): ", stderr);
+	fflush(stderr);
+	if (!fgets(line, sizeof(line), stdin) || !strcmp(line, "\n"))
+		return 0;
+	if (paired && !strcmp(line, "p\n")) {
+		*proceed = 1;
+		return 0;
+	}
+	errno = 0;
+	pick = strtoul(line, &end, 10);
+	if (errno || end == line || strcmp(end, "\n") || !pick || pick > displayed)
+		return 2;
+	xsnprintf(endpoint, XP_ENDPOINT, "%s", hosts[index[pick - 1]].endpoint);
+	xsnprintf(advertised, XP_ALIAS, "%s", hosts[index[pick - 1]].name);
+	*proceed = 1;
+	return 0;
 }
 
 /* Serialize publish and explicit release across processes without holding
@@ -431,6 +700,8 @@ static int execute(struct repository *r, const struct xv_ctx *ctx, const char *o
 	unsigned char acl[XV_ACL][32], via[XV_ACL][32];
 	size_t i;
 	int pubfd, rc = 0;
+	if (!strcmp(op, "invite"))
+		return invite(r, ctx, o, path);
 	if (o->available)
 		return xp_fetch(ctx, NULL, NULL, NULL, 1, o->json, 0, NULL, NULL);
 	if (!strcmp(op, "list")) {
@@ -467,6 +738,8 @@ static int execute(struct repository *r, const struct xv_ctx *ctx, const char *o
 			if (rc) return rc;
 		}
 		rc = xv_begin_transfer(&download, &transfer);
+		if (!rc && o->interactive)
+			return xp_pick_fetch(&download, o->host, o->sealed, lock_apply_index, &apply);
 		if (!rc)
 			rc = xp_fetch(&download, o->host, o->dir, o->file, 0, 0, o->sealed, lock_apply_index, &apply);
 		return rc;
@@ -621,10 +894,13 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	struct xv_ctx ctx = { 0 };
 	struct strbuf store = STRBUF_INIT, root = STRBUF_INIT;
 	char *path = NULL;
-	int rc;
+	char endpoint[XP_ENDPOINT] = { 0 };
+	unsigned char origin[32];
+	struct pairing pair = { .repo = repo, .ctx = &ctx };
+	int rc, clone, inviting;
 #endif
 	if (argc == 2 && !strcmp(argv[1], "--version")) {
-		puts("git xfile 1.4-dev.3");
+		puts("git xfile 1.4-dev.4");
 		return 0;
 	}
 	if (argc <= 1 || (argc == 2 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help-all")))) {
@@ -637,11 +913,53 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	rc = parse_args(argc, argv, &o);
 	if (rc)
 		return report_result(rc);
+	clone = !strcmp(argv[1], "clone");
+	inviting = !strcmp(argv[1], "invite");
+	if (inviting && !can_prompt())
+		return report_result(2);
+	if (clone && !o.dir && !o.file &&
+	    (o.interactive || o.connect || o.name || o.iface || o.code || can_prompt())) {
+		int proceed = 0;
+		int paired = repo && repo_get_work_tree(repo) && !xp_check_root(repo_get_work_tree(repo));
+		if (!can_prompt())
+			return report_result(o.after_clone ? 0 : 2);
+		o.interactive = 1;
+		rc = project_origin(repo, origin);
+		if (o.after_clone) {
+			unsigned char original[32];
+			const char *hex = getenv("GIT_XFILE_CLONE_ORIGIN_HASH");
+			if (rc || !hex || xp_decode_hex(hex, original, sizeof(original)) ||
+			    memcmp(original, origin, sizeof(origin)))
+				return 0;
+		}
+		if (rc && !o.connect && paired) {
+			/* Legacy profiles can pair worktrees without a Git remote. */
+			proceed = 1;
+			rc = 0;
+		} else if (!rc)
+			rc = select_source(&o, origin, paired, endpoint, pair.advertised, &proceed);
+		if (rc || !proceed)
+			return report_result(rc);
+	}
+	if (inviting && o.dir && !(path = item_path(prefix, o.dir, 1)))
+		return report_result(2);
 	if (o.path && !(path = item_path(prefix, o.path, !strcmp(argv[1], "del"))))
 		return report_result(2);
 	rc = context(repo, &ctx, &store, &root, strcmp(argv[1], "list") || o.available,
 		     !o.available && !o.recipients && !o.delegates && strcmp(argv[1], "clone"));
-	if (!rc && (o.available || !strcmp(argv[1], "clone") || !strcmp(argv[1], "add")))
+	if (!rc && endpoint[0]) {
+		rc = xp_pair_prepare(ctx.root, o.name, DEFAULT_LISTEN, NULL, &pair.base);
+		if (!rc && o.name && strcmp(o.name, pair.base.name))
+			rc = 3;
+		if (!rc) {
+			memcpy(pair.origin, origin, sizeof(origin));
+			rc = xi_join(endpoint, pair.base.name, origin, !o.code,
+					     check_pair, accept_pair, &pair);
+		}
+		if (!rc)
+			o.host = pair.source;
+	}
+	if (!rc && (o.available || clone || !strcmp(argv[1], "add")))
 		rc = binding(repo, &ctx, o.available || o.recipients || o.delegates || !strcmp(argv[1], "clone"));
 	if (rc == 5 && !strcmp(argv[1], "list") && !o.available) {
 		if (o.json)

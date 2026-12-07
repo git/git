@@ -1370,6 +1370,7 @@ LIB_OBJS += xfile/xfkeychain.o
 LIB_OBJS += xfile/xfrange.o
 LIB_OBJS += xfile/xfrate.o
 LIB_OBJS += xfile/xfgrant.o
+LIB_OBJS += xfile/xfinvite.o
 LIB_OBJS += xfile/xflan.o
 LIB_OBJS += xfile/xfnoise.o
 LIB_OBJS += xfile/xfpeer.o

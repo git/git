@@ -12,6 +12,8 @@ git xfile add [--dry-run] [--to=<device>...] [--serve-via=<device>...] [--local-
 git xfile del -- <path>
 git xfile clean
 git xfile list [--available] [--json]
+git xfile invite (--dir=<path> | --all) [--name=<alias>] [--interface=<IPv4-or-none>] [--port=<port>] [--data-port=<port>] [--code]
+git xfile clone [--interactive] [--connect=tcp:<IPv4>:<port>] [--name=<alias>] [--interface=<IPv4-or-none>] [--code]
 git xfile clone [--host=<name-or-address>] [--dir=<name> | --file=<path>] [--sealed-only]
 
 DESCRIPTION
@@ -45,8 +47,9 @@ the original overrides for a custom installation.
 
 Installation and packaging do not enroll the installer or bake secrets
 into an image. No shell setup is required. To read the public key, run
-`git xfile--service identity show`. Sharing with another device requires
-an explicit local pairing profile and an item grant.
+`git xfile--service identity show`. For a new device, open an invitation in the
+publishing checkout. The interactive exchange creates both private profiles and grants the selected
+peer access to the listed directories. Manually imported profiles also work.
 
 COMMANDS
 --------
@@ -65,9 +68,44 @@ clean::
 list::
 	List local entries. Use `--available` to query paired peers and
 	`--json` for machine-readable output.
+invite::
+	Open a five-minute invitation for one peer. Use `--dir` for an
+	exact published directory or `--all` for all current, unexpired,
+	locally published directories (up to 128). The publisher prints the
+	grant scope. Both devices must have the same exact Git origin URL.
+	Select the invitation on the receiver, compare all six fingerprint
+	groups on both devices, and type `yes` on each if they match. Use
+	a trusted independent channel to compare when in different places.
+	The default alias combines the host name and a short key identifier.
++
+Use `--code` on both devices for a single-use 128-bit invitation
+delivered separately by the publisher. After successful pairing the
+invitation closes and the command serves the data until interrupted.
+A later `git xfile--service run --role=peer` serves existing grants.
+To invite another device, first stop the process using the data port.
++
+IPv4 multicast invitations use UDP 42320 with TTL 1 on one interface.
+Select an interface using `--interface` or `XFILE_INVITE_INTERFACE`.
+If no matching multicast reply arrives, the receiver probes one TCP
+invitation endpoint on 127.0.0.1 (default port 47361, overridden with
+`XFILE_INVITE_LOCAL_PORT`). This also discovers a container whose
+invitation port is published on the host. Use `--interface=none` or
+`XFILE_INVITE_INTERFACE=none` to skip multicast.
+The invitation and data listeners use TCP ports 47361 and 47362 by
+default. For routed or container connections, use a reachable numeric
+address and forward both ports. Keep the advertised data port number
+on the receiver-facing side. During an invitation, discovery reveals
+the device label and lets observers test guesses of the Git origin.
 clone::
 	Fetch from an authenticated peer in the current tree. A host or IP
 	selects an endpoint, while the paired public key establishes identity.
+	In a terminal, omitting path selectors opens a directory menu.
+	A new peer can be discovered or reached via `--connect`. Previously
+	paired peers can be selected while they are serving. Choose a
+	directory number or `all` for the chosen source, then confirm the byte
+	count. Each directory is verified and applied separately. A failure
+	stops the batch and reports progress. File selectors and noninteractive
+	explicit fetches retain their existing behavior.
 	Use `--sealed-only` to retain encrypted content without materializing it.
 
 SECURITY AND AVAILABILITY
@@ -87,10 +125,19 @@ GIT
 ---
 Part of the linkgit:git[1] suite
 
-OPT-IN AFTER CLONE
-------------------
-Set xfile.autoClone to approved and xfile.autoOrigin to the exact trusted
-Git remote URL in protected local Git configuration. Add xfile.autoPick
+AFTER GIT CLONE
+---------------
+A regular interactive clone performs a short invitation lookup after
+checkout. Without a matching invitation or target profile the checkout
+finishes without enrolling a device. Quiet, nonterminal, bare, and
+no-checkout clones skip the default interactive lookup.
+Set `xfile.autoClone=off` in protected configuration to disable it,
+or `GIT_TERMINAL_PROMPT=0` to suppress interactive terminal prompts.
+A transfer failure leaves the ordinary checkout available.
+
+For preapproved noninteractive selections, set `xfile.autoClone` to
+`approved` and `xfile.autoOrigin` to the exact trusted Git remote URL
+in protected Git configuration. Add xfile.autoPick
 values such as file=private/demo or dir=CAD. Optionally set xfile.autoHost.
 Automatic transfers require the corresponding locally paired worktree,
 device keys and explicit item grants. Initialization of the new repository
