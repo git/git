@@ -275,6 +275,35 @@ UI, Workflows & Features
    abort-safety file.  Both '.git/sequencer/head' and
    '.git/sequencer/abort-safety' now record the null OID instead.
 
+ * 'git apply' has been updated to reject empty 'diff --git' headers and
+   new or deleted file headers where '---' or '+++' precedes the mode line,
+   reporting them as errors instead of hitting an assertion in
+   check_preimage().
+
+ * 'transport-helper' and 'remote-curl' have been updated to forward and
+   honor the 'thin' transport option so that 'git push --no-thin' disables
+   thin packs when pushing over smart HTTP.
+
+ * The HTTP retry mechanism has been enhanced to default
+   'http.retryAfter' to 10 seconds, apply exponential backoff when
+   'Retry-After' is absent, support configurable retryable status codes
+   via 'http.retryStatusCodes', and retry read-only smart-HTTP POST
+   requests in post_rpc().
+
+ * The git manual page has been updated to mention the new beginner's
+   tutorial (gittutorial) and the core data model guide (gitdatamodel) in
+   its DESCRIPTION section, restoring guidance that was removed while the
+   tutorial was outdated.
+
+ * When 'git config' is given a single 'var=val' argument, the
+   suggested 'git config set' command has been updated to shell-quote
+   both the key and the value with sq_quote_buf_pretty() and display
+   the command on its own line.
+
+ * 'git var' has been taught a new 'GIT_COMMENT_STRING' variable so scripts
+   can query the comment string configured via 'core.commentString' or
+   'core.commentChar' without parsing configuration keys themselves.
+
 
 Performance, Internal Implementation, Development Support etc.
 --------------------------------------------------------------
@@ -688,6 +717,17 @@ Performance, Internal Implementation, Development Support etc.
    has been simplified to check for LF and CRLF empty lines uniformly
    before advancing to the next line, with no change in behaviour.
 
+ * The '.convert' bitfield of 'struct archiver_args' has been removed and
+   replaced with a local variable in write_archive_entry() and an
+   'export_subst' parameter to object_file_to_archive(), clarifying how the
+   'export-subst' attribute is passed.
+
+ * The index refresh logic in ie_modified() has been updated to no longer
+   trust a file size change on regular files as conclusive proof of
+   modification, falling through to ce_modified_check_fs() so input
+   filters and line-ending conversions are applied before reporting dirty
+   paths.
+
 
 Fixes since v2.56
 -----------------
@@ -1053,6 +1093,18 @@ Fixes since v2.56
    when skipping ANSI escape sequences and decoding UTF-8 characters, its
    doc comment has been corrected, and unit tests have been added.
    (merge 26fbc2e806 dg/utf8-strnwidth-bounds later to maint).
+
+ * Left-skewed octopus merges in 'git log --graph' have been fixed so that
+   graph_insert_into_new_columns() no longer fuses a merge parent with the
+   column to its left, preventing lost edges in 3-parent merges and
+   out-of-bounds reads in graph_draw_octopus_merge() for 4+ parents.
+   (merge 7de7f6164c dm/graph-left-skewed-merge later to maint).
+
+ * 'git submodule update --jobs=' (and 'git clone --recurse-submodules
+   --jobs=') have been updated to map 0 to online_cpus() and reject
+   negative values instead of hitting BUG() or failing allocation, matching
+   'submodule.fetchJobs' semantics.
+   (merge 5d6ad3960b aa/submodule-update-jobs later to maint).
 
  * Other code cleanup, docfix, build fix, etc.
    (merge e638de60bc kz/doc-add-rm-typofix later to maint).
