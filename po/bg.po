@@ -8,8 +8,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Gitk master\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-04-18 17:41+0200\n"
-"PO-Revision-Date: 2026-06-14 22:45+0200\n"
+"POT-Creation-Date: 2026-08-12 09:12+0200\n"
+"PO-Revision-Date: 2026-12-07 16:01+0100\n"
 "Last-Translator: Alexander Shopov <ash@kambanaria.org>\n"
 "Language-Team: Bulgarian <dict@fsa-bg.org>\n"
 "Language: bg\n"
@@ -84,7 +84,7 @@ msgid "&List references"
 msgstr "&Изброяване на указателите"
 
 msgid "Start git &gui"
-msgstr "&Стартиране на „git gui“"
+msgstr "Ст&артиране на „git gui“"
 
 msgid "&Quit"
 msgstr "&Спиране на програмата"
@@ -295,7 +295,7 @@ msgstr ""
 "\n"
 "Gitk — визуализация на подаванията в Git\n"
 "\n"
-"Авторски права: © 2005-2016 Paul Mackerras\n"
+"Авторски права̀: © 2005-2016 Paul Mackerras\n"
 "\n"
 "Използвайте и разпространявайте при условията на ОПЛ на ГНУ"
 
@@ -336,7 +336,7 @@ msgstr "<Right>, x, l\tНапред в историята"
 
 #, tcl-format
 msgid "<%s-n>\tGo to n-th parent of current commit in history list"
-msgstr "<%s-n>\tКъм n-тия родител на текущото подаване в историята"
+msgstr "<%s-n>\t\tКъм n-тия родител на текущото подаване в историята"
 
 msgid "<PageUp>\tMove up one page in commit list"
 msgstr "<PageUp>\tСтраница нагоре в списъка с подаванията"
@@ -399,7 +399,7 @@ msgid "<%s-G>\t\tMove to next find hit"
 msgstr "<%s-G>\t\tКъм следващата поява"
 
 msgid "<Return>\tMove to next find hit"
-msgstr "<Return>\tКъм следващата поява"
+msgstr "<Return>\t\tКъм следващата поява"
 
 msgid "g\t\tGo to commit"
 msgstr "g\t\tКъм последното подаване"
@@ -499,19 +499,19 @@ msgid "References (space separated list):"
 msgstr "Указатели (списък с разделител интервал):"
 
 msgid "Branches & tags:"
-msgstr "Клони и етикети:"
+msgstr "Кло̀ни и етикети:"
 
 msgid "All refs"
 msgstr "Всички указатели"
 
 msgid "All (local) branches"
-msgstr "Всички (локални) клони"
+msgstr "Всички (локални) кло̀ни"
 
 msgid "All tags"
 msgstr "Всички етикети"
 
 msgid "All remote-tracking branches"
-msgstr "Всички следящи клони"
+msgstr "Всички следящи кло̀ни"
 
 msgid "Commit Info (regular expressions):"
 msgstr "Информация за подаване (рег. изр.):"
@@ -532,7 +532,7 @@ msgid "Matches no Commit Info criteria"
 msgstr "Не съвпада по никоя от характеристиките на подаването"
 
 msgid "Changes to Files:"
-msgstr "Промени по файловете:"
+msgstr "Промѐни по файловете:"
 
 msgid "Fixed String"
 msgstr "Дословен низ"
@@ -623,10 +623,10 @@ msgid "Not ancestor"
 msgstr "Не е предшественик"
 
 msgid "Local changes checked in to index but not committed"
-msgstr "Локални промени добавени към индекса, но неподадени"
+msgstr "Локални промѐни добавени към индекса, но неподадени"
 
 msgid "Local uncommitted changes, not checked in to index"
-msgstr "Локални промени извън индекса"
+msgstr "Локални промѐни извън индекса"
 
 msgid "Error starting web browser:"
 msgstr "Грешка при стартирането на уеб браузър:"
@@ -836,7 +836,7 @@ msgid ""
 "Cherry-pick failed because of local changes to file '%s'.\n"
 "Please commit, reset or stash your changes and try again."
 msgstr ""
-"Неуспешно отбиране, защото във файла „%s“ има локални промени.\n"
+"Неуспешно отбиране, защото във файла „%s“ има локални промѐни.\n"
 "Подайте, занулете или ги скатайте и пробвайте отново."
 
 msgid ""
@@ -847,7 +847,7 @@ msgstr ""
 "Искате ли да ги коригирате чрез „git citool“?"
 
 msgid "No changes committed"
-msgstr "Не са подадени промени"
+msgstr "Не са подадени промѐни"
 
 #, tcl-format
 msgid "Commit %s is not included in branch %s -- really revert it?"
@@ -861,7 +861,7 @@ msgid ""
 "Revert failed because of local changes to the following files:%s Please "
 "commit, reset or stash  your changes and try again."
 msgstr ""
-"Неуспешна отмяна, защото във файла „%s“ има локални промени.\n"
+"Неуспешна отмяна, защото във файла „%s“ има локални промѐни.\n"
 "Подайте, занулете или ги скатайте и пробвайте отново."
 
 msgid ""
@@ -892,7 +892,7 @@ msgid ""
 "(discard ALL local changes)"
 msgstr ""
 "Силно: зануляване и на работното дърво, и на индекса\n"
-"(ВСИЧКИ локални промени ще се загубят безвъзвратно)"
+"(ВСИЧКИ локални промѐни ще се загубят безвъзвратно)"
 
 msgid "Resetting"
 msgstr "Зануляване"
@@ -942,14 +942,14 @@ msgid "Commit list display options"
 msgstr "Настройки на списъка с подавания"
 
 msgid "Maximum graph width (lines)"
-msgstr "Максимална широчина на графа (в редове)"
+msgstr "Максимална широчина на гра̀фа (в редове)"
 
 #, no-tcl-format
 msgid "Maximum graph width (% of pane)"
-msgstr "Максимална широчина на графа (% от панела)"
+msgstr "Максимална широчина на гра̀фа (% от панела)"
 
 msgid "Show local changes"
-msgstr "Показване на локалните промени"
+msgstr "Показване на локалните промѐни"
 
 msgid "Hide remote refs"
 msgstr "Скриване на отдалечените указатели"
@@ -1003,16 +1003,16 @@ msgid "Web browser"
 msgstr "Уеб браузър"
 
 msgid "Themes - change requires restart"
-msgstr "Теми — за прилагане трябва да рестартирате програмата"
+msgstr "Теми: за прилагане трябва да рестартирате програмата"
 
 msgid "Theme to use after restart"
-msgstr "Тема за прилагане след рестартиране на програмата"
+msgstr "Тема след рестартиране на програмата"
 
 msgid "Theme definition file"
 msgstr "Файл с тема"
 
 msgid "The theme definition file may affect all themes."
-msgstr "Файлът с тема може да повлияе на всички теми."
+msgstr "Може да повлияе на всички теми."
 
 msgid "Apply theme"
 msgstr "Прилагане на тема"
@@ -1021,61 +1021,64 @@ msgid "Colors: press to choose"
 msgstr "Цветове: избира се с натискане"
 
 msgid "Background"
-msgstr "Фон"
+msgstr "Фон на основен текст"
 
-msgid "background"
-msgstr "фон"
+msgid "choose background color"
+msgstr "избор на цвeта на фона на основен текст"
 
-msgid "Foreground"
-msgstr "Знаци"
+msgid "Main text"
+msgstr "Основен текст"
 
-msgid "foreground"
-msgstr "знаци"
+msgid "choose main text color"
+msgstr "избор на цвета на основен текст"
 
-msgid "Diff: old lines"
-msgstr "Разлика: стари редове"
+msgid "Selected text background"
+msgstr "Фон на избран текст"
 
-msgid "diff old lines"
-msgstr "разлика, стари редове"
+msgid "choose background color of selected text"
+msgstr "избор на цвета на фона на избран текст"
 
-msgid "Diff: old lines bg"
-msgstr "Разлика: фон на стари редове"
+msgid "Link text"
+msgstr "Текст с връзка"
 
-msgid "diff old lines bg"
-msgstr "разлика, фон на стари редове"
+msgid "choose color of link text"
+msgstr "избор на цвета на текст с връзка"
 
-msgid "Diff: new lines"
-msgstr "Разлика: нови редове"
+msgid "Old line text"
+msgstr "Цвят на стар текст"
 
-msgid "diff new lines"
-msgstr "разлика, нови редове"
+msgid "choose text color of old lines"
+msgstr "избор на цвета на стар текст"
 
-msgid "Diff: new lines bg"
-msgstr "Разлика: фон на нови редове"
+msgid "Old line background"
+msgstr "Фон на стар текст"
 
-msgid "diff new lines bg"
-msgstr "разлика, фон на нови редове"
+msgid "choose background color of old lines"
+msgstr "избор на цвета на фона на стар текст"
 
-msgid "Diff: hunk header"
-msgstr "Разлика: начало на парче"
+msgid "New line text"
+msgstr "Цвят на нов текст"
 
-msgid "diff hunk header"
-msgstr "разлика, начало на парче"
+msgid "choose text color of new lines"
+msgstr "избор на цвета на нов текст"
 
-msgid "Marked line bg"
-msgstr "Фон на отбелязан ред"
+msgid "New line background"
+msgstr "Фон на нов текст"
 
-msgid "marked line background"
-msgstr "фон на отбелязан ред"
+msgid "choose background color of new lines"
+msgstr "избор на цвета на фона на стар текст"
 
-msgid "Select bg"
-msgstr "Избор на фон"
+msgid "Hunk header text"
+msgstr "Цвят на заглавие на парче"
 
-msgid "Link"
-msgstr "Връзка"
+msgid "choose text color of hunk headers"
+msgstr "избор на цвета на заглавие на парче"
 
-msgid "link"
-msgstr "връзка"
+msgid "Marked line background"
+msgstr "Фон на отбелязан текст"
+
+msgid "choose background color of marked lines"
+msgstr "избор на цвета на отбелязан текст"
 
 msgid "Fonts: press to choose"
 msgstr "Шрифтове: избира се с натискане"
@@ -1103,10 +1106,6 @@ msgstr "Шрифтове"
 
 msgid "Gitk: select theme definition"
 msgstr "Gitk: избор на тема"
-
-#, tcl-format
-msgid "Gitk: choose color for %s"
-msgstr "Gitk: избор на цвят на „%s“"
 
 msgid "Cannot find a git repository here."
 msgstr "Тук липсва хранилище на Git."
