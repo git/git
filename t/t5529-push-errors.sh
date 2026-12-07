@@ -94,4 +94,11 @@ test_expect_success 'detect ambiguous refs early' '
 	test_cmp expect rp-ran
 '
 
+test_expect_success 'slash-slip advice quotes remote and ref metacharacters' '
+	git remote add "weird&remote" remote.git &&
+	test_when_finished "git remote remove \"weird&remote\"" &&
+	test_must_fail git push "weird&remote/feat-&-test" 2>stderr &&
+	test_grep -F "hint: Did you mean to use: git push ${SQ}weird&remote${SQ} ${SQ}feat-&-test${SQ}?" stderr
+'
+
 test_done
