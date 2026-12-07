@@ -50,7 +50,7 @@ test_expect_success 'setup' '
 '
 
 test_expect_success "don't write midx with no packs" '
-	test_must_fail git multi-pack-index --object-dir=. write &&
+	test_must_fail git multi-pack-index write --object-dir=. &&
 	test_path_is_missing pack/multi-pack-index
 '
 
@@ -122,13 +122,13 @@ test_expect_success 'write midx with one v1 pack' '
 	pack=$(git pack-objects --index-version=1 $objdir/pack/test <obj-list) &&
 	test_when_finished rm $objdir/pack/test-$pack.pack \
 		$objdir/pack/test-$pack.idx $objdir/pack/multi-pack-index &&
-	git multi-pack-index --object-dir=$objdir write &&
+	git multi-pack-index write --object-dir=$objdir &&
 	midx_read_expect 1 18 4 $objdir
 '
 
 test_expect_success 'write midx with one v2 pack' '
 	git pack-objects --index-version=2,0x40 $objdir/pack/test <obj-list &&
-	git multi-pack-index --object-dir=$objdir write &&
+	git multi-pack-index write --object-dir=$objdir &&
 	midx_read_expect 1 18 4 $objdir
 '
 
@@ -158,7 +158,7 @@ test_expect_success 'add more objects' '
 
 test_expect_success 'write midx with two packs' '
 	git pack-objects --index-version=1 $objdir/pack/test-2 <obj-list &&
-	git multi-pack-index --object-dir=$objdir write &&
+	git multi-pack-index write --object-dir=$objdir &&
 	midx_read_expect 2 34 4 $objdir
 '
 
@@ -192,17 +192,17 @@ test_expect_success 'write with no objects and preferred pack' '
 '
 
 test_expect_success 'write progress off for redirected stderr' '
-	git multi-pack-index --object-dir=$objdir write 2>err &&
+	git multi-pack-index write --object-dir=$objdir 2>err &&
 	test_line_count = 0 err
 '
 
 test_expect_success 'write force progress on for stderr' '
-	GIT_PROGRESS_DELAY=0 git multi-pack-index --object-dir=$objdir write --progress 2>err &&
+	GIT_PROGRESS_DELAY=0 git multi-pack-index write --object-dir=$objdir --progress 2>err &&
 	test_file_not_empty err
 '
 
 test_expect_success 'write with the --no-progress option' '
-	GIT_PROGRESS_DELAY=0 git multi-pack-index --object-dir=$objdir write --no-progress 2>err &&
+	GIT_PROGRESS_DELAY=0 git multi-pack-index write --object-dir=$objdir --no-progress 2>err &&
 	test_line_count = 0 err
 '
 
@@ -218,7 +218,7 @@ test_expect_success 'add more packs' '
 compare_results_with_midx "mixed mode (two packs + extra)"
 
 test_expect_success 'write midx with twelve packs' '
-	git multi-pack-index --object-dir=$objdir write &&
+	git multi-pack-index write --object-dir=$objdir &&
 	midx_read_expect 12 74 4 $objdir
 '
 
@@ -242,7 +242,7 @@ test_expect_success 'multi-pack-index *.rev cleanup with --object-dir' '
 
 	(
 		cd alternate &&
-		git multi-pack-index --object-dir ../repo/.git/objects write
+		git multi-pack-index write --object-dir ../repo/.git/objects
 	) &&
 
 	# writing a midx in "repo" should not remove the .rev file in the
@@ -312,8 +312,8 @@ test_expect_success 'midx picks objects from preferred pack' '
 		EOF
 		) &&
 
-		git multi-pack-index --object-dir=objects \
-			write --preferred-pack=test-BC-$bc.idx 2>err &&
+		git multi-pack-index write --object-dir=objects \
+			--preferred-pack=test-BC-$bc.idx 2>err &&
 		test_must_be_empty err &&
 
 		test-tool read-midx --show-objects objects >out &&
@@ -611,17 +611,17 @@ test_expect_success 'verify packnames out of order (v1)' '
 '
 
 test_expect_success 'repack progress off for redirected stderr' '
-	GIT_PROGRESS_DELAY=0 git multi-pack-index --object-dir=$objdir repack 2>err &&
+	GIT_PROGRESS_DELAY=0 git multi-pack-index repack --object-dir=$objdir 2>err &&
 	test_line_count = 0 err
 '
 
 test_expect_success 'repack force progress on for stderr' '
-	GIT_PROGRESS_DELAY=0 git multi-pack-index --object-dir=$objdir repack --progress 2>err &&
+	GIT_PROGRESS_DELAY=0 git multi-pack-index repack --object-dir=$objdir --progress 2>err &&
 	test_file_not_empty err
 '
 
 test_expect_success 'repack with the --no-progress option' '
-	GIT_PROGRESS_DELAY=0 git multi-pack-index --object-dir=$objdir repack --no-progress 2>err &&
+	GIT_PROGRESS_DELAY=0 git multi-pack-index repack --object-dir=$objdir --no-progress 2>err &&
 	test_line_count = 0 err
 '
 
@@ -730,7 +730,7 @@ test_expect_success 'force some 64-bit offsets with pack-objects' '
 	(
 		cd repo64 &&
 		( cd ../objects64 && pwd ) >.git/objects/info/alternates &&
-		midx64=$(git multi-pack-index --object-dir=../objects64 write)
+		midx64=$(git multi-pack-index write --object-dir=../objects64)
 	) &&
 	midx_read_expect 1 63 5 "$(pwd)/objects64" " large-offsets"
 '
@@ -1296,7 +1296,7 @@ test_expect_success PERL_TEST_HELPERS 'reader bounds-checks large offset table' 
 	(
 		cd repo &&
 		(cd ../objects64 && pwd) >.git/objects/info/alternates &&
-		git multi-pack-index --object-dir=../objects64 write &&
+		git multi-pack-index write --object-dir=../objects64 &&
 		midx=../objects64/pack/multi-pack-index &&
 		corrupt_chunk_file $midx LOFF clear &&
 		# using only %(objectsize) is important here; see the commit
