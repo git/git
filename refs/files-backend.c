@@ -2198,13 +2198,17 @@ static int create_ref_symlink(struct ref_lock *lock, const char *target)
 static int create_symref_lock(struct ref_lock *lock, const char *target,
 			      struct strbuf *err)
 {
-	if (!fdopen_lock_file(&lock->lk, "w")) {
+	FILE *fp = fdopen_lock_file(&lock->lk, "w");
+
+	if (!fp) {
 		strbuf_addf(err, "unable to fdopen %s: %s",
 			     get_lock_file_path(&lock->lk), strerror(errno));
 		return -1;
 	}
 
-	if (fprintf(get_lock_file_fp(&lock->lk), "ref: %s\n", target) < 0) {
+	if (fprintf(fp, "ref: %s\n", target) < 0 ||
+	    fflush(fp) ||
+	    fsync_component(FSYNC_COMPONENT_REFERENCE, fileno(fp)) < 0) {
 		strbuf_addf(err, "unable to write to %s: %s",
 			     get_lock_file_path(&lock->lk), strerror(errno));
 		return -1;
