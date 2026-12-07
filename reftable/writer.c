@@ -775,15 +775,15 @@ int reftable_writer_close(struct reftable_writer *w)
 	reftable_put_be32(p, crc32(0, footer, p - footer));
 	p += 4;
 
+	err = padded_write(w, footer, footer_size(writer_version(w)), 0);
+	if (err < 0)
+		goto done;
+
 	err = w->flush(w->write_arg);
 	if (err < 0) {
 		err = REFTABLE_IO_ERROR;
 		goto done;
 	}
-
-	err = padded_write(w, footer, footer_size(writer_version(w)), 0);
-	if (err < 0)
-		goto done;
 
 	if (empty_table) {
 		err = REFTABLE_EMPTY_TABLE_ERROR;
