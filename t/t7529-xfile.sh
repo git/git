@@ -4,13 +4,21 @@ test_description='native XFile registrations, Git isolation and working tree pro
 
 . ./test-lib.sh
 
-test_expect_success !MINGW 'builtin dispatch and empty json list without identity' '
+# HOME points at the trash directory, but on macOS it does not isolate the
+# login Keychain. This ordinary regression must only create local fixtures.
+sane_unset XFILE_HOME XFILE_UNLOCK_FILE XFILE_VAULT_DIR
+XFILE_UNLOCK_BACKEND=file
+export XFILE_UNLOCK_BACKEND
+
+test_expect_success !MINGW 'builtin dispatch and first local listing' '
 	git --list-cmds=builtins >builtins &&
 	test_grep "^xfile$" builtins &&
 	git init r &&
 	echo "[]" >expect &&
 	git -C r xfile list --json >actual &&
-	test_cmp expect actual
+	test_cmp expect actual &&
+	test_path_is_file "$HOME/.local/state/git-xfile/identity" &&
+	test_path_is_file "$HOME/.xfile-device-unlock"
 '
 
 test_expect_success !MINGW 'private local entry does not affect any Git ref or object' '
@@ -106,8 +114,10 @@ test_expect_success !MINGW 'subdirectory argument resolves from caller and track
 test_expect_success !MINGW 'auditing an unused checkout is read-only' '
 	git init audit-empty &&
 	echo "[]" >want &&
-	git -C audit-empty xfile--service audit --json >actual &&
+	XFILE_HOME="$TRASH_DIRECTORY/audit-unused-state" \
+		git -C audit-empty xfile--service audit --json >actual &&
 	test_cmp want actual &&
+	test_path_is_missing "$TRASH_DIRECTORY/audit-unused-state" &&
 	test_path_is_missing audit-empty/.git/xfile-instance
 '
 

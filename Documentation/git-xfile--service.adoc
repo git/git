@@ -21,14 +21,16 @@ git xfile--service protect release -- <path>
 
 DESCRIPTION
 -----------
-Use an absolute, private local XFILE_HOME outside the worktree and a
-separate XFILE_UNLOCK_FILE containing exactly 32 random bytes, mode 0600.
-The unlock key itself must never appear in command arguments or Git
-configuration. Back up both the key and protected identity. Losing them
-can make the vault unreadable.
+The first local XFile command prepares the current OS account's device
+identity, private state directory and unlock backend. For local use, run
+`git xfile list --json` in a working tree. Use `identity show` to get the
+device public key when needed. In a fresh account, `identity show` can
+also be the first command, including outside a repository.
+`identity init` is still available for explicit provisioning. Repeated
+initialization preserves the identity.
 
-Initialize once, exchange public keys via an independent trusted channel,
-and import a local, owner-only profile. Run the foreground peer in the
+For cross-device use, exchange and verify public keys via an independent
+trusted channel and import a local, owner-only profile. Run the foreground peer in the
 associated checkout to serve. Stop it with the terminal interrupt.
 A source path is shared only after a per-item grant.
 Use protect release after withdrawing an entry when you intend to allow
@@ -63,12 +65,23 @@ vault and checkout to be on the same filesystem for atomic replacement.
 
 LOCAL AUDIT AND KEY BACKENDS
 ---------------------------
-The default file backend reads a separate 32-byte recovery secret from
-XFILE_UNLOCK_FILE. On macOS an explicit XFILE_UNLOCK_BACKEND=keychain
-selects a generic password item in the local user keychain. Use the
-keychain import subcommand to provision the keychain for a device already
-initialized using the file backend. If macOS denies access the operation
-stops. Keep your protected recovery file separately.
+The default state directory is `$HOME/.local/state/git-xfile` (mode
+0700). Linux creates `$HOME/.xfile-device-unlock` with 32 random bytes
+and mode 0600. A fresh macOS installation uses the user Keychain.
+An existing Keychain enrollment is reused. A dev.2 file-backed device
+using the default file path can keep that file on macOS as well.
+
+To keep a custom dev.2 installation, supply its original `XFILE_HOME`
+and, for file-backed use, its original `XFILE_UNLOCK_FILE`. Both paths
+must be absolute, private and outside the worktree. Keep the unlock
+file separate from the state directory and vault. `XFILE_UNLOCK_BACKEND`
+can explicitly select `file` or, on supported macOS builds, `keychain`.
+Use `keychain import` with the original file to enroll an existing
+file-backed identity in the Keychain. A locked or unavailable enrolled
+Keychain, an invalid file, or missing original unlock material for an
+existing identity requires recovery. Restore access to the original key
+and retry. Keep a protected backup of both the unlock material and the
+encrypted state.
 
 The audit subcommand reads up to 256 encrypted local lifecycle events.
 The JSON output contains the local path, version, sequence, operation and

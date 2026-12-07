@@ -173,55 +173,104 @@ static int binding(struct repository *r, const struct xv_ctx *ctx, int network)
 	return local_record(r, "xfile-binding", network, digest, stored);
 }
 
+/* Check all effective locations before creating even the first credential.
+ * An external vault never makes it safe to put the identity in a checkout. */
+static int overlaps_dir(const char *a, const char *b)
+{
+	return same_or_below(a, b) || same_or_below(b, a);
+}
+
+static int device_paths(struct repository *r, struct strbuf *store)
+{
+	char home[XV_PATH], key[XV_PATH];
+	const char *custom = getenv("XFILE_VAULT_DIR");
+	struct strbuf state = STRBUF_INIT, vault = STRBUF_INIT, unlock = STRBUF_INIT;
+	struct strbuf boundary = STRBUF_INIT;
+	const char *paths[3];
+	size_t i;
+	int rc = 4;
+
+	if (xp_state_path(home) || xp_file_path(key))
+		goto done;
+	strbuf_addstr(store, custom && *custom ? custom : home);
+	if (!is_absolute_path(store->buf) ||
+	    !strbuf_realpath_forgiving(&vault, store->buf, 0) ||
+	    !strbuf_realpath_forgiving(&state, home, 0))
+		goto done;
+	if (*key && (!strbuf_realpath_forgiving(&unlock, key, 0) ||
+		     overlaps_dir(unlock.buf, state.buf) ||
+		     overlaps_dir(unlock.buf, vault.buf)))
+		goto done;
+	if (r) {
+		paths[0] = repo_get_git_dir(r);
+		paths[1] = repo_get_common_dir(r);
+		paths[2] = repo_get_work_tree(r);
+		for (i = 0; i < ARRAY_SIZE(paths); i++) {
+			if (!paths[i])
+				continue;
+			if (!strbuf_realpath(&boundary, paths[i], 0) ||
+			    overlaps_dir(state.buf, boundary.buf) ||
+			    overlaps_dir(vault.buf, boundary.buf) ||
+			    (*key && overlaps_dir(unlock.buf, boundary.buf)))
+				goto done;
+		}
+	}
+	rc = 0;
+done:
+	strbuf_release(&boundary);
+	strbuf_release(&state);
+	strbuf_release(&vault);
+	strbuf_release(&unlock);
+	return rc;
+}
+
+static int prepare_device(struct repository *r, int legacy_local)
+{
+	unsigned char instance[32];
+	int rc = r ? local_record(r, "xfile-instance", 0, NULL, instance) : 5;
+
+	if (rc && rc != 5)
+		return rc;
+	/* A used checkout can outlive a separately mounted identity directory. */
+	if (!rc) {
+		rc = xp_bootstrap(0);
+		if (rc == 4 && legacy_local)
+			rc = xp_legacy_local();
+		return rc;
+	}
+	return xp_bootstrap(1);
+}
+
 /* Address a worktree by its local absolute path; bind the network identity
  * separately using the locally imported project profile. */
 static int context(struct repository *r, struct xv_ctx *ctx, struct strbuf *store,
-		   struct strbuf *root, int create)
+		   struct strbuf *root, int create, int legacy_local)
 {
-	struct strbuf canon = STRBUF_INIT, gitdir = STRBUF_INIT, unlock = STRBUF_INIT;
 	unsigned char digest[32], instance[32];
 	struct xf_sha256_ctx hash;
-	const char *custom = getenv("XFILE_VAULT_DIR");
-	const char *state = getenv("XFILE_HOME"), *home = getenv("HOME");
-	const char *key = getenv("XFILE_UNLOCK_FILE");
-	int rc = 4;
+	int rc;
 	size_t i;
+
 	if (!r || !r->gitdir || !repo_get_work_tree(r) ||
 	    !strbuf_realpath(root, repo_get_work_tree(r), 0))
 		return 2;
-	if (custom && *custom)
-		strbuf_addstr(store, custom);
-	else if (state && *state)
-		strbuf_addstr(store, state);
-	else if (home && *home)
-		strbuf_addf(store, "%s/.local/state/git-xfile", home);
-	else
-		return 4;
-	if (!is_absolute_path(store->buf) ||
-	    !strbuf_realpath_forgiving(&canon, store->buf, 0) ||
-	    !strbuf_realpath(&gitdir, repo_get_common_dir(r), 0) ||
-	    same_or_below(canon.buf, root->buf) ||
-	    same_or_below(root->buf, canon.buf) ||
-	    same_or_below(canon.buf, gitdir.buf))
-		goto done;
-	if (key && (!strbuf_realpath(&unlock, key, 0) ||
-		    same_or_below(unlock.buf, root->buf) || same_or_below(unlock.buf, gitdir.buf) ||
-		    same_or_below(unlock.buf, canon.buf)))
-		goto done;
-	if (create && safe_create_leading_directories_no_share(store->buf) < 0) {
-		rc = 7;
-		goto done;
-	}
+	rc = device_paths(r, store);
+	if (!rc)
+		rc = prepare_device(r, legacy_local);
+	if (rc)
+		return rc;
+	if (create && safe_create_leading_directories_no_share(store->buf) < 0)
+		return 7;
 	rc = owned_dir(store->buf, create);
 	if (rc)
-		goto done;
+		return rc;
 	strbuf_addstr(store, "/trees");
 	rc = owned_dir(store->buf, create);
 	if (rc)
-		goto done;
+		return rc;
 	rc = local_record(r, "xfile-instance", create, NULL, instance);
 	if (rc)
-		goto done;
+		return rc;
 	xf_sha256_init(&hash);
 	xf_sha256_update(&hash, instance, sizeof(instance));
 	xf_sha256_update(&hash, root->buf, root->len);
@@ -231,15 +280,10 @@ static int context(struct repository *r, struct xv_ctx *ctx, struct strbuf *stor
 		strbuf_addf(store, "%02x", digest[i]);
 	rc = owned_dir(store->buf, create);
 	if (rc)
-		goto done;
+		return rc;
 	ctx->store = store->buf;
 	ctx->root = root->buf;
-	rc = xp_wrap(ctx->wrap);
-done:
-	strbuf_release(&canon);
-	strbuf_release(&gitdir);
-	strbuf_release(&unlock);
-	return rc;
+	return xp_wrap(ctx->wrap);
 }
 
 static char *item_path(const char *prefix, const char *s, int stored)
@@ -580,7 +624,7 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	int rc;
 #endif
 	if (argc == 2 && !strcmp(argv[1], "--version")) {
-		puts("git xfile 1.4-dev.2");
+		puts("git xfile 1.4-dev.3");
 		return 0;
 	}
 	if (argc <= 1 || (argc == 2 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help-all")))) {
@@ -595,7 +639,8 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		return report_result(rc);
 	if (o.path && !(path = item_path(prefix, o.path, !strcmp(argv[1], "del"))))
 		return report_result(2);
-	rc = context(repo, &ctx, &store, &root, strcmp(argv[1], "list") || o.available);
+	rc = context(repo, &ctx, &store, &root, strcmp(argv[1], "list") || o.available,
+		     !o.available && !o.recipients && !o.delegates && strcmp(argv[1], "clone"));
 	if (!rc && (o.available || !strcmp(argv[1], "clone") || !strcmp(argv[1], "add")))
 		rc = binding(repo, &ctx, o.available || o.recipients || o.delegates || !strcmp(argv[1], "clone"));
 	if (rc == 5 && !strcmp(argv[1], "list") && !o.available) {
@@ -629,11 +674,40 @@ int cmd_xfile_service(int argc, const char **argv, const char *prefix, struct re
 	if (argc == 4 && !strcmp(argv[1], "run") && !strcmp(argv[2], "--role=relay") &&
 	    starts_with(argv[3], "--listen="))
 		return report_result(xp_relay_run(argv[3] + 9));
-	if (strcmp(argv[1], "run") && strcmp(argv[1], "gc") && strcmp(argv[1], "protect") && strcmp(argv[1], "audit"))
-		return report_result(xp_service(NULL, argc - 1, argv + 1));
-	if (!strcmp(argv[1], "audit") && !(argc == 2 || (argc == 3 && !strcmp(argv[2], "--json"))))
-		return report_result(2);
-	rc = context(repo, &ctx, &store, &root, strcmp(argv[1], "audit"));
+	if (strcmp(argv[1], "run") && strcmp(argv[1], "gc") &&
+	    strcmp(argv[1], "protect") && strcmp(argv[1], "audit")) {
+		const char *show[] = { "identity", "show" };
+		int ident = argc == 3 && !strcmp(argv[1], "identity") &&
+			(!strcmp(argv[2], "init") || !strcmp(argv[2], "show"));
+		int config = argc == 5 && !strcmp(argv[1], "config") &&
+			(!strcmp(argv[2], "check") || !strcmp(argv[2], "import")) &&
+			!strcmp(argv[3], "--file");
+		int import_key = argc == 3 && !strcmp(argv[1], "keychain") &&
+			!strcmp(argv[2], "import");
+
+		if (!ident && !config && !import_key)
+			return report_result(2);
+		rc = device_paths(repo, &store);
+		if (!rc && !import_key)
+			rc = prepare_device(repo, 0);
+		if (!rc)
+			rc = ident ? xp_service(NULL, ARRAY_SIZE(show), show) :
+				xp_service(NULL, argc - 1, argv + 1);
+		goto done;
+	}
+	if (!strcmp(argv[1], "audit")) {
+		unsigned char instance[32];
+
+		if (!(argc == 2 || (argc == 3 && !strcmp(argv[2], "--json"))) ||
+		    !repo || !repo_get_work_tree(repo))
+			return report_result(2);
+		/* There can be no audit events before the first registration. */
+		rc = local_record(repo, "xfile-instance", 0, NULL, instance);
+		if (!rc)
+			rc = context(repo, &ctx, &store, &root, 0, 1);
+	} else {
+		rc = context(repo, &ctx, &store, &root, 1, strcmp(argv[1], "run"));
+	}
 	if (rc == 5 && !strcmp(argv[1], "audit")) {
 		if (argc == 3)
 			puts("[]");

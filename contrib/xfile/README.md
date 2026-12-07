@@ -17,9 +17,24 @@ make prefix="$prefix" RUNTIME_PREFIX=YesPlease install
 
 只具备 C 工具链时，可在两条 make 命令上同时加 NO_RUST=YesPlease，缺少 msgfmt 时可同时加 NO_GETTEXT=YesPlease。两项属于此版上游 Git 的构建选择。在 macOS 上使用 Apple Command Line Tools、Git INSTALL 所列系统依赖及独立前缀。终端和 IDE 分别选择安装前缀内的 Git。恢复原版本时切回原 Git 的绝对路径，保留钥匙、工作文件及 XFile 保险库。
 
+## 安装后首次使用
+
+安装支持 XFile 的 Git 后，在现有项目的工作树中直接执行下面的命令。将 `xfdoc` 替换为实际存在、尚未被 Git 跟踪的文件或目录。
+
+```sh
+git xfile list --json
+git xfile add --local-only -- xfdoc
+git xfile list --json
+git check-ignore -v -- xfdoc/
+```
+
+在全新工作树中，第一次列举输出 `[]`。首个 XFile 操作按当前操作系统账号自动准备身份。Linux 和 macOS 都沿用 `~/.local/state/git-xfile`（0700）。Linux 自动生成 32 字节随机解锁材料，保存在 `~/.xfile-device-unlock`（0600）。全新 macOS 设备使用登录用户的钥匙串。全程无需修改 Shell 配置。每个账号在首次运行 XFile 时获得自己的身份，因此管理员可以在制作 Docker 镜像时仅安装程序。需要与其他设备配对时运行 `git xfile--service identity show` 获取公钥。
+
+从 dev.2 升级时保留原状态目录、解锁材料和保险库。使用上述标准路径时可以直接使用新版；自定义过路径的设备继续提供原有覆盖设置。用 `identity show` 核对升级前后的公钥，再用 `git xfile list --json` 核对既有登记。旧身份的解锁材料缺失或钥匙串拒绝访问时，恢复原文件或解锁原钥匙串再重试。
+
 ## 配对和使用
 
-在两台设备上分别初始化身份，交换和核对公钥，然后导入本机私有配置。下列命令假设 A 已配对 B，B 信任 A。配对文件、32 字节解锁文件、逐条授权和各网络模式的完整示例见[配对与点对点传输](配对与点对点传输.md)。
+在两台设备上分别查询本机公钥，交换和核对公钥，然后导入本机私有配对文件。下列命令假设 A 已配对 B，B 信任 A。逐条授权和各网络模式的完整示例见[配对与点对点传输](配对与点对点传输.md)。
 
 ```sh
 # A 的工作树。先从 Git 的跟踪状态和历史确认资料的原有可见范围。
@@ -38,7 +53,7 @@ git xfile list --json
 
 owner 撤销后阻止后续授权。已经解封的明文由接收者掌握。del、clean 和 gc 的权限不同，前两者解除登记并保留工作文件，gc 回收无引用和过期数据。已登记路径和普通源码的暂存、清理及检出保护见测试脚本。先前提交过的 212 MiB STEP 仍位于原有 Git 历史中，忽略只能保护后续使用。
 
-首次原子恢复需要保险库和目标目录位于同一个文件系统。对于外置项目盘，可在项目树外创建权限 0700 的私有目录并导出 XFILE_VAULT_DIR 指向它。XFILE_HOME 仍指向本机身份目录，XFILE_UNLOCK_FILE 放在工作树和保险库之外。发布端和接收端分别保管自己的解锁文件。
+首次原子恢复需要保险库和目标目录位于同一个文件系统。对于外置项目盘，可在项目树外创建权限 0700 的私有目录并导出 XFILE_VAULT_DIR 指向它。本机身份目录仍使用原路径。采用文件后端时，将解锁文件放在工作树和保险库之外。发布端和接收端分别保管自己的解锁材料。
 
 ## 中继与显式自动领取
 

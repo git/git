@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "failed at line %d: %s\n", __LINE__, #c); exit(1); } } while (0)
@@ -56,6 +57,55 @@ static void path_for(char *path, size_t cap, const char *cwd, const char *name)
 	int n = snprintf(path,cap,"%s/%s",cwd,name);
 	CHECK(n>0 && (size_t)n<cap);
 }
+
+static void use_test_account(const char *cwd, const char *name, char unlock[XV_PATH])
+{
+	char user_home[XV_PATH];
+
+	path_for(user_home, sizeof(user_home), cwd, name);
+	CHECK(!mkdir(user_home, 0700) && !setenv("HOME", user_home, 1));
+	CHECK(!unsetenv("XFILE_HOME") && !unsetenv("XFILE_UNLOCK_BACKEND") &&
+	      !unsetenv("XFILE_UNLOCK_FILE"));
+	path_for(unlock, XV_PATH, user_home, ".xfile-device-unlock");
+}
+
+static void test_default_backends(const char *cwd)
+{
+	unsigned char raw[32], first[32], current[32];
+	char unlock[XV_PATH];
+	int creates = add_calls;
+	int reads;
+
+	use_test_account(cwd, "auto-keychain", unlock);
+	CHECK(!xp_bootstrap(1) && add_calls == creates + 1);
+	CHECK(access(unlock, F_OK) < 0 && !xp_load_secret(first));
+	CHECK(!xp_bootstrap(1) && add_calls == creates + 1);
+
+	/* Even a matching recovery file cannot bypass a denied Keychain read. */
+	private_file(unlock, entries[nentries - 1].key);
+	blocked = 1;
+	CHECK(xp_bootstrap(1) == 4 && xp_load_secret(current) == 4);
+	blocked = 0;
+	CHECK(!xp_bootstrap(1) && !xp_load_secret(current));
+	CHECK(!memcmp(first, current, sizeof(first)) && add_calls == creates + 1);
+
+	/* A dev.2 identity with the standard file path needs no exports. */
+	use_test_account(cwd, "legacy-file", unlock);
+	CHECK(!xf_random(raw, sizeof(raw)));
+	private_file(unlock, raw);
+	reads = read_calls;
+	CHECK(!setenv("XFILE_UNLOCK_BACKEND", "file", 1));
+	CHECK(!setenv("XFILE_UNLOCK_FILE", unlock, 1));
+	CHECK(!xp_ident(1) && !xp_load_secret(first));
+	CHECK(!unsetenv("XFILE_UNLOCK_FILE") && !unsetenv("XFILE_UNLOCK_BACKEND"));
+	CHECK(!xp_bootstrap(1) && !xp_load_secret(current));
+	CHECK(!memcmp(first, current, sizeof(first)));
+	CHECK(add_calls == creates + 1 && read_calls == reads);
+
+	CHECK(!unlink(unlock) && xp_bootstrap(1) == 4);
+	CHECK(access(unlock, F_OK) < 0 && add_calls == creates + 1);
+}
+
 int main(void)
 {
 	unsigned char raw[32], wrong[32], old_secret[32], current[32];
@@ -94,6 +144,7 @@ int main(void)
 	CHECK(add_calls==creates+1);
 	CHECK(!xp_ident(1) && add_calls==creates+1);
 	CHECK(!setenv("XFILE_UNLOCK_BACKEND","bad-backend",1) && xp_wrap(current)==4);
-	puts("PASS file-only default, explicit migration, immutable existing identity, locked/missing OS item, recovery, new Keychain-only device");
+	test_default_backends(cwd);
+	puts("PASS automatic Keychain, legacy file reuse, migration, stable identity, locked/missing key and recovery");
 	return 0;
 }

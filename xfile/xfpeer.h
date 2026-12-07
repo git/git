@@ -3,6 +3,10 @@
 #include "xfvault.h"
 int xp_gc_parts(const struct xv_ctx *, int discard_all);
 void xp_hex(const unsigned char *, size_t, char *);
+int xp_state_path(char out[XV_PATH]);
+int xp_file_path(char out[XV_PATH]);
+int xp_bootstrap(int allow_new);
+int xp_legacy_local(void);
 int xp_wrap(unsigned char out[32]);
 int xp_peer_key(const char *alias, unsigned char out[32]);
 int xp_check_root(const char *root);

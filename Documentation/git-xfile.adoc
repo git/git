@@ -23,6 +23,31 @@ can read that item. Pairing alone grants no item access. Permissions are
 bound to full device public keys. Ordinary Git operations continue to use
 the configured Git remote.
 
+FIRST USE
+---------
+Install the XFile-enabled Git and run these commands in an existing
+working tree, using a file or directory that Git has not tracked:
+
+------------
+git xfile list --json
+git xfile add --local-only -- xfdoc
+git xfile list --json
+------------
+
+On first use, even for a local listing, XFile prepares a private device
+identity for the current OS account. A new account sees `[]` for the first
+listing. XFile uses `$HOME/.local/state/git-xfile` (mode 0700) on Linux
+and macOS. On Linux it creates a separate 32-byte unlock file at
+`$HOME/.xfile-device-unlock` (mode 0600). On a fresh macOS account it
+uses the user's Keychain. An existing dev.2 installation using the
+standard file or Keychain can keep its identity. Continue to supply
+the original overrides for a custom installation.
+
+Installation and packaging do not enroll the installer or bake secrets
+into an image. No shell setup is required. To read the public key, run
+`git xfile--service identity show`. Sharing with another device requires
+an explicit local pairing profile and an item grant.
+
 COMMANDS
 --------
 add::

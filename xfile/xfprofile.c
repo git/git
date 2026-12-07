@@ -1,3 +1,6 @@
+#ifndef _GNU_SOURCE
+# define _GNU_SOURCE
+#endif
 #ifndef _POSIX_C_SOURCE
 # define _POSIX_C_SOURCE 200809L
 #endif
@@ -11,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/file.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
@@ -18,6 +22,9 @@
 #include <limits.h>
 #include <sys/un.h>
 #include <arpa/inet.h>
+#ifdef __linux__
+# include <sys/syscall.h>
+#endif
 #define CFG_LIMIT (96 * 1024)
 
 static int private_fd(int fd, int directory)
@@ -26,65 +33,109 @@ static int private_fd(int fd, int directory)
 	return fd >= 0 && !fstat(fd, &sb) && sb.st_uid == geteuid() &&
 	       !(sb.st_mode & 077) && (directory ? S_ISDIR(sb.st_mode) : (S_ISREG(sb.st_mode) && sb.st_nlink == 1));
 }
-int xp_home(char out[XV_PATH])
+/* Use the same state location as dev.2, including on macOS. Path queries
+ * do not create anything: the Git entry points check worktree containment
+ * before the first device or vault write. */
+static int user_path(char out[XV_PATH], const char *override, const char *suffix)
 {
-	const char *p = getenv("XFILE_HOME"), *home = getenv("HOME");
-	char resolved[XV_PATH];
-	int fd, n;
-	if (p)
-		n = snprintf(out, XV_PATH, "%s", p);
-	else if (home && *home)
-		n = snprintf(out, XV_PATH, "%s/.local/state/git-xfile", home);
+	const char *base = getenv("HOME");
+	int n;
+	if (override)
+		n = snprintf(out, XV_PATH, "%s", override);
+	else if (base && base[0] == '/')
+		n = snprintf(out, XV_PATH, "%s/%s", base, suffix);
 	else
 		return 4;
-	if (n < 1 || n >= XV_PATH || out[0] != '/' || !realpath(out, resolved) ||
-	    strcmp(out, resolved))
+	return n > 1 && n < XV_PATH && out[0] == '/' ? 0 : 4;
+}
+
+int xp_state_path(char out[XV_PATH])
+{
+	return user_path(out, getenv("XFILE_HOME"), ".local/state/git-xfile");
+}
+
+int xp_home(char out[XV_PATH])
+{
+	char resolved[XV_PATH];
+	struct stat sb;
+	int fd, rc = 4;
+	if (xp_state_path(out) || !realpath(out, resolved) || strcmp(out, resolved))
 		return 4;
 	fd = open(out, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-	if (!private_fd(fd, 1)) {
-		if (fd >= 0)
-			close(fd);
-		return 4;
+	if (fd >= 0) {
+		if (!fstat(fd, &sb) && sb.st_uid == geteuid() && (sb.st_mode & 07777) == 0700)
+			rc = 0;
+		close(fd);
 	}
-	close(fd);
+	return rc;
+}
+
+/* Only use existing directories owned by this account and not writable by
+ * other users. Check the path before creating children through it. */
+static int safe_parent(const char *path)
+{
+	char real[XV_PATH];
+	struct stat sb;
+	return realpath(path, real) && !strcmp(path, real) && !lstat(path, &sb) &&
+	       S_ISDIR(sb.st_mode) && sb.st_uid == geteuid() && !(sb.st_mode & 022);
+}
+
+static int lock_directory(int dir)
+{
+	while (flock(dir, LOCK_EX))
+		if (errno != EINTR)
+			return -1;
 	return 0;
 }
-/* Initialize only explicit user state directories; ordinary list/read never
- * creates a profile, opens a listener or changes another checkout. */
+
+static int make_private_dir(char *path)
+{
+	char *leaf = strrchr(path, '/');
+	int parent, rc = 4;
+	if (!leaf || leaf == path || !leaf[1])
+		return 4;
+	*leaf = 0;
+	if (!safe_parent(path)) {
+		*leaf = '/';
+		return 4;
+	}
+	parent = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	*leaf++ = '/';
+	if (parent < 0)
+		return 4;
+	if (!lock_directory(parent)) {
+		if (!mkdirat(parent, leaf, 0700)) {
+			/* mkdir honors even a umask which removes owner bits. Only
+			 * adjust the new directory inside this trusted parent. */
+			if (!fchmodat(parent, leaf, 0700, 0) && !fsync(parent))
+				rc = 0;
+		} else if (errno == EEXIST && safe_parent(path)) {
+			rc = 0;
+		}
+	}
+	close(parent);
+	return rc;
+}
+
 static int init_home(void)
 {
-	const char *chosen = getenv("XFILE_HOME"), *base = getenv("HOME");
-	char path[XV_PATH], parent[XV_PATH], *slash;
-	int n;
-	if (chosen) {
-		if (chosen[0] != '/' || strlen(chosen) >= sizeof(path))
+	char path[XV_PATH], *slash;
+	const char *base = getenv("HOME");
+	if (!xp_home(path))
+		return 0;
+	if (xp_state_path(path))
+		return 4;
+	if (!getenv("XFILE_HOME")) {
+		if (!safe_parent(base))
 			return 4;
-		memcpy(path, chosen, strlen(chosen) + 1);
-	} else {
-		if (!base || base[0] != '/')
-			return 4;
-		n = snprintf(path, sizeof(path), "%s/.local/state/git-xfile", base);
-		if (n < 0 || n >= (int)sizeof(path))
-			return 4;
-		for (slash = path + strlen(base) + 1; (slash = strchr(slash, '/')) != NULL; slash++) {
-			struct stat sb;
+		for (slash = path + strlen(base) + 1; (slash = strchr(slash, '/')); slash++) {
 			*slash = 0;
-			if ((mkdir(path, 0700) && errno != EEXIST) || lstat(path, &sb) ||
-			    !S_ISDIR(sb.st_mode) || sb.st_uid != geteuid() || (sb.st_mode & 022))
+			if (make_private_dir(path))
 				return 4;
 			*slash = '/';
 		}
 	}
-	memcpy(parent, path, strlen(path) + 1);
-	slash = strrchr(parent, '/');
-	if (!slash || slash == parent || !slash[1])
-		return 4;
-	*slash = 0;
-	if (!realpath(parent, (char[XV_PATH]){ 0 }))
-		return 4;
-	if (mkdir(path, 0700) && errno != EEXIST)
-		return 4;
-	return xp_home(path);
+	return make_private_dir(path) || xp_home(path) ? 4 : 0;
 }
 static int in_tree(const char *path, const char *root)
 {
@@ -111,27 +162,65 @@ static int read_exact(int fd, unsigned char *out, size_t n)
 }
 enum wrap_backend { WRAP_FILE, WRAP_KEYCHAIN, WRAP_INVALID };
 
+static int presence(const char *path)
+{
+	struct stat sb;
+	if (!lstat(path, &sb))
+		return 1;
+	return errno == ENOENT ? 0 : -1;
+}
+
 static enum wrap_backend wrap_backend(void)
 {
 	const char *value = getenv("XFILE_UNLOCK_BACKEND");
-	if (!value || !strcmp(value, "file"))
+	char home[XV_PATH], path[XV_PATH];
+	int n, exists;
+	if (value) {
+		if (!strcmp(value, "file"))
+			return WRAP_FILE;
+		if (!strcmp(value, "keychain") && xk_supported())
+			return WRAP_KEYCHAIN;
+		return WRAP_INVALID;
+	}
+	if (getenv("XFILE_UNLOCK_FILE"))
 		return WRAP_FILE;
-	if (!strcmp(value, "keychain") && xk_supported())
-		return WRAP_KEYCHAIN;
-	return WRAP_INVALID;
+	if (xp_state_path(home))
+		return WRAP_INVALID;
+	n = snprintf(path, sizeof(path), "%s/keychain-id", home);
+	if (n < 0 || n >= (int)sizeof(path) || (exists = presence(path)) < 0)
+		return WRAP_INVALID;
+	if (exists)
+		return xk_supported() ? WRAP_KEYCHAIN : WRAP_INVALID;
+	if (!xk_supported())
+		return WRAP_FILE;
+	if (user_path(path, NULL, ".xfile-device-unlock") || (exists = presence(path)) < 0)
+		return WRAP_INVALID;
+	return exists ? WRAP_FILE : WRAP_KEYCHAIN;
 }
 
-/* Read only an exact-length file held privately by this account. */
+int xp_file_path(char out[XV_PATH])
+{
+	enum wrap_backend backend = wrap_backend();
+	const char *file = getenv("XFILE_UNLOCK_FILE");
+	out[0] = 0;
+	if (backend == WRAP_INVALID)
+		return 4;
+	if (backend == WRAP_KEYCHAIN && !file)
+		return 0;
+	return user_path(out, file, ".xfile-device-unlock");
+}
+
+/* Read only the complete, private, single-link file owned by this account. */
 static int raw_from_file(const char *home, unsigned char key[32])
 {
-	const char *path = getenv("XFILE_UNLOCK_FILE");
-	char canonical[XV_PATH];
+	char path[XV_PATH], canonical[XV_PATH];
+	struct stat sb;
 	int fd, rc = 4;
-	if (!path || path[0] != '/' || !realpath(path, canonical) ||
+	if (xp_file_path(path) || !*path || !realpath(path, canonical) ||
 	    strcmp(canonical, path) || in_tree(canonical, home))
 		return rc;
 	fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-	if (private_fd(fd, 0))
+	if (private_fd(fd, 0) && !fstat(fd, &sb) && (sb.st_mode & 07777) == 0600)
 		rc = read_exact(fd, key, 32);
 	if (fd >= 0)
 		close(fd);
@@ -189,30 +278,40 @@ static int write_all(int fd, const unsigned char *p, size_t n)
 	}
 	return 0;
 }
+/* Publish a complete, single-link inode without replacing a concurrently
+ * created destination. Linux and macOS keep that invariant even on a crash
+ * between publishing the file and cleaning up the temporary name. */
+static int publish_new(int dir, const char *tmp, const char *name)
+{
+#if defined(__linux__) && defined(SYS_renameat2)
+	return (int)syscall(SYS_renameat2, dir, tmp, dir, name, 1U /* RENAME_NOREPLACE */);
+#elif defined(__APPLE__)
+	return renameatx_np(dir, tmp, dir, name, RENAME_EXCL);
+#else
+	return linkat(dir, tmp, dir, name, 0);
+#endif
+}
+
 /* Directory is private, and installation is atomic. Initialization never
  * replaces an existing identity, including after concurrent initialization. */
-static int write_private(const char *name, const void *buf, size_t n, int replace)
+static int write_private_at(int dir, const char *name, const void *buf, size_t n, int replace)
 {
-	char home[XV_PATH], tmp[] = ".xfile-XXXXXXXXXXXXXXXX", hex[17];
+	const char *prefix = !strcmp(name, "identity") || !strcmp(name, "keychain-id") ?
+			     ".xfile-init-" : ".xfile-";
+	char tmp[32], hex[17];
 	unsigned char rnd[8];
-	int dir, fd, rc = 7;
-	if (xp_home(home) || xf_random(rnd, sizeof(rnd)))
+	int fd, rc = 7;
+	if (xf_random(rnd, sizeof(rnd)))
 		return 4;
 	xp_hex(rnd, sizeof(rnd), hex);
-	memcpy(tmp + 7, hex, 16);
-	dir = open(home, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
-	if (!private_fd(dir, 1)) {
-		if (dir >= 0)
-			close(dir);
-		return 4;
-	}
+	snprintf(tmp, sizeof(tmp), "%s%s", prefix, hex);
 	fd = openat(dir, tmp, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC | O_NOFOLLOW, 0600);
 	if (fd >= 0) {
-		int ok = !write_all(fd, buf, n) && !fsync(fd);
+		int ok = !fchmod(fd, 0600) && !write_all(fd, buf, n) && !fsync(fd);
 		if (close(fd))
 			ok = 0;
 		if (ok) {
-			int r = replace ? renameat(dir, tmp, dir, name) : linkat(dir, tmp, dir, name, 0);
+			int r = replace ? renameat(dir, tmp, dir, name) : publish_new(dir, tmp, name);
 			if (!r)
 				rc = 0;
 			else if (!replace && errno == EEXIST)
@@ -222,7 +321,20 @@ static int write_private(const char *name, const void *buf, size_t n, int replac
 		if (!rc && fsync(dir))
 			rc = 7;
 	}
-	close(dir);
+	return rc;
+}
+
+static int write_private(const char *name, const void *buf, size_t n, int replace)
+{
+	char home[XV_PATH];
+	int dir, rc = 4;
+	if (xp_home(home))
+		return 4;
+	dir = open(home, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+	if (private_fd(dir, 1))
+		rc = write_private_at(dir, name, buf, n, replace);
+	if (dir >= 0)
+		close(dir);
 	return rc;
 }
 static int read_local(const char *name)
@@ -270,6 +382,22 @@ static int account_name(int create, char account[33])
 	return rc;
 }
 
+/* A process can stop before publishing its first identity or Keychain ID.
+ * An unpublished temporary inode is not evidence of an established vault.
+ * Never discard unfamiliar files or follow a temporary entry's symlink. */
+static int init_temporary(int dir, const char *name)
+{
+	static const char prefix[] = ".xfile-init-";
+	struct stat sb;
+	const char *suffix;
+	if (strncmp(name, prefix, sizeof(prefix) - 1))
+		return 0;
+	suffix = name + sizeof(prefix) - 1;
+	return strlen(suffix) == 16 && strspn(suffix, "0123456789abcdef") == 16 &&
+	       !fstatat(dir, name, &sb, AT_SYMLINK_NOFOLLOW) && S_ISREG(sb.st_mode) &&
+	       sb.st_uid == geteuid() && !(sb.st_mode & 077) && sb.st_nlink == 1;
+}
+
 /* Missing keys must never be replaced for a previously initialized vault.
  * This also covers local-only use with encrypted items but no device identity. */
 static int state_is_fresh(const char *home)
@@ -288,7 +416,7 @@ static int state_is_fresh(const char *home)
 			break;
 		}
 		if (strcmp(entry->d_name, ".") && strcmp(entry->d_name, "..") &&
-		    strcmp(entry->d_name, "keychain-id")) {
+		    strcmp(entry->d_name, "keychain-id") && !init_temporary(dirfd(dir), entry->d_name)) {
 			fresh = 0;
 			break;
 		}
@@ -316,8 +444,7 @@ int xp_wrap(unsigned char out[32])
 	return rc;
 }
 
-/* Only explicit identity initialization creates a new wrapping key. An
- * existing or inaccessible item is never overwritten by XFile. */
+/* Never overwrite an existing or inaccessible Keychain item. */
 static int prepare_keychain(const char *home)
 {
 	char account[33];
@@ -397,31 +524,180 @@ done:
 	return rc;
 }
 
-int xp_ident(int init)
+/* Only a fresh state may create its default key. A caller-specified key is
+ * always caller-owned, including when the supplied pathname is missing. */
+static int prepare_file(const char *home)
 {
-	unsigned char secret[32], wrap[32], record[60], pub[32];
-	char hex[65];
+	char path[XV_PATH], *leaf;
+	unsigned char raw[32];
+	int dir, rc = 4;
+	if (xp_file_path(path) || !*path || in_tree(path, home))
+		return 4;
+	if (presence(path) == 1)
+		return 0; /* xp_wrap authenticates and checks permissions. */
+	if (getenv("XFILE_UNLOCK_FILE") || !state_is_fresh(home))
+		return 4;
+	leaf = strrchr(path, '/');
+	*leaf++ = 0;
+	if (!safe_parent(path))
+		return 4;
+	dir = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+	if (dir >= 0) {
+		if (!xf_random(raw, sizeof(raw))) {
+			rc = write_private_at(dir, leaf, raw, sizeof(raw), 0);
+			if (rc == 3)
+				rc = 0; /* Another device home may share this default key. */
+		}
+		close(dir);
+	}
+	xf_wipe(raw, sizeof(raw));
+	return rc;
+}
+
+/* Retain evidence that an identity existed even if its encrypted record is
+ * later lost. The public marker never authenticates or unlocks an identity. */
+static int check_device_id(int dir, const unsigned char secret[32])
+{
+	unsigned char pub[32], saved[32];
+	int fd, rc = 4;
+	xf_public(pub, secret);
+	fd = openat(dir, "device-id", O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+	if (fd >= 0) {
+		if (private_fd(fd, 0) && !read_exact(fd, saved, sizeof(saved)) &&
+		    !memcmp(pub, saved, sizeof(pub)))
+			rc = 0;
+		close(fd);
+	} else if (errno == ENOENT) {
+		rc = write_private_at(dir, "device-id", pub, sizeof(pub), 0);
+	}
+	return rc;
+}
+
+static int new_identity(int dir)
+{
+	unsigned char secret[32], wrap[32], record[60];
 	int rc = 4;
-	if (init) {
-		enum wrap_backend backend = wrap_backend();
-		char home[XV_PATH];
-		if (backend == WRAP_INVALID || init_home() || xp_home(home) ||
-		    (backend == WRAP_KEYCHAIN && prepare_keychain(home)) || xp_wrap(wrap) || xf_random(secret, 32) || xf_random(record, 12) ||
-		    xf_seal(wrap, record, identity_label, sizeof(identity_label) - 1, secret, 32, record + 12, record + 44))
+	if (xp_wrap(wrap) || xf_random(secret, sizeof(secret)) ||
+	    xf_random(record, 12) ||
+	    xf_seal(wrap, record, identity_label, sizeof(identity_label) - 1,
+		    secret, sizeof(secret), record + 12, record + 44))
+		goto end;
+	rc = write_private_at(dir, "identity", record, sizeof(record), 0);
+end:
+	xf_wipe(wrap, sizeof(wrap));
+	xf_wipe(secret, sizeof(secret));
+	return rc;
+}
+
+int xp_bootstrap(int allow_new)
+{
+	char home[XV_PATH];
+	struct stat sb;
+	unsigned char secret[32];
+	enum wrap_backend backend;
+	int dir, rc = 4;
+	if (allow_new) {
+		const char *vault = getenv("XFILE_VAULT_DIR");
+		if (vault && *vault) {
+			char trees[XV_PATH];
+			int n = snprintf(trees, sizeof(trees), "%s/trees", vault);
+			if (n < 0 || n >= (int)sizeof(trees))
+				return 4;
+			if (presence(trees) != 0)
+				allow_new = 0;
+		}
+	}
+	if (xp_home(home) && (!allow_new || init_home() || xp_home(home)))
+		return 4;
+	dir = open(home, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+	if (!private_fd(dir, 1))
+		goto end;
+	/* A descriptor lock on the state directory needs no removable lockfile.
+	 * It serializes competing first-use processes and is released on exit. */
+	if (lock_directory(dir))
+		goto end;
+	backend = wrap_backend();
+	if (backend == WRAP_INVALID)
+		goto end;
+	if (fstatat(dir, "identity", &sb, AT_SYMLINK_NOFOLLOW)) {
+		if (errno != ENOENT || !allow_new || !state_is_fresh(home))
 			goto end;
-		rc = write_private("identity", record, sizeof(record), 0);
-		if (rc && rc != 3)
+		rc = backend == WRAP_FILE ? prepare_file(home) : prepare_keychain(home);
+		if (rc)
+			goto end;
+		rc = new_identity(dir);
+		if (rc)
 			goto end;
 	}
 	rc = xp_load_secret(secret);
+	if (!rc)
+		rc = check_device_id(dir, secret);
+end:
+	if (dir >= 0)
+		close(dir);
+	xf_wipe(secret, sizeof(secret));
+	return rc;
+}
+
+static int private_trees(int dir)
+{
+	struct stat sb;
+	return !fstatat(dir, "trees", &sb, AT_SYMLINK_NOFOLLOW) && S_ISDIR(sb.st_mode) &&
+	       sb.st_uid == geteuid() && !(sb.st_mode & 077);
+}
+
+/* A dev.2 local-only vault could have been created without an identity.
+ * Its original key still unlocks it; never replace this ambiguous state
+ * with a new identity. Only use this compatibility path for an existing
+ * worktree. Vault operations authenticate encrypted records as usual. */
+int xp_legacy_local(void)
+{
+	const char *vault = getenv("XFILE_VAULT_DIR");
+	char home[XV_PATH];
+	DIR *dir;
+	struct dirent *entry;
+	unsigned char wrap[32];
+	int trees = 0, rc = 4;
+	if (xp_home(home) || !(dir = opendir(home)))
+		return 4;
+	if (vault && *vault) {
+		int external = open(vault, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+		trees = private_fd(external, 1) && private_trees(external);
+		if (external >= 0)
+			close(external);
+	}
+	for (;;) {
+		errno = 0;
+		entry = readdir(dir);
+		if (!entry) {
+			if (!errno && trees)
+				rc = xp_wrap(wrap);
+			break;
+		}
+		if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, ".."))
+			continue;
+		if (strcmp(entry->d_name, "trees") || !private_trees(dirfd(dir)))
+			break;
+		trees = 1;
+	}
+	closedir(dir);
+	xf_wipe(wrap, sizeof(wrap));
+	return rc;
+}
+
+int xp_ident(int init)
+{
+	unsigned char secret[32], pub[32];
+	char hex[65];
+	int rc = init ? xp_bootstrap(1) : 0;
+	if (!rc)
+		rc = xp_load_secret(secret);
 	if (!rc) {
 		xf_public(pub, secret);
-		xp_hex(pub, 32, hex);
+		xp_hex(pub, sizeof(pub), hex);
 		puts(hex);
 	}
-end:
-	xf_wipe(secret, 32);
-	xf_wipe(wrap, 32);
+	xf_wipe(secret, sizeof(secret));
 	return rc;
 }
 static int text_copy(char *dest, size_t n, const char *source)
@@ -594,10 +870,10 @@ static int read_profile(int fd, struct xp_profile *p, int save)
 	rc = parse_profile(copy, p);
 	free(copy);
 	if (!rc) {
-		char home[XV_PATH], uk[XV_PATH];
-		const char *k = getenv("XFILE_UNLOCK_FILE");
-		if (xp_home(home) || in_tree(home, p->root) ||
-		    (k && (!realpath(k, uk) || in_tree(uk, p->root))))
+		char home[XV_PATH], key[XV_PATH], canonical[XV_PATH];
+		if (xp_home(home) || in_tree(home, p->root) || in_tree(p->root, home) ||
+		    xp_file_path(key) || (*key && (!realpath(key, canonical) ||
+						   strcmp(canonical, key) || in_tree(key, p->root))))
 			rc = 4;
 	}
 	if (!rc && save) {
