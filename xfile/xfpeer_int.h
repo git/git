@@ -12,12 +12,17 @@
 struct xp_node {
 	char alias[XP_ALIAS], endpoint[XP_ENDPOINT];
 	unsigned char pub[32];
+	int prefer_relay; /* Chosen on successful authenticated inventory. */
 };
+struct xh_config;
+struct xh_node;
 struct xp_profile {
 	char root[XV_PATH], name[XP_ALIAS], listen[XP_ENDPOINT], discovery[16];
 	unsigned char workspace[16];
 	struct xp_node nodes[XP_MAX_PEERS];
 	size_t count;
+	const struct xh_config *link; /* Transient authenticated routing for link/clone. */
+	const struct xh_node *linked_nodes;
 	int pair_existing; /* Local snapshot flag, never serialized. */
 };
 struct xp_session {
@@ -35,6 +40,7 @@ int64_t xp_monotonic_ms(void);
 int xp_pair_io(int fd, void *buf, size_t n, int writing, int64_t deadline);
 int xp_send(struct xp_session *, const void *, size_t);
 int xp_recv(struct xp_session *, void *, size_t, size_t *);
+int xp_device_name(char name[XP_ALIAS]);
 int xp_load_profile(struct xp_profile *);
 int xp_load_secret(unsigned char secret[32]);
 int xp_ident(int init);

@@ -19,7 +19,7 @@ u32, u64 = c.c_uint, c.c_uint64
 
 
 class Ctx(c.Structure):
-    _fields_=[('store',c.c_char_p),('root',c.c_char_p),('wrap',U*32),('transfer',c.c_void_p)]
+    _fields_=[('store',c.c_char_p),('root',c.c_char_p),('wrap',U*32),('transfer',c.c_void_p),('link',c.c_void_p)]
 
 
 class Item(c.Structure):

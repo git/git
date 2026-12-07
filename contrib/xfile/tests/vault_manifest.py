@@ -23,7 +23,7 @@ def derived(key, salt, label):
 
 class Context(ct.Structure):
     _fields_ = [('store', ct.c_char_p), ('root', ct.c_char_p), ('wrap', ct.c_ubyte * 32),
-                ('transfer', ct.c_void_p)]
+                ('transfer', ct.c_void_p), ('link', ct.c_void_p)]
 
 
 vault = ct.CDLL(sys.argv[1])

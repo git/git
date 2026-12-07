@@ -18,12 +18,17 @@ static const char xfile_usage[] =
 	"   or: git xfile del -- <path>\n"
 	"   or: git xfile clean\n"
 	"   or: git xfile invite (--dir=<path> | --all) [--name=<alias>] [--interface=<IPv4-or-none>] [--port=<port>] [--data-port=<port>] [--code]\n"
+	"   or: git xfile link [--dir=<path> | --all] [--name=<alias>] [--foreground] | --stop\n"
+	"   or: git xfile clone [--host=<alias>] [--all | --dir=<path>]\n"
 	"   or: git xfile list [--available] [--json]\n"
 	"   or: git xfile clone [--host=<name-or-address>] [--dir=<name> | --file=<path>] [--sealed-only]\n"
 	"   or: git xfile clone [--interactive] [--connect=tcp:<IPv4>:<port>] [--name=<alias>] [--interface=<IPv4-or-none>] [--code]";
 
 static const char service_usage[] =
 	"usage: git xfile--service identity init\n"
+	"   or: git xfile--service hub init --origin=<url> --endpoint=tcp:<host>:<port> --bundle=<file>\n"
+	"   or: git xfile--service hub enroll --bundle=<file>\n"
+	"   or: git xfile--service hub run --listen=tcp:<address>:<port>\n"
 	"   or: git xfile--service identity show\n"
 	"   or: git xfile--service keychain import\n"
 	"   or: git xfile--service audit [--json]\n"
@@ -39,6 +44,8 @@ static const char service_usage[] =
 # include "xfile/xfinvite.h"
 # include "xfile/xfpair-store.h"
 # include "xfile/xfrelay.h"
+# include "xfile/xflink-config.h"
+# include "xfile/xflink-service.h"
 # include "xfile/xfcrypto.h"
 # include <sys/file.h>
 
@@ -366,7 +373,7 @@ struct options {
 	uint64_t expires;
 	int dry, local, ttl, available, json, sealed;
 	const char *iface, *connect, *name;
-	int interactive, after_clone, all, code;
+	int interactive, after_clone, all, code, foreground, stop;
 	unsigned port, data_port;
 };
 
@@ -388,7 +395,8 @@ static int parse_args(int argc, const char **argv, struct options *o)
 	const char *op = argv[1];
 	int add = !strcmp(op, "add"), del = !strcmp(op, "del"), list = !strcmp(op, "list");
 	int clone = !strcmp(op, "clone"), invite = !strcmp(op, "invite"), i, end = 0;
-	if (!add && !del && !list && !clone && !invite && strcmp(op, "clean"))
+	int link = !strcmp(op, "link");
+	if (!add && !del && !list && !clone && !invite && !link && strcmp(op, "clean"))
 		return 2;
 	for (i = 2; i < argc; i++) {
 		const char *a = argv[i], *v;
@@ -423,11 +431,15 @@ static int parse_args(int argc, const char **argv, struct options *o)
 				o->connect = v;
 			else if ((invite || clone) && !strcmp(a, "--code"))
 				o->code = 1;
-			else if ((invite || clone) && !o->name && skip_prefix(a, "--name=", &v) && *v)
+			else if ((invite || clone || link) && !o->name && skip_prefix(a, "--name=", &v) && *v)
 				o->name = v;
 			else if ((invite || clone) && !o->iface && skip_prefix(a, "--interface=", &v) && *v)
 				o->iface = v;
-			else if (invite && !strcmp(a, "--all"))
+			else if (link && !strcmp(a, "--foreground"))
+				o->foreground = 1;
+			else if (link && !strcmp(a, "--stop"))
+				o->stop = 1;
+			else if ((invite || link || clone) && !strcmp(a, "--all"))
 				o->all = 1;
 			else if (invite && !o->port && skip_prefix(a, "--port=", &v)) {
 				if (!port_number(v, &o->port))
@@ -435,7 +447,7 @@ static int parse_args(int argc, const char **argv, struct options *o)
 			} else if (invite && !o->data_port && skip_prefix(a, "--data-port=", &v)) {
 				if (!port_number(v, &o->data_port))
 					return 2;
-			} else if ((invite || clone) && !o->dir && skip_prefix(a, "--dir=", &v) && *v)
+			} else if ((invite || clone || link) && !o->dir && skip_prefix(a, "--dir=", &v) && *v)
 				o->dir = v;
 			else if (clone && !o->file && skip_prefix(a, "--file=", &v) && *v)
 				o->file = v;
@@ -446,6 +458,8 @@ static int parse_args(int argc, const char **argv, struct options *o)
 		else
 			return 2;
 	}
+	if ((link && o->stop && argc != 3) || ((link || clone) && o->all && (o->dir || o->file || o->connect || o->code || o->iface || o->interactive)))
+		return 2;
 	if (invite && (!!o->all == !!o->dir))
 		return 2;
 	if (clone && ((o->after_clone && !o->interactive) ||
@@ -878,6 +892,50 @@ static int audit_log(const struct xv_ctx *ctx, int json)
 	return rc;
 }
 
+static int link_settings(const char *key, const char *value,
+			 const struct config_context *ctx UNUSED, void *data)
+{
+	struct xh_config *cfg = data;
+	if (!strcmp(key, "xfile.linkdirect"))
+		cfg->relay_only = !git_config_bool(key, value);
+	return 0;
+}
+
+static int link_binding(struct repository *r, const struct xh_config *cfg, int create)
+{
+	unsigned char digest[32], stored[32];
+	int rc = local_record(r, "xfile-link-binding", 0, NULL, stored);
+	if (!create && rc == 5)
+		return 0;
+	if ((rc && rc != 5) || !cfg || binding_digest(r, cfg->workspace, digest))
+		return 4;
+	return local_record(r, "xfile-link-binding", create, digest, stored);
+}
+
+static int link_clone(struct repository *r, struct xv_ctx *ctx,
+		      const struct xh_config *cfg, const struct options *o)
+{
+	struct xh_node nodes[XP_MAX_PEERS];
+	struct apply_index apply = { .repo = r, .lock = LOCK_INIT };
+	struct xv_transfer transfer = { .release_guard = release_apply_index };
+	size_t nr = 0;
+	int rc = xh_list(cfg, nodes, &nr);
+	if (rc)
+		return rc;
+	if (!nr) {
+		if (!o->after_clone)
+			fputs("xfile: no enrolled publisher online for this project\n", stderr);
+		return o->after_clone ? 0 : 5;
+	}
+	rc = xv_begin_transfer(ctx, &transfer);
+	if (!rc)
+		rc = xp_link_clone(ctx, cfg, nodes, nr, o->host, o->dir, o->all,
+				   o->sealed, lock_apply_index, &apply);
+	release_apply_index(&apply);
+	ctx->transfer = NULL;
+	return rc;
+}
+
 static int report_result(int rc)
 {
 	if (rc)
@@ -897,10 +955,11 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	char endpoint[XP_ENDPOINT] = { 0 };
 	unsigned char origin[32];
 	struct pairing pair = { .repo = repo, .ctx = &ctx };
-	int rc, clone, inviting;
+	struct xh_config hub = { 0 };
+	int rc, clone, inviting, linking, managed = 0;
 #endif
 	if (argc == 2 && !strcmp(argv[1], "--version")) {
-		puts("git xfile 1.4-dev.4");
+		puts("git xfile 1.4-dev.5");
 		return 0;
 	}
 	if (argc <= 1 || (argc == 2 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help-all")))) {
@@ -915,9 +974,32 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		return report_result(rc);
 	clone = !strcmp(argv[1], "clone");
 	inviting = !strcmp(argv[1], "invite");
+	linking = !strcmp(argv[1], "link");
+	if (!o.stop && repo && repo_get_work_tree(repo) && !project_origin(repo, origin)) {
+		rc = xl_project(origin, repo_get_work_tree(repo), &hub);
+		if (rc != 0 && rc != 5)
+			goto out;
+		managed = !rc;
+		if (managed)
+			git_protected_config(link_settings, &hub);
+	}
+	if ((linking && !o.stop && !managed) || (clone && o.all && !managed)) {
+		error("no trusted XFile coordinator enrollment for this project");
+		rc = 4;
+		goto out;
+	}
+	if (o.after_clone && managed) {
+		const char *hex = getenv("GIT_XFILE_CLONE_ORIGIN_HASH");
+		unsigned char original[32];
+		if (!can_prompt() || !hex || xp_decode_hex(hex, original, 32) ||
+		    memcmp(original, origin, 32)) {
+			rc = 0;
+			goto out;
+		}
+	}
 	if (inviting && !can_prompt())
 		return report_result(2);
-	if (clone && !o.dir && !o.file &&
+	if (clone && (!managed || o.connect || o.code || o.iface || o.name) && !o.dir && !o.file &&
 	    (o.interactive || o.connect || o.name || o.iface || o.code || can_prompt())) {
 		int proceed = 0;
 		int paired = repo && repo_get_work_tree(repo) && !xp_check_root(repo_get_work_tree(repo));
@@ -941,12 +1023,29 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		if (rc || !proceed)
 			return report_result(rc);
 	}
-	if (inviting && o.dir && !(path = item_path(prefix, o.dir, 1)))
+	if ((inviting || linking) && o.dir && !(path = item_path(prefix, o.dir, 1)))
 		return report_result(2);
 	if (o.path && !(path = item_path(prefix, o.path, !strcmp(argv[1], "del"))))
 		return report_result(2);
 	rc = context(repo, &ctx, &store, &root, strcmp(argv[1], "list") || o.available,
 		     !o.available && !o.recipients && !o.delegates && strcmp(argv[1], "clone"));
+	if (!rc && linking && o.stop) {
+		rc = xl_stop(&ctx);
+		goto out;
+	}
+	if (!rc)
+		rc = link_binding(repo, managed ? &hub : NULL, 0);
+	if (!rc && (linking || (managed && clone && !o.file &&
+	    !o.connect && !o.code && !o.iface && !o.name))) {
+		rc = binding(repo, &ctx, 0);
+		if (!rc)
+			rc = link_binding(repo, &hub, 1);
+		if (!rc && linking)
+			rc = xl_publish(&ctx, &hub, o.name, path, o.all, o.foreground);
+		else if (!rc)
+			rc = link_clone(repo, &ctx, &hub, &o);
+		goto out;
+	}
 	if (!rc && endpoint[0]) {
 		rc = xp_pair_prepare(ctx.root, o.name, DEFAULT_LISTEN, NULL, &pair.base);
 		if (!rc && o.name && strcmp(o.name, pair.base.name))
@@ -967,7 +1066,9 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		rc = 0;
 	} else if (!rc)
 		rc = execute(repo, &ctx, argv[1], &o, path);
+out:
 	free(path);
+	xf_wipe(&hub, sizeof(hub));
 	xf_wipe(ctx.wrap, sizeof(ctx.wrap));
 	strbuf_release(&store);
 	strbuf_release(&root);
@@ -989,6 +1090,14 @@ int cmd_xfile_service(int argc, const char **argv, const char *prefix, struct re
 #ifdef _WIN32
 	return error("XFile data services require a supported POSIX build");
 #else
+	if (!strcmp(argv[1], "hub")) {
+		rc = device_paths(repo, &store);
+		if (!rc)
+			rc = prepare_device(repo, 0);
+		if (!rc)
+			rc = xl_admin(argc - 2, argv + 2, repo ? repo_get_work_tree(repo) : NULL);
+		goto done;
+	}
 	if (argc == 4 && !strcmp(argv[1], "run") && !strcmp(argv[2], "--role=relay") &&
 	    starts_with(argv[3], "--listen="))
 		return report_result(xp_relay_run(argv[3] + 9));

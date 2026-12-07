@@ -45,7 +45,7 @@ else
 fi
 mkdir -m 700 "$tmp/pair-dir"
 (cd "$tmp/pair-dir" && "$tmp/pair-tx")
-for t in pick_directories invitations auto_init e2e publish_lock namespace routes peer_resume offline_cache delegate peer_profiles lan_discovery
+for t in pick_directories invitations link auto_init e2e publish_lock namespace routes peer_resume offline_cache delegate peer_profiles lan_discovery
 do
 	python3 "$here/tests/$t.py" "$candidate"
 done

@@ -8,6 +8,8 @@
 # define _XOPEN_SOURCE 700
 #endif
 #include "xfpeer_int.h"
+#include "xflink-transport.h"
+#include "xfunicode.h"
 #include "xfrate.h"
 #include "xfrelay.h"
 #include "xfgrant.h"
@@ -278,7 +280,7 @@ static int send_listing(const struct xv_ctx *ctx, struct xp_session *s, const st
 	l.tail = &l.first;
 	rc = xv_list(ctx, s->remote, enqueue_item, &l);
 	l.received_only = 1;
-	if (!rc)
+	if (!rc && !ctx->link)
 		rc = xv_list(ctx, NULL, enqueue_item, &l);
 	/* No local vault lock spans a network call to an owner or recipient. */
 	for (node = l.first; node; node = next) {
@@ -439,6 +441,9 @@ static int serve_request(const struct xv_ctx *ctx, struct xp_session *s, const s
 		}
 		return rc ? rc : send_code(s, END);
 	}
+	if (ctx->link && request[0] != GET &&
+	    !(request[0] == XR_OPEN && n == 73 && !memcmp(request + 41, public_key, 32)))
+		return send_code(s, DENIED);
 	if (request[0] == XR_OPEN)
 		return xp_range_serve(ctx, s, profile, secret, public_key, request, n);
 	if (request[0] == XG_LEASE || request[0] == XG_ISSUE)
@@ -500,6 +505,8 @@ struct listener_state {
 	const struct xv_ctx *ctx;
 	const struct xp_profile *profile;
 	const unsigned char *sk, *pk;
+	const struct xv_item *offers;
+	size_t offer_count;
 #ifndef NO_PTHREADS
 	pthread_mutex_t lock;
 	pthread_cond_t idle;
@@ -519,7 +526,16 @@ static void *serve_client(void *opaque)
 	struct xp_profile live;
 	struct xp_session s;
 	free(job);
-	if (!socket_options(fd) && (strncmp(p->listen, "unix:", 5) || uid_ok(fd)) &&
+	if (p->link) {
+		if (!socket_options(fd) && !xp_link_accept(&s, fd, p->link, server->sk)) {
+			struct xv_link_grant grant = {
+				.peer = s.remote, .offers = server->offers, .count = server->offer_count
+			};
+			struct xv_ctx scoped = *server->ctx;
+			scoped.link = &grant;
+			serve_request(&scoped, &s, p, server->sk, server->pk);
+		}
+	} else if (!socket_options(fd) && (strncmp(p->listen, "unix:", 5) || uid_ok(fd)) &&
 	    !xp_load_profile(&live) && !strcmp(live.root, p->root) &&
 	    !strcmp(live.listen, p->listen) && !memcmp(live.workspace, p->workspace, 16) &&
 	    !xp_handshake(&s, fd, 0, server->sk, NULL, p->workspace)) {
@@ -639,6 +655,64 @@ int xp_serve(const struct xv_ctx *ctx, int prebound)
 	xf_wipe(sk, 32);
 	return rc;
 }
+#ifndef NO_PTHREADS
+struct direct_listener {
+	struct listener_state *server;
+	int fd;
+};
+
+static void *accept_direct(void *data)
+{
+	struct direct_listener *listener = data;
+	for (;;) {
+		int fd = accept(listener->fd, NULL, NULL);
+		if (fd >= 0)
+			dispatch(listener->server, fd);
+		else if (errno != EINTR && errno != ECONNABORTED)
+			break;
+	}
+	return NULL;
+}
+#endif
+
+int xp_link_serve(const struct xv_ctx *ctx, const struct xh_config *cfg, const char *name,
+		  const struct xv_item *offers, size_t count)
+{
+	struct xp_profile p = { .link = cfg };
+	unsigned char sk[32], pk[32];
+	uint16_t port = 0;
+	struct listener_state server = {
+		.ctx = ctx, .profile = &p, .sk = sk, .pk = pk, .offers = offers, .offer_count = count,
+#ifndef NO_PTHREADS
+		.lock = PTHREAD_MUTEX_INITIALIZER, .idle = PTHREAD_COND_INITIALIZER
+#endif
+	};
+#ifndef NO_PTHREADS
+	struct direct_listener listener = { .server = &server, .fd = -1 };
+	pthread_t direct;
+#endif
+	if (count > XV_PAIR_MAX || (count && !offers) || xp_load_secret(sk))
+		return 4;
+	memcpy(p.workspace, cfg->workspace, sizeof(p.workspace));
+	xf_public(pk, sk);
+#ifndef NO_PTHREADS
+	if (!cfg->relay_only)
+		listener.fd = xp_link_listen(&port);
+	if (listener.fd >= 0 && pthread_create(&direct, NULL, accept_direct, &listener)) {
+		close(listener.fd);
+		port = 0;
+	}
+#endif
+	fprintf(stderr, "XFile link: publishing as %s; keep this process running.\n", name);
+	for (;;) {
+		int fd = xh_offer(cfg, name, port);
+		if (fd >= 0)
+			dispatch(&server, fd);
+		else
+			sleep(1);
+	}
+}
+
 int xp_service(const struct xv_ctx *ctx, int argc, const char **argv)
 {
 	if (argc == 2 && !strcmp(argv[0], "keychain") && !strcmp(argv[1], "import"))
@@ -660,6 +734,8 @@ int xp_connect_session(struct xp_session *s, const struct xp_profile *p,
 	unsigned attempt = 0;
 	int relay = !strncmp(node->endpoint, "relay:", 6);
 	int fd, rc;
+	if (p->link)
+		return xp_link_connect(s, p, node, sk, NULL);
 	/* A failed authenticated relay-admission or Noise handshake is final.
 	 * Only retry transient dial failures on the already selected endpoint. */
 	do {
@@ -721,10 +797,17 @@ static int query_list_mode(int modern, int *legacy, struct offers *set, const st
 {
 	struct xp_session s;
 	unsigned char msg[OFFER_HEADER + XV_PATH];
-	int rc = xp_connect_session(&s, p, node, sk);
+	int relayed = 0;
+	int rc = p->link ? xp_link_connect(&s, p, node, sk, &relayed) :
+		xp_connect_session(&s, p, node, sk);
 	size_t start = set->n, n;
 	if (rc)
 		return rc;
+	if (p->link) {
+		node->prefer_relay = relayed;
+		fprintf(stderr, "xfile: %s via %s\n", node->alias,
+			relayed ? "coordinator" : "direct");
+	}
 	rc = send_code(&s, modern ? XR_LIST : LIST);
 	while (!rc) {
 		rc = xp_recv(&s, msg, sizeof(msg), &n);
@@ -1517,4 +1600,171 @@ int xp_pick_fetch(const struct xv_ctx *ctx, const char *host, int sealed,
 	if (!isatty(STDIN_FILENO) || !isatty(STDERR_FILENO))
 		return 8;
 	return fetch(ctx, host, NULL, NULL, 0, 0, sealed, 1, guard, arg);
+}
+
+/* Sort on the same component comparison the vault uses for portability.
+ * A directory and any of its descendants sort contiguously. */
+static int link_path_order(const void *left, const void *right)
+{
+	const struct offer *const *a = left, *const *b = right;
+	return xfu_cmp_path((*a)->path, (*b)->path);
+}
+
+static int link_pick(const struct xv_ctx *ctx, struct xp_profile *p, struct offers *offers,
+		     const unsigned char sk[32], const char *dir, int all, int sealed,
+		     xv_guard guard, void *arg)
+{
+	struct offer **dirs;
+	size_t hosts[XP_MAX_PEERS], counts[XP_MAX_PEERS] = { 0 };
+	size_t nhost = 0, n = 0, target = XP_MAX_PEERS, idx;
+	char line[48];
+	int rc = 0, selection, exact = 0;
+	for (size_t i = 0; dir && i < offers->n; i++)
+		if (!strcmp(dir, offers->v[i].path))
+			exact = 1;
+	for (size_t i = 0; i < offers->n; i++) {
+		struct offer *o = &offers->v[i];
+		if (o->kind != 'd' || memcmp(o->owner, o->node->pub, 32))
+			return 6;
+		if (matches(o, dir, NULL) && (!exact || !strcmp(dir, o->path)))
+			counts[o->node - p->nodes]++;
+	}
+	for (size_t i = 0; i < p->count; i++)
+		if (counts[i])
+			hosts[nhost++] = i;
+	if (!nhost)
+		return 5;
+	if (dir && (nhost > 1 || counts[hosts[0]] != 1))
+		return 8;
+	if (!all && !dir &&
+	    (!isatty(STDIN_FILENO) || !isatty(STDERR_FILENO) || !git_env_bool("GIT_TERMINAL_PROMPT", 1)))
+		return 8;
+	if (nhost == 1)
+		target = hosts[0];
+	else if (!all) {
+		char hex[65];
+		fputs("XFile sources with authorized directories:\n", stderr);
+		for (size_t i = 0; i < nhost; i++) {
+			const struct xp_node *node = &p->nodes[hosts[i]];
+			xp_hex(node->pub, 32, hex);
+			fprintf(stderr, "%zu  %s  %s  (%zu directories)\n",
+				i + 1, node->alias, hex, counts[hosts[i]]);
+		}
+		fputs("Select source number or 'all' (Enter to cancel): ", stderr);
+		selection = menu_line(line, sizeof(line));
+		if (selection <= 0)
+			return selection ? 8 : 0;
+		if (!strcmp(line, "all"))
+			all = 1;
+		else if (menu_number(line, nhost, &idx))
+			return 8;
+		else
+			target = hosts[idx];
+	}
+	dirs = calloc(offers->n, sizeof(*dirs));
+	if (!dirs)
+		return 7;
+	for (size_t i = 0; i < offers->n; i++) {
+		struct offer *o = &offers->v[i];
+		if ((target == XP_MAX_PEERS || o->node == &p->nodes[target]) &&
+		    matches(o, dir, NULL) && (!exact || !strcmp(o->path, dir)))
+			dirs[n++] = o;
+	}
+	qsort(dirs, n, sizeof(*dirs), link_path_order);
+	if (!dir && !all) {
+		fprintf(stderr, "Directories from %s:\n", p->nodes[target].alias);
+		for (size_t i = 0; i < n; i++) {
+			fprintf(stderr, "%zu  ", i + 1);
+			menu_text(dirs[i]->path);
+			fprintf(stderr, "  (%" PRIu64 " bytes)\n", dirs[i]->bytes);
+		}
+		fputs("Select directory number or 'all' (Enter to cancel): ", stderr);
+		selection = menu_line(line, sizeof(line));
+		if (selection <= 0) {
+			rc = selection ? 8 : 0;
+			goto done;
+		}
+		if (strcmp(line, "all")) {
+			if (menu_number(line, n, &idx)) {
+				rc = 8;
+				goto done;
+			}
+			dirs[0] = dirs[idx];
+			n = 1;
+		}
+	}
+	for (size_t i = 1; i < n; i++)
+		if (xfu_overlap(dirs[i - 1]->path, dirs[i]->path)) {
+			fputs("xfile: overlapping destination directories: ", stderr);
+			menu_text(dirs[i - 1]->path);
+			fputs(" / ", stderr);
+			menu_text(dirs[i]->path);
+			fputc('\n', stderr);
+			rc = 8;
+			goto done;
+		}
+	for (size_t i = 0; i < n; i++) {
+		rc = get_offer(ctx, p, dirs[i], sk, sealed, guard, arg);
+		if (rc) {
+			fprintf(stderr, "xfile: stopped after %zu/%zu directories at ", i, n);
+			menu_text(dirs[i]->path);
+			fputc('\n', stderr);
+			break;
+		}
+	}
+done:
+	free(dirs);
+	return rc;
+}
+
+int xp_link_clone(const struct xv_ctx *ctx, const struct xh_config *cfg, const struct xh_node *nodes,
+		  size_t count, const char *host, const char *dir, int all, int sealed,
+		  xv_guard guard, void *arg)
+{
+	struct xp_profile p = { .link = cfg, .linked_nodes = nodes };
+	struct offers offers = { 0 };
+	unsigned char secret[32];
+	size_t matched = 0;
+	int rc = 0;
+	if (count > XP_MAX_PEERS || (dir && (!xv_path_ok(dir) || all)))
+		return 2;
+	if (!count)
+		return 5;
+	if (xp_load_secret(secret))
+		return 4;
+	memcpy(p.workspace, cfg->workspace, sizeof(p.workspace));
+	p.count = count;
+	for (size_t i = 0; i < count; i++) {
+		const struct xh_node *src = &nodes[i];
+		struct xp_node *peer = &p.nodes[i];
+		memcpy(peer->alias, src->name, sizeof(peer->alias));
+		memcpy(peer->pub, src->pub, sizeof(peer->pub));
+		if (!host || !strcmp(host, peer->alias))
+			matched++;
+	}
+	if (!matched || (host && matched > 1)) {
+		rc = matched ? 8 : 5;
+		goto done;
+	}
+	for (size_t i = 0; i < count; i++) {
+		int legacy = 0;
+		if (host && strcmp(host, nodes[i].name))
+			continue;
+		rc = query_list_mode(1, &legacy, &offers, &p, &p.nodes[i], secret);
+		if (rc == LIST_REFUSED)
+			rc = 5;
+		if (rc) {
+			fprintf(stderr, "xfile: %s inventory unavailable (%d)\n", nodes[i].name, rc);
+			/* A selection of all sources must never silently omit a host
+			 * that was present in the discovery snapshot. */
+			goto done;
+		}
+	}
+	rc = link_pick(ctx, &p, &offers, secret, dir, all, sealed, guard, arg);
+done:
+	for (size_t i = 0; i < offers.n; i++)
+		free(offers.v[i].path);
+	free(offers.v);
+	xf_wipe(secret, sizeof(secret));
+	return rc;
 }

@@ -1,6 +1,13 @@
 #ifndef XF_PEER_H
 #define XF_PEER_H
 #include "xfvault.h"
+struct xh_config;
+struct xh_node;
+int xp_link_serve(const struct xv_ctx *, const struct xh_config *, const char *name,
+		  const struct xv_item *offers, size_t count);
+int xp_link_clone(const struct xv_ctx *, const struct xh_config *, const struct xh_node *,
+		  size_t count, const char *host, const char *dir, int all, int sealed,
+		  xv_guard, void *);
 int xp_gc_parts(const struct xv_ctx *, int discard_all);
 void xp_hex(const unsigned char *, size_t, char *);
 int xp_state_path(char out[XV_PATH]);

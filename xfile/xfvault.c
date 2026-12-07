@@ -709,13 +709,29 @@ static int records(struct locked *l, walk_record fn, void *arg)
 	closedir(dir);
 	return rc;
 }
-static int visible(const struct record *r, const unsigned char *peer)
+static int visible(const struct xv_ctx *ctx, const struct record *r, const unsigned char *peer)
 {
 	unsigned i;
 	if (!peer)
 		return 1;
 	if (r->item.received || timed_out(r->item.expires))
 		return 0;
+	if (ctx->link) {
+		const struct xv_link_grant *link = ctx->link;
+		if (r->item.kind != 'd' || memcmp(peer, link->peer, 32))
+			return 0;
+		/* An explicit group publication names an immutable record. A new
+		 * version, an ACL change, expiry or withdrawal invalidates it. */
+		for (size_t j = 0; j < link->count; j++) {
+			const struct xv_item *offer = &link->offers[j];
+			if (offer->epoch == r->item.epoch &&
+			    !memcmp(offer->share, r->item.share, 16) &&
+			    !memcmp(offer->version, r->item.version, 16))
+				return 1;
+		}
+		if (link->count)
+			return 0;
+	}
 	for (i = 0; i < r->n; i++)
 		if (!memcmp(r->acl[i], peer, 32))
 			return 1;
@@ -731,7 +747,7 @@ static int list_record(struct locked *l, const char *name, struct record *r, voi
 	struct list_arg *a = arg;
 	(void)l;
 	(void)name;
-	return visible(r, a->peer) ? a->cb(&r->item, a->data) : 0;
+	return visible(l->ctx, r, a->peer) ? a->cb(&r->item, a->data) : 0;
 }
 int xv_list(const struct xv_ctx *c, const unsigned char *peer, xv_cb fn, void *arg)
 {
@@ -1613,7 +1629,7 @@ static int authorize(struct locked *l, const unsigned char peer[32], const unsig
 	rc = get_record(l, name, r);
 	if (rc)
 		return rc;
-	return visible(r, peer) && !memcmp(version, r->item.version, 16) && epoch == r->item.epoch ? 0 : 5;
+	return visible(l->ctx, r, peer) && !memcmp(version, r->item.version, 16) && epoch == r->item.epoch ? 0 : 5;
 }
 int xv_allowed(const struct xv_ctx *c, const unsigned char peer[32], const unsigned char share[16],
 	       const unsigned char version[16], uint64_t epoch)
@@ -2409,7 +2425,7 @@ int xv_permit(const struct xv_ctx *c, const unsigned char delegate[32], const un
 	if (rc)
 		return rc;
 	rc = authorize(&l, recipient, share, version, epoch, &r);
-	if (!rc && (!visible(&r, delegate) || !key_in((const unsigned char(*)[32])r.via, r.nvia, delegate)))
+	if (!rc && (!visible(c, &r, delegate) || !key_in((const unsigned char(*)[32])r.via, r.nvia, delegate)))
 		rc = 5;
 	if (!rc)
 		*expires = r.item.expires;

@@ -179,7 +179,7 @@ struct pipe_buf {
 };
 
 /* Two bounded buffers preserve backpressure in either direction. */
-static void pump(int f[2])
+void xp_relay_pump(int f[2])
 {
 	struct pipe_buf buf[2] = { 0 };
 	int i;
@@ -255,7 +255,7 @@ static void start_pair(int pair[2])
 {
 	unsigned char ack = 0xa1;
 	if (!transfer(pair[0], &ack, 1, 1) && !transfer(pair[1], &ack, 1, 1))
-		pump(pair);
+		xp_relay_pump(pair);
 }
 
 #ifndef NO_PTHREADS

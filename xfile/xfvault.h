@@ -8,10 +8,17 @@ struct xv_transfer {
 	unsigned char generation[16];
 	void (*release_guard)(void *);
 };
+struct xv_item;
+struct xv_link_grant {
+	const unsigned char *peer;
+	const struct xv_item *offers;
+	size_t count;
+};
 struct xv_ctx {
 	const char *store, *root;
 	unsigned char wrap[32];
 	struct xv_transfer *transfer;
+	const struct xv_link_grant *link; /* Session-scoped, never serialized. */
 };
 struct xv_item {
 	char path[XV_PATH];

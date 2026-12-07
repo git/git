@@ -993,7 +993,7 @@ static int pair_public_key(unsigned char pub[32])
 	return rc;
 }
 
-static int pair_device_name(char name[XP_ALIAS])
+int xp_device_name(char name[XP_ALIAS])
 {
 	char host[256] = { 0 }, suffix[13];
 	unsigned char pub[32];
@@ -1039,7 +1039,7 @@ int xp_pair_prepare(const char *root, const char *name, const char *listen,
 
 	memset(out, 0, sizeof(*out));
 	if (!name) {
-		if (pair_device_name(hostname))
+		if (xp_device_name(hostname))
 			return 4;
 		name = hostname;
 	}
