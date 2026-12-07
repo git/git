@@ -190,13 +190,26 @@ static int device_project_lock(const struct xh_config *cfg)
 	return fd;
 }
 
+static int write_link_state(int fd, char state)
+{
+	ssize_t written;
+	do {
+		written = pwrite(fd, &state, 1, 0);
+	} while (written < 0 && errno == EINTR);
+	if (written == 1)
+		return 0;
+	if (!written)
+		errno = EIO;
+	return -1;
+}
+
 int xl_stop(const struct xv_ctx *ctx)
 {
 	int fd = service_file(ctx), rc = 0;
 	if (fd < 0)
 		return 4;
 	if (flock(fd, LOCK_EX | LOCK_NB)) {
-		if ((errno != EAGAIN && errno != EWOULDBLOCK) || pwrite(fd, "S", 1, 0) != 1)
+		if ((errno != EAGAIN && errno != EWOULDBLOCK) || write_link_state(fd, 'S') < 0)
 			rc = 7;
 		else {
 			int i;
@@ -214,6 +227,24 @@ int xl_stop(const struct xv_ctx *ctx)
 }
 
 #ifndef NO_PTHREADS
+/* The registration poll may already have reaped this child. Only signal
+ * our own, still running child if its watcher cannot be told to stop. */
+static void abort_failed_start(pid_t pid)
+{
+	pid_t child;
+	do {
+		child = waitpid(pid, NULL, WNOHANG);
+	} while (child < 0 && errno == EINTR);
+	if (child != 0)
+		return;
+	if (kill(pid, SIGKILL) < 0 && errno != ESRCH) {
+		warning_errno("unable to stop the unregistered XFile publisher");
+		return;
+	}
+	while (waitpid(pid, NULL, 0) < 0 && errno == EINTR)
+		; /* reap the failed startup */
+}
+
 /* This process only publishes immutable records. A user-requested stop
  * closes its outbound offers and live sockets; clients can retry. Never
  * signal a PID from a stale pidfile. The kernel owns the lifetime lock. */
@@ -257,7 +288,7 @@ int xl_publish(const struct xv_ctx *ctx, const struct xh_config *cfg,
 		rc = 3;
 		goto out;
 	}
-	if (pwrite(fd, "R", 1, 0) != 1) {
+	if (write_link_state(fd, 'R') < 0) {
 		rc = 7;
 		goto out;
 	}
@@ -320,8 +351,11 @@ int xl_publish(const struct xv_ctx *ctx, const struct xh_config *cfg,
 						break;
 					sleep_millisec(100);
 				} while (xp_monotonic_ms() < deadline);
-				if (rc)
-					(void)pwrite(fd, "S", 1, 0);
+				if (rc && write_link_state(fd, 'S') < 0) {
+					error_errno("unable to write the XFile publisher stop marker");
+					abort_failed_start(pid);
+					rc = 7;
+				}
 			}
 			if (!rc)
 				printf("Link started for %s; git xfile link --stop takes this checkout offline.\n", name);
