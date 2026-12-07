@@ -164,6 +164,30 @@ test_expect_success 'reject a "diff --git" line followed by another' '
 	test_cmp expect g
 '
 
+test_expect_success 'reject a "diff --git" line at the end of the patch' '
+	test_when_finished "rm -f g" &&
+	echo 1 >g &&
+	cat >end_of_patch.diff <<-\EOF &&
+	diff --git a/g b/g
+	index d00491f..0cfbf08 100644
+	--- a/g
+	+++ b/g
+	@@ -1 +1 @@
+	-1
+	+2
+	diff --git a/x b/x
+	EOF
+	reject_empty_git_header end_of_patch.diff 8 &&
+	test_must_fail git apply end_of_patch.diff &&
+	echo 1 >expect &&
+	test_cmp expect g
+'
+
+test_expect_success 'reject a patch with only a "diff --git" line' '
+	echo "diff --git a/x b/x" >only_header.diff &&
+	reject_empty_git_header only_header.diff 1
+'
+
 for old in /dev/null a/f
 do
 	test_expect_success "reject \"--- $old\" before \"new file mode\"" '

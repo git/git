@@ -1655,14 +1655,11 @@ static int find_header(struct apply_state *state,
 			return -128;
 		}
 
-		if (size < len + 6)
-			break;
-
 		/*
 		 * Git patch? It might not have a real patch, just a rename
 		 * or mode change, so we handle that specially
 		 */
-		if (!memcmp("diff --git ", line, 11)) {
+		if (len > 11 && !memcmp("diff --git ", line, 11)) {
 			int linenr = state->linenr;
 			int git_hdr_len = parse_git_diff_header(&state->root,
 								state->patch_input_file,
@@ -1679,6 +1676,9 @@ static int find_header(struct apply_state *state,
 			*hdrsize = git_hdr_len;
 			return offset;
 		}
+
+		if (size < len + 6)
+			break;
 
 		/* --- followed by +++ ? */
 		if (memcmp("--- ", line,  4) || memcmp("+++ ", line + len, 4))
