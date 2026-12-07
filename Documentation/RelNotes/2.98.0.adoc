@@ -280,6 +280,11 @@ UI, Workflows & Features
    reporting them as errors instead of hitting an assertion in
    check_preimage().
 
+ * 'git apply' now also rejects a bare 'diff --git' line with fewer than
+   six bytes remaining after it in the input, such as one at the end of a
+   patch, by checking for 'diff --git' in find_header() before breaking out
+   on short remaining input.
+
  * 'transport-helper' and 'remote-curl' have been updated to forward and
    honor the 'thin' transport option so that 'git push --no-thin' disables
    thin packs when pushing over smart HTTP.
@@ -1105,6 +1110,26 @@ Fixes since v2.56
    negative values instead of hitting BUG() or failing allocation, matching
    'submodule.fetchJobs' semantics.
    (merge 5d6ad3960b aa/submodule-update-jobs later to maint).
+
+ * The hash algorithm detection logic in repository_format_configure()
+   has been restructured to correctly apply the default hash for new
+   repositories, preventing re-initialization from inadvertently
+   modifying the hash format of existing repositories.
+
+ * cache_tree_update() has been updated to avoid starting an ODB
+   transaction when invoked with 'WRITE_TREE_REPAIR', preventing
+   unnecessary temporary object directory creation that could hit
+   Windows path-length limits during repair-only checkouts.
+
+ * Tests marked with the 'EXPENSIVE' prerequisite have been serialized
+   across parallel test scripts via a shared lock file in
+   'TEST_RESULTS_DIR', preventing concurrent multi-gigabyte test runs
+   from exhausting memory on CI runners.
+   (merge d6aae19ed7 ks/serialize-expensive-tests later to maint).
+
+ * reftable_writer_close() has been updated to write the table footer
+   before invoking the flush callback, so that syncing a new or compacted
+   table covers its footer as well.
 
  * Other code cleanup, docfix, build fix, etc.
    (merge e638de60bc kz/doc-add-rm-typofix later to maint).
