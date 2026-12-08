@@ -356,6 +356,12 @@ static void cleanup(struct scratch *s)
 	free(s->searchpath);
 }
 
+static int origin_error(const char *reason)
+{
+	fprintf(stderr, "xfile: Git origin preflight: %s\n", reason);
+	return 4;
+}
+
 static int prepare(struct scratch *s, const struct xg_remote *r)
 {
 	const char *cfg[] = { "config", "--local", "--includes", "--null", "--get-regexp",
@@ -366,35 +372,39 @@ static int prepare(struct scratch *s, const struct xg_remote *r)
 	const char *tmp = getenv("TMPDIR");
 	const char *init[] = { "init", "--quiet", "--bare", "--template=", NULL, ".", NULL };
 
-	if (!r || !r->root || *r->root != '/' || !url_ok(r->url))
-		return 4;
+	if (!r || !r->root || *r->root != '/')
+		return origin_error("an absolute working tree path is required");
+	if (!url_ok(r->url))
+		return origin_error("remote.origin.url must be a valid HTTPS, SSH or absolute local URL/path");
 	rc = init_exec(s);
 	if (rc)
 		return rc;
 	rc = command(s, r->root, cfg, NULL, 0, buf, sizeof(buf) - 1, &n);
 	if (rc || !n || buf[n - 1])
-		return 4;
+		return origin_error("cannot read the checkout's local origin configuration");
 	s->hashlen = 40;
 	for (size_t i = 0; i < n;) {
 		char *key = buf + i, *val = strchr(key, '\n');
 		i += strlen(key) + 1;
 		if (!val)
-			return 4;
+			return origin_error("invalid local origin configuration");
 		*val++ = 0;
 		if (!strcmp(key, "extensions.objectformat")) {
 			if (!strcmp(val, "sha256"))
 				s->hashlen = 64;
 			else if (strcmp(val, "sha1"))
-				return 4;
+				return origin_error("unsupported repository object format");
 		} else {
 			if (strcmp(val, r->url))
-				return 4;
+				return origin_error(!strcmp(key, "remote.origin.pushurl") ?
+					"remote.origin.pushurl differs from remote.origin.url" :
+					"remote.origin.url does not match the URL selected for this checkout");
 			if (!strcmp(key, "remote.origin.url"))
 				got = 1;
 		}
 	}
 	if (!got)
-		return 4;
+		return origin_error("remote.origin.url is missing from the checkout's local configuration");
 	if (!tmp || *tmp != '/')
 		tmp = "/tmp";
 	if (snprintf(buf, sizeof(buf), "%s/git-xfile-mail-XXXXXX", tmp) >= (int)sizeof(s->path) ||

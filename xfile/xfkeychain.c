@@ -5,6 +5,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <Security/SecBase.h>
 #include <Security/SecItem.h>
+#include <stdio.h>
 #include <string.h>
 
 /* Standard user-context command-line Git targets the macOS file-based
@@ -35,6 +36,13 @@ int xk_supported(void)
 	return 1;
 }
 
+static void keychain_error(const char *operation, OSStatus status)
+{
+	fprintf(stderr, "xfile: macOS Keychain could not %s the device wrapping key (OSStatus %ld). "
+		"Check the current user's default keychain and Git's access to it.\n",
+		operation, (long)status);
+}
+
 enum xk_result xk_read(const char *account, unsigned char key[32])
 {
 	CFMutableDictionaryRef query = item_query(account);
@@ -54,7 +62,10 @@ enum xk_result xk_read(const char *account, unsigned char key[32])
 		 CFDataGetLength((CFDataRef)object) == 32) {
 		CFDataGetBytes((CFDataRef)object, CFRangeMake(0, 32), key);
 		result = XK_OK;
-	}
+	} else if (status != errSecSuccess)
+		keychain_error("read", status);
+	else
+		fputs("xfile: the XFile Keychain item has an invalid format.\n", stderr);
 	if (object)
 		CFRelease(object);
 	CFRelease(query);
@@ -81,6 +92,8 @@ enum xk_result xk_add(const char *account, const unsigned char key[32])
 	CFRelease(value);
 	if (status == errSecDuplicateItem)
 		return XK_DUPLICATE;
+	if (status != errSecSuccess)
+		keychain_error("create", status);
 	return status == errSecSuccess ? XK_OK : XK_DENIED;
 }
 #else

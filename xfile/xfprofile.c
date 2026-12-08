@@ -630,7 +630,14 @@ int xp_bootstrap(int allow_new)
 			goto end;
 	}
 	rc = xp_load_secret(secret);
-	if (!rc)
+	if (rc) {
+		if (backend == WRAP_FILE)
+			fputs("xfile: unable to open the device identity using file-based unlock. "
+			      "Check the original identity and its 32-byte unlock file (mode 0600).\n", stderr);
+		else
+			fputs("xfile: unable to open the device identity using the macOS Keychain. "
+			      "Check the original identity, keychain-id and matching Keychain item.\n", stderr);
+	} else
 		rc = check_device_id(dir, secret);
 end:
 	if (dir >= 0)

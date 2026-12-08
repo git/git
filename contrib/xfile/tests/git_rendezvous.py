@@ -16,7 +16,7 @@ def scenario(git, base):
     origin = base / 'origin.git'
     envs = {}
     repos = {}
-    for who in ('A', 'B', 'C', 'D', 'reverse', 'readonly'):
+    for who in ('A', 'B', 'C', 'D', 'reverse', 'readonly', 'legacy'):
         home = base / ('home-' + who)
         home.mkdir(mode=0o700)
         env = {k: v for k, v in os.environ.items() if not k.startswith(('XFILE_', 'GIT_'))}
@@ -98,10 +98,46 @@ def scenario(git, base):
             t.finish()
         verify('B', 'xfdoc-secret', data)
         assert not (repos['B'] / 'parts-secret').exists()
+
+        # An upgraded checkout can retain a verified older pairing even when
+        # the publisher now serves this project exclusively through Git.
+        publisher = run('A', '-C', repos['A'], 'xfile--service', 'identity', 'show').stdout.decode().strip()
+        old_repo = repos['legacy']
+        profile = base / 'legacy.profile'
+        profile.write_text(f'workspace {os.urandom(16).hex()}\nname Legacy\nroot {old_repo}\n'
+                           f'listen tcp:127.0.0.1:47362\npeer OldSource {publisher} tcp:127.0.0.1:47362\n')
+        profile.chmod(0o600)
+        run('legacy', '-C', old_repo, 'xfile--service', 'config', 'import', '--file', profile)
+        (old_repo / 'legacy-note').write_text('previously shared\n')
+        xf('legacy', 'add', '--to=OldSource', '--', 'legacy-note')
+        binding = old_repo / '.git' / 'xfile-binding'
+        previous_binding = binding.read_bytes()
+        assert not (old_repo / '.git' / 'xfile-git-binding').exists()
+        with term('legacy', 'clone') as t:
+            dirs = t.expect(rb'(?s)(.*?)Select directory number', timeout=70).group(1)
+            assert b'xfdoc-secret' in dirs and b'private' not in dirs
+            t.send(b'all')
+            t.finish()
+        verify('legacy', 'xfdoc-secret', data)
+        assert binding.read_bytes() == previous_binding
+        print('PASS bare interactive clone discovers Git offers in a legacy-bound checkout')
+
         xf('C', 'link')
+        # A dev.5 coordinator enrollment that was never bound to this checkout
+        # must not prevent independent Git discovery. Explicit use of the
+        # coordinator still requires the original, valid enrollment.
+        bundle_dir = Path(envs['D']['XDG_CONFIG_HOME']) / 'git' / 'xfile'
+        bundle_dir.mkdir(mode=0o700, parents=True)
+        project_id = hashlib.sha256(os.fsencode(origin)).hexdigest()
+        stale_bundle = bundle_dir / (project_id + '.bundle')
+        stale_bundle.write_bytes(b'xfile-link-v1\n')
+        stale_bundle.chmod(0o600)
+        run('D', '-c', 'xfile.linkBackend=coordinator', '-C', repos['D'],
+            'xfile', 'clone', '--all', expected=4)
         xf('D', 'clone', '--all')
         verify('D', 'xfdoc-secret', data)
         verify('D', 'parts-secret', b'another publisher')
+        assert stale_bundle.read_bytes() == b'xfile-link-v1\n'
         assert not (repos['D'] / 'private').exists()
         assert not run('D', '-C', repos['D'], 'status', '--porcelain').stdout
         print('PASS Git-origin rendezvous: independent identities, two publishers, interactive selection, all sources, exact bytes')

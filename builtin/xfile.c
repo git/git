@@ -98,7 +98,11 @@ static int owned_dir(const char *path, int create)
 	}
 	if (lstat(path, &st))
 		return errno == ENOENT ? 5 : 7;
-	return S_ISDIR(st.st_mode) && st.st_uid == geteuid() && !(st.st_mode & 077) ? 0 : 4;
+	if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 077)) {
+		error("XFile vault directory must be private and owned by the current user: %s", path);
+		return 4;
+	}
+	return 0;
 }
 
 /* A worktree can be removed and another repository cloned at the same path.
@@ -274,10 +278,17 @@ static int context(struct repository *r, struct xv_ctx *ctx, struct strbuf *stor
 	    !strbuf_realpath(root, repo_get_work_tree(r), 0))
 		return 2;
 	rc = device_paths(r, store);
-	if (!rc)
-		rc = prepare_device(r, legacy_local);
-	if (rc)
+	if (rc) {
+		if (rc == 4)
+			error("XFile device or vault paths are invalid, overlap the checkout, or conflict with the unlock backend");
 		return rc;
+	}
+	rc = prepare_device(r, legacy_local);
+	if (rc) {
+		if (rc == 4)
+			error("cannot initialize or unlock this account's XFile device in this checkout; check its original state directory and unlock backend");
+		return rc;
+	}
 	if (create && safe_create_leading_directories_no_share(store->buf) < 0)
 		return 7;
 	rc = owned_dir(store->buf, create);
@@ -302,7 +313,10 @@ static int context(struct repository *r, struct xv_ctx *ctx, struct strbuf *stor
 		return rc;
 	ctx->store = store->buf;
 	ctx->root = root->buf;
-	return xp_wrap(ctx->wrap);
+	rc = xp_wrap(ctx->wrap);
+	if (rc == 4)
+		error("cannot load the unlock material for this checkout's XFile vault");
+	return rc;
 }
 
 static char *item_path(const char *prefix, const char *s, int stored)
@@ -1014,11 +1028,20 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	inviting = !strcmp(argv[1], "invite");
 	linking = !strcmp(argv[1], "link");
 	if (!o.stop && repo && repo_get_work_tree(repo) && !project_origin(repo, origin)) {
-		rc = xl_project(origin, repo_get_work_tree(repo), &hub);
-		if (rc != 0 && rc != 5)
-			goto out;
-		enrolled = !rc;
+		unsigned char previous[32];
 		git_protected_config(link_backend, &coordinator);
+		/* A dormant enrollment is irrelevant to Git discovery. When the
+		 * checkout has a coordinator binding, still verify it before use. */
+		if (coordinator || o.after_clone ||
+		    local_record(repo, "xfile-link-binding", 0, NULL, previous) != 5) {
+			rc = xl_project(origin, repo_get_work_tree(repo), &hub);
+			if (rc != 0 && rc != 5) {
+				if (rc == 4)
+					error("cannot read the trusted XFile coordinator enrollment for this checkout");
+				goto out;
+			}
+			enrolled = !rc;
+		}
 		managed = enrolled && (coordinator || o.after_clone);
 		memcpy(git_cfg.workspace, origin, sizeof(git_cfg.workspace));
 		git_cfg.git_root = repo_get_work_tree(repo);
@@ -1037,9 +1060,10 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 			size_t nr = 0;
 			struct xg_ref records[XP_MAX_PEERS];
 			int bound = !local_record(repo, "xfile-git-binding", 0, NULL, stored);
-			/* Skip the remote for a legacy paired checkout, unless this
-			 * checkout also has a Git link binding or explicitly asks for all. */
-			if (o.all || bound || xp_check_root(git_cfg.git_root)) {
+			/* A user opening the interactive picker may be upgrading a
+			 * paired checkout. Its old profile must not hide Git offers.
+			 * Keep offline, noninteractive paired retrieval on its original path. */
+			if (o.all || bound || can_prompt() || xp_check_root(git_cfg.git_root)) {
 				rc = xg_list(&r, "refs/xfile/v6/offers/", records, ARRAY_SIZE(records), &nr);
 				if (rc && (o.all || bound))
 					goto out;
@@ -1081,6 +1105,8 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 			return report_result(o.after_clone ? 0 : 2);
 		o.interactive = 1;
 		rc = project_origin(repo, origin);
+		if (rc == 4 && !paired && !o.after_clone)
+			error("no usable remote.origin.url for Git-backed XFile discovery");
 		if (o.after_clone) {
 			unsigned char original[32];
 			const char *hex = getenv("GIT_XFILE_CLONE_ORIGIN_HASH");
@@ -1107,13 +1133,21 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		rc = xl_stop(&ctx);
 		goto out;
 	}
-	if (!rc)
+	if (!rc) {
 		rc = link_binding(repo, "xfile-link-binding", enrolled ? &hub : NULL, 0);
-	if (!rc)
+		if (rc == 4)
+			error("cannot verify this checkout's saved XFile coordinator binding against its enrollment and origin");
+	}
+	if (!rc) {
 		rc = link_binding(repo, "xfile-git-binding", git_cfg.git_origin ? &git_cfg : NULL, 0);
+		if (rc == 4)
+			error("cannot verify this checkout's saved XFile Git binding against its current origin");
+	}
 	if (!rc && (linking || ((managed || git_link) && clone && !o.file &&
 	    !o.connect && !o.code && !o.iface && !o.name))) {
 		rc = binding(repo, &ctx, 0);
+		if (rc == 4)
+			error("cannot verify this checkout's legacy pairing profile and origin against its saved binding");
 		if (!rc)
 			rc = link_binding(repo, git_link ? "xfile-git-binding" : "xfile-link-binding", active, 1);
 		if (!rc && linking)
