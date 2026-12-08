@@ -9,7 +9,9 @@ struct publisher {
 	const struct xv_ctx *ctx;
 	struct xh_config cfg;
 	const struct xv_item *items;
+	const char *name;
 	size_t nr, next_key;
+	uint64_t issued;
 	int listener, life[2], state_fd;
 	FILE *granted;
 	pid_t direct, reverse[XP_MAX_PEERS];
@@ -22,15 +24,32 @@ static void stop_service(int sig UNUSED)
 	stopping = 1;
 }
 
+/* The supervisor publishes the current lease before the admitted device keys
+ * in this anonymous local file. Workers check it even if origin I/O stalls. */
+static int update_lease(struct publisher *p, uint64_t issued)
+{
+	ssize_t n;
+	do {
+		n = pwrite(fileno(p->granted), &issued, sizeof(issued), 0);
+	} while (n < 0 && errno == EINTR);
+	if (n != sizeof(issued))
+		return 7;
+	p->issued = issued;
+	return 0;
+}
+
 /* A worker can be blocked on a remote TCP peer when its supervisor dies.
  * Only the supervisor holds the write end. EOF releases sockets and locks
  * even on SIGKILL, without trusting a PID saved by a previous process. */
 static void *watch_supervisor(void *arg)
 {
 	char byte;
+	uint64_t issued;
 	struct publisher *p = arg;
 	struct pollfd pipefd = { .fd = p->life[0], .events = POLLIN };
-	while (pread(p->state_fd, &byte, 1, 0) == 1 && byte == 'R') {
+	while (pread(p->state_fd, &byte, 1, 0) == 1 && byte == 'R' &&
+	       pread(fileno(p->granted), &issued, sizeof(issued), 0) == sizeof(issued) &&
+	       !xb_lease_expired(issued)) {
 		int rc = poll(&pipefd, 1, 200);
 		if (rc > 0 || (rc < 0 && errno != EINTR))
 			break;
@@ -55,7 +74,7 @@ static int allowed_key(void *data, const unsigned char peer[32])
 	unsigned char entry[32];
 	int fd = fileno(p->granted);
 	for (off_t pos = 0; pos < XP_MAX_PEERS * 32; pos += 32) {
-		if (pread(fd, entry, 32, pos) != 32)
+		if (pread(fd, entry, 32, (off_t)sizeof(p->issued) + pos) != 32)
 			break;
 		if (!memcmp(entry, peer, 32))
 			return 1;
@@ -83,12 +102,15 @@ static void reverse_worker(const struct xg_route *route, const unsigned char pee
 	struct publisher *p = data;
 	size_t slot = XP_MAX_PEERS;
 	pid_t pid;
+	if (xb_lease_expired(p->issued))
+		return;
 	/* The proof of group membership also pins the Noise identity to a
 	 * previously admitted requester. A leaked group token alone is insufficient. */
 	if (!allowed_key(p, peer)) {
 		ssize_t n;
 		do {
-			n = pwrite(fileno(p->granted), peer, 32, (off_t)p->next_key * 32);
+			n = pwrite(fileno(p->granted), peer, 32,
+				   (off_t)sizeof(p->issued) + (off_t)p->next_key * 32);
 		} while (n < 0 && errno == EINTR);
 		if (n != 32)
 			return;
@@ -119,17 +141,8 @@ static void reverse_worker(const struct xg_route *route, const unsigned char pee
 	}
 }
 
-static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int ack)
+static int start_direct(struct publisher *p, int ack)
 {
-	char state;
-	unsigned int interval = 1;
-	int rc = 0;
-	struct sigaction action = { 0 }, oldterm, oldint;
-	stopping = 0;
-	action.sa_handler = stop_service;
-	sigemptyset(&action.sa_mask);
-	sigaction(SIGTERM, &action, &oldterm);
-	sigaction(SIGINT, &action, &oldint);
 	p->direct = fork();
 	if (p->direct == 0) {
 		if (ack >= 0)
@@ -138,8 +151,77 @@ static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int 
 		_exit(xn_serve(p->ctx, &p->cfg, p->items, p->nr, p->listener,
 			       allowed_key, p));
 	}
-	if (p->direct < 0)
-		rc = 7;
+	return p->direct < 0 ? 7 : 0;
+}
+
+static void stop_workers(struct publisher *p)
+{
+	reap_worker(&p->direct, 1);
+	for (size_t i = 0; i < XP_MAX_PEERS; i++)
+		reap_worker(&p->reverse[i], 1);
+}
+
+struct snapshot_check {
+	struct publisher *publisher;
+	size_t matches;
+};
+
+static int check_snapshot(const struct xv_item *item, void *arg)
+{
+	struct snapshot_check *check = arg;
+	const struct publisher *p = check->publisher;
+	if (item->received || (item->expires && item->expires <= (uint64_t)time(NULL)))
+		return 0;
+	for (size_t i = 0; i < p->nr; i++) {
+		const struct xv_item *selected = &p->items[i];
+		if (item->kind == selected->kind && item->epoch == selected->epoch &&
+		    !memcmp(item->share, selected->share, sizeof(item->share)) &&
+		    !memcmp(item->version, selected->version, sizeof(item->version)) &&
+		    !memcmp(item->digest, selected->digest, sizeof(item->digest)) &&
+		    !strcmp(item->path, selected->path)) {
+			check->matches++;
+			break;
+		}
+	}
+	return 0;
+}
+
+static int reconnect(struct publisher *p, struct xb_owner *owner)
+{
+	struct snapshot_check check = { .publisher = p };
+	struct xg_route route;
+	int fd, rc = xv_list(p->ctx, NULL, check_snapshot, &check);
+	if (rc)
+		return rc;
+	if (check.matches != p->nr) {
+		error("XFile link stopped: the previously authorized directory selection changed while offline");
+		return 3;
+	}
+	fd = xn_open(&route, p->cfg.stun[0] ? p->cfg.stun : NULL);
+	if (fd < 0)
+		return 5;
+	rc = xb_reconnect(owner, &p->cfg, p->name, p->items, p->nr, &route);
+	if (rc)
+		close(fd);
+	else
+		p->listener = fd;
+	return rc;
+}
+
+static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int ack)
+{
+	char state;
+	unsigned int interval = 1;
+	int rc, paused = 0;
+	struct sigaction action = { 0 }, oldterm, oldint;
+	stopping = 0;
+	action.sa_handler = stop_service;
+	sigemptyset(&action.sa_mask);
+	sigaction(SIGTERM, &action, &oldterm);
+	sigaction(SIGINT, &action, &oldint);
+	rc = update_lease(p, xb_renewed(owner));
+	if (!rc)
+		rc = start_direct(p, ack);
 	if (ack >= 0) {
 		if (!rc && write_in_full(ack, "R", 1) != 1)
 			rc = 7;
@@ -147,15 +229,55 @@ static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int 
 	}
 	while (!rc && !stopping && pread(state_fd, &state, 1, 0) == 1 && state == 'R') {
 		int status;
-		reap_worker(&p->direct, 0);
-		if (!p->direct) {
-			rc = 7;
+		if (!paused && xb_lease_expired(p->issued)) {
+			stop_workers(p);
+			close(p->listener);
+			p->listener = -1;
+			if (ftruncate(fileno(p->granted), 0)) {
+				rc = 7;
+				break;
+			}
+			p->next_key = 0;
+			paused = 1;
+			fputs("XFile offer expired; pausing transfers until the origin can renew this publication.\n", stderr);
+		}
+		if (paused) {
+			status = reconnect(p, owner);
+			if (!status) {
+				if (stopping || pread(state_fd, &state, 1, 0) != 1 || state != 'R')
+					break;
+				rc = update_lease(p, xb_renewed(owner));
+				if (!rc)
+					rc = start_direct(p, -1);
+				if (rc)
+					break;
+				paused = 0;
+				fputs("XFile publication renewed; accepting fresh device requests.\n", stderr);
+			}
+		} else {
+			reap_worker(&p->direct, 0);
+			if (!p->direct) {
+				if (xb_lease_expired(p->issued))
+					continue;
+				rc = 7;
+				break;
+			}
+			status = xb_tick(owner, reverse_worker, p);
+		}
+		if (status == 3) {
+			rc = status;
 			break;
 		}
-		status = xb_tick(owner, reverse_worker, p);
-		if (status == 3 || xb_expired(owner)) {
-			rc = status ? status : 5;
-			break;
+		if (!paused) {
+			/* A renewal can itself stall past the old lease. Rotate all
+			 * grants on the next iteration before re-enabling transfers. */
+			if (xb_lease_expired(p->issued))
+				continue;
+			if (p->issued != xb_renewed(owner)) {
+				rc = update_lease(p, xb_renewed(owner));
+				if (rc)
+					break;
+			}
 		}
 		interval = status ? (interval < 15 ? interval * 2 : 30) : 2;
 		for (unsigned int i = 0; i < interval * 5 && !stopping; i++) {
@@ -165,9 +287,7 @@ static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int 
 		}
 	}
 	close(p->life[1]);
-	reap_worker(&p->direct, 1);
-	for (size_t i = 0; i < XP_MAX_PEERS; i++)
-		reap_worker(&p->reverse[i], 1);
+	stop_workers(p);
 	xb_stop(owner);
 	sigaction(SIGINT, &oldint, NULL);
 	sigaction(SIGTERM, &oldterm, NULL);
@@ -180,7 +300,7 @@ int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 		       int state_fd, int foreground)
 {
 #ifndef NO_PTHREADS
-	struct publisher p = { .ctx = ctx, .cfg = *cfg, .items = items, .nr = nr };
+	struct publisher p = { .ctx = ctx, .cfg = *cfg, .items = items, .nr = nr, .name = name };
 	struct xg_remote remote = { .root = cfg->git_root, .url = cfg->git_origin };
 	struct xb_owner *owner = NULL;
 	struct xg_route route;
@@ -246,7 +366,8 @@ int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	}
 	if (!rc && !foreground)
 		printf("Linked %s via origin (%zu directories); git xfile link --stop takes it offline.\n", name, nr);
-	close(p.listener);
+	if (p.listener >= 0)
+		close(p.listener);
 done:
 	close(p.life[0]);
 	if (p.granted)

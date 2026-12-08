@@ -98,3 +98,16 @@ python3 contrib/xfile/tests/real_asset.py "$XFILE_GIT" \
   "/Users/btq/ws/feyn/inkmind/design/md/EVT/CAD/InkMind_Assy_EVT_A01.step" \
   --expected-blob 076211b9e0ebcbcb5dabd339f260213506fee29d --unix
 ```
+
+## Windows 主机上的 WSL 2 验收
+
+dev.6 的数据服务运行在 Linux 和 macOS。Windows 原生构建的 `git.exe` 能显示 XFile 版本和帮助，尚未实现本机设备密钥、连接和文件同步。已有 WSL 2 的 Windows 主机可以在发行版内编译并运行本项目的 Linux Git。把工作树和设备状态放在发行版的 Linux 文件系统中，例如 `/home/jeq430/ws/git`。工作树、Git 凭据和生成的设备身份均归这个 Linux 账户使用。
+
+在 PowerShell 运行 `wsl.exe --list --verbose` 确认发行版的 VERSION 为 2。以下示例假设发行版名为 Ubuntu，已安装 Git 构建工具和 Python 3，源码及补丁位于上述路径。
+
+```powershell
+wsl.exe -d Ubuntu --cd /home/jeq430/ws/git --exec make -j1 DEVELOPER=1 NO_RUST=YesPlease NO_GETTEXT=YesPlease all
+wsl.exe -d Ubuntu --cd /home/jeq430/ws/git --exec python3 contrib/xfile/tests/wsl_zero_config.py ./git
+```
+
+测试在 Linux 用户主目录下建立临时裸仓库、两个工作树和两个独立的设备状态目录。A 执行 `xfile add`、`xfile link` 并选择 `all`，B 直接执行 `xfile clone` 并选择 `all`。测试核对目录状态、逐文件 SHA-256 和 Git 忽略规则，退出后清理临时工作区。输出的 `kernel`、`bytes`、`sha256` 和 `ready` 可用于记录这次发行版内的双设备验收。不同物理主机与公网链路需要分别验收。

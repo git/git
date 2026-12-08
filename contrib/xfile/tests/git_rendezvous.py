@@ -14,6 +14,81 @@ import tempfile
 from invitations import Terminal
 
 
+def origin_dns(git, base):
+    """Exercise SSH/curl diagnostic shapes without using DNS or a network."""
+    home = base / 'home'
+    origin = base / 'empty.git'
+    repo = base / 'checkout'
+    home.mkdir(mode=0o700)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'XFILE_'))}
+    env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / '.config'), GIT_CONFIG_NOSYSTEM='1',
+               GIT_CONFIG_GLOBAL=str(home / '.gitconfig'), XFILE_UNLOCK_BACKEND='file',
+               GIT_SSH_VARIANT='ssh', XF_TEST_GIT=git, XF_TEST_ORIGIN=str(origin))
+
+    def run(*args, expected=0):
+        result = subprocess.run([git, *map(str, args)], cwd=base, env=env, timeout=40,
+                                stdin=subprocess.DEVNULL, capture_output=True)
+        assert result.returncode == expected, (args, result.stderr)
+        return result.stdout + result.stderr
+
+    run('init', '-q', '--bare', origin)
+    run('clone', '-q', origin, repo)
+    run('-C', repo, 'remote', 'set-url', 'origin', 'ssh://canary.invalid/project')
+    run('config', '--global', 'xfile.stun', 'off')
+    helper = base / 'fake-ssh'
+    counter = base / 'attempts'
+    helper.write_text("""#!/bin/sh
+case "$XF_TEST_CASE:$*" in
+    push:*git-upload-pack*)
+        printf r >> "$XF_TEST_COUNT"
+        exec "$XF_TEST_GIT" upload-pack "$XF_TEST_ORIGIN"
+        ;;
+    push:*git-receive-pack*) printf w >> "$XF_TEST_COUNT" ;;
+    *) printf x >> "$XF_TEST_COUNT" ;;
+esac
+if test "$XF_TEST_CASE" = transient && test "$(wc -c < "$XF_TEST_COUNT")" -gt 1
+then
+    exec "$XF_TEST_GIT" upload-pack "$XF_TEST_ORIGIN"
+fi
+printf '%s\\n' "$XF_TEST_MESSAGE" >&2
+# Exercise bounded draining of stderr larger than a pipe buffer.
+dd if=/dev/zero bs=1024 count=160 1>&2 2>/dev/null
+exit 255
+""")
+    helper.chmod(0o700)
+    env.update(GIT_SSH_COMMAND=shlex.quote(str(helper)), XF_TEST_COUNT=str(counter))
+    hint = b'DNS lookup failure'
+    ssh = 'ssh: Could not resolve hostname canary.invalid: Temporary failure in name resolution'
+    cases = [
+        ('ssh', ssh, 2),
+        ('proxy', "fatal: unable to access 'https://canary.invalid/': Could not resolve proxy: canary.invalid", 2),
+        ('auth', 'canary.invalid: Permission denied (publickey).', 1),
+        ('remote', 'remote: ' + ssh, 1),
+        ('transient', ssh, 2),
+    ]
+    for label, message, attempts in cases:
+        counter.write_bytes(b'')
+        env.update(XF_TEST_CASE=label, XF_TEST_MESSAGE=message)
+        output = run('-C', repo, 'xfile', 'clone', '--all', expected=5)
+        assert counter.read_bytes() == b'x' * attempts, (label, output)
+        assert output.count(hint) == (1 if label in ('ssh', 'proxy') else 0), (label, output)
+        assert b'canary.invalid' not in output, (label, output)
+        if label == 'transient':
+            # The repeated query successfully listed the intentionally empty origin.
+            assert b'run git xfile link' in output, output
+    directory = repo / 'xfdoc'
+    directory.mkdir()
+    (directory / 'part.step').write_text('fixture')
+    run('-C', repo, 'xfile', 'add', '--', 'xfdoc')
+    counter.write_bytes(b'')
+    env.update(XF_TEST_CASE='push', XF_TEST_MESSAGE=ssh)
+    output = run('-C', repo, 'xfile', 'link', '--all', expected=5)
+    assert counter.read_bytes() == b'rw', output
+    assert output.count(hint) == 1 and b'canary.invalid' not in output, output
+    assert not run('--git-dir', origin, 'for-each-ref', 'refs/xfile')
+    print('PASS bounded SSH/proxy DNS diagnostics, one read retry, no push retry, authorization errors distinct')
+
+
 def scenario(git, base):
     origin = base / 'origin.git'
     envs = {}
@@ -187,8 +262,9 @@ def scenario(git, base):
             print('PASS both directions blocked: reported failure without a partial checkout')
         remote('config', 'receive.hideRefs', 'refs/xfile/v6/requests')
         try:
-            result = xf('readonly', 'clone', '--all', expected=None)
-            assert result.returncode and not (repos['readonly'] / 'xfdoc-secret').exists()
+            result = xf('readonly', 'clone', '--all', expected=5)
+            assert b'could not publish the access request' in result.stderr, result.stderr
+            assert not (repos['readonly'] / 'xfdoc-secret').exists()
             assert b'xfdoc-secret' not in result.stderr and b'Second' not in result.stderr
         finally:
             remote('config', '--unset', 'receive.hideRefs')
@@ -202,5 +278,7 @@ def scenario(git, base):
 
 
 if __name__ == '__main__':
+    with tempfile.TemporaryDirectory(prefix='xf-origin-dns-') as d:
+        origin_dns(str(Path(sys.argv[1]).resolve()), Path(d).resolve())
     with tempfile.TemporaryDirectory(prefix='xf-origin-') as d:
         scenario(str(Path(sys.argv[1]).resolve()), Path(d).resolve())

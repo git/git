@@ -961,11 +961,8 @@ static int link_clone(struct repository *r, struct xv_ctx *ctx,
 	int rc = cfg->git_routes ?
 		xb_lookup(&remote, cfg, cfg->stun[0] ? cfg->stun : NULL,
 			  nodes, ARRAY_SIZE(nodes), &nr) : xh_list(cfg, nodes, &nr);
-	if (rc) {
-		if (cfg->git_routes && rc == 5)
-			error("no live publisher granted this device access; check write access to origin's XFile requests and any publisher device pins");
+	if (rc)
 		return rc;
-	}
 	if (!nr) {
 		if (!o->after_clone)
 			fputs("xfile: no enrolled publisher online for this project\n", stderr);
@@ -1019,7 +1016,7 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		return argc <= 1 ? 2 : 0;
 	}
 #ifdef _WIN32
-	return error("XFile data services require a supported POSIX build");
+	return error("native Windows XFile transfers are unavailable; run the XFile-enabled Linux Git in a WSL 2 distribution and its Linux working tree");
 #else
 	rc = parse_args(argc, argv, &o);
 	if (rc)
@@ -1199,7 +1196,7 @@ int cmd_xfile_service(int argc, const char **argv, const char *prefix, struct re
 		return argc < 2 ? 2 : 0;
 	}
 #ifdef _WIN32
-	return error("XFile data services require a supported POSIX build");
+	return error("native Windows XFile device services are unavailable; use the XFile-enabled Linux Git in the same WSL 2 distribution as the working tree");
 #else
 	if (!strcmp(argv[1], "hub")) {
 		rc = device_paths(repo, &store);

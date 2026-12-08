@@ -250,25 +250,77 @@ static void close_extra(long limit)
 		close(fd);
 }
 
+/* Never forward helper stderr. It can contain credential-bearing URLs,
+ * proxy settings or arbitrary text supplied by a remote. */
+struct transport_error {
+	char text[8192];
+	size_t used;
+};
+
+static void drain_errors(int fd, struct transport_error *err)
+{
+	char buf[4096];
+
+	/* Bound the work per poll even when a helper emits stderr continuously. */
+	for (unsigned i = 0; i < 16; i++) {
+		ssize_t n = read(fd, buf, sizeof(buf));
+		size_t copy = sizeof(err->text) - 1 - err->used;
+		if (n <= 0)
+			break;
+		if (copy > (size_t)n)
+			copy = (size_t)n;
+		memcpy(err->text + err->used, buf, copy);
+		err->used += copy;
+	}
+}
+
+static int starts_with(const char *text, const char *prefix)
+{
+	return !strncmp(text, prefix, strlen(prefix));
+}
+
+static int dns_failure(struct transport_error *err)
+{
+	char *line, *rest;
+
+	err->text[err->used] = 0;
+	for (line = strtok_r(err->text, "\n", &rest); line; line = strtok_r(NULL, "\n", &rest)) {
+		const char *detail;
+		if (starts_with(line, "ssh: Could not resolve hostname "))
+			return 1;
+		if (!starts_with(line, "fatal: unable to access '"))
+			continue;
+		detail = strrchr(line, '\'');
+		if (detail && (starts_with(detail, "': Could not resolve host:") ||
+			       starts_with(detail, "': Could not resolve proxy:")))
+			return 1;
+	}
+	return 0;
+}
+
+#define XG_DNS_FAILURE 128 /* internal result from a plumbing subprocess */
 /* Run stock Git plumbing. Stdio is private and bounded, the deadline covers
  * credential/transport subprocesses too. A short read must never look like
  * a valid empty ref list. No shell command is assembled from remote data. */
-static int command(const struct scratch *s, const char *cwd, const char *const args[],
-		   const void *input, size_t inlen, void *out, size_t cap, size_t *n)
+static int command_until(const struct scratch *s, const char *cwd, const char *const args[],
+		   const void *input, size_t inlen, void *out, size_t cap, size_t *n, int64_t remote_deadline)
 {
 	const char *argv[38] = { s->git, "-C", cwd };
 	FILE *in = NULL, *capture = NULL;
-	int nullfd = -1, infd, outfd, status, rc = 7;
+	int errfd = -1, err_read = -1, infd, outfd, status, rc = 7;
+	struct transport_error err;
 	size_t argc = 3;
 	pid_t pid, done;
 	struct stat st;
 	struct rlimit filesize;
 	long maxfd = sysconf(_SC_OPEN_MAX);
 	int64_t start = now_ms();
+	int64_t deadline = remote_deadline ? remote_deadline : start + XG_TIMEOUT * 1000;
 	/* A local receive-pack updates the real server's packed-refs. A size
 	 * ceiling there could interrupt a valid multi-megabyte ref rewrite. */
 	int limit_files = strcmp(args[0], "push") != 0;
 
+	err.used = 0;
 	*n = 0;
 	if (start < 0 || maxfd < 3 || getrlimit(RLIMIT_FSIZE, &filesize))
 		return 7;
@@ -281,8 +333,18 @@ static int command(const struct scratch *s, const char *cwd, const char *const a
 	}
 	in = tmpfile();
 	capture = tmpfile();
-	nullfd = open("/dev/null", O_WRONLY);
-	if (!in || !capture || nullfd < 0 || (inlen && fwrite(input, 1, inlen, in) != inlen) ||
+	if (remote_deadline) {
+		int fds[2];
+		if (pipe(fds))
+			goto finish;
+		err_read = fds[0];
+		errfd = fds[1];
+		if (fcntl(err_read, F_SETFL, O_NONBLOCK) < 0)
+			goto finish;
+	} else {
+		errfd = open("/dev/null", O_WRONLY);
+	}
+	if (!in || !capture || errfd < 0 || (inlen && fwrite(input, 1, inlen, in) != inlen) ||
 	    fseek(in, 0, SEEK_SET))
 		goto finish;
 	infd = fileno(in);
@@ -293,29 +355,33 @@ static int command(const struct scratch *s, const char *cwd, const char *const a
 	if (!pid) {
 		if (setpgid(0, 0) || (limit_files && setrlimit(RLIMIT_FSIZE, &filesize)) ||
 		    dup2(infd, 0) < 0 || dup2(outfd, 1) < 0 ||
-		    dup2(nullfd, 2) < 0)
+		    dup2(errfd, 2) < 0)
 			_exit(127);
 		close_extra(maxfd);
 		execve(s->git, (char *const *)argv, s->env);
 		_exit(127);
 	}
+	close(errfd);
+	errfd = -1;
 	setpgid(pid, pid);
 	for (;;) {
 		int64_t now;
 		const struct timespec pause = { 0, 3000000 };
+		if (err_read >= 0)
+			drain_errors(err_read, &err);
 		done = waitpid(pid, &status, WNOHANG);
 		if (done == pid)
 			break;
 		if (done < 0 && errno != EINTR)
 			goto finish;
 		now = now_ms();
-		if (now < 0 || now - start >= XG_TIMEOUT * 1000 ||
+		if (now < 0 || now >= deadline ||
 		    fstat(fileno(capture), &st) || (uintmax_t)st.st_size > cap) {
 			kill(-pid, SIGKILL);
 			kill(pid, SIGKILL);
 			while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
 				;
-			rc = (now >= 0 && now - start < XG_TIMEOUT * 1000) ? 6 : 5;
+			rc = (now >= 0 && now < deadline) ? 6 : 5;
 			goto finish;
 		}
 		nanosleep(&pause, NULL);
@@ -335,9 +401,57 @@ finish:
 		fclose(in);
 	if (capture)
 		fclose(capture);
-	if (nullfd >= 0)
-		close(nullfd);
+	if (errfd >= 0)
+		close(errfd);
+	if (err_read >= 0) {
+		if (rc == 5) {
+			drain_errors(err_read, &err);
+			if (dns_failure(&err))
+				rc = XG_DNS_FAILURE;
+		}
+		close(err_read);
+	}
 	return rc;
+}
+
+static int command(const struct scratch *s, const char *cwd, const char *const args[],
+		   const void *input, size_t inlen, void *out, size_t cap, size_t *n)
+{
+	return command_until(s, cwd, args, input, inlen, out, cap, n, 0);
+}
+
+/* Only repeat the initial read. A failed push may already have taken
+ * effect; its caller owns the existing lease and recovery semantics. */
+static int remote_command(const struct scratch *s, const char *const args[],
+			  void *out, size_t cap, size_t *n)
+{
+	static int64_t last_report = -1;
+	const struct timespec backoff = { 0, 500000000 };
+	int64_t start = now_ms(), deadline, now;
+	int rc;
+
+	*n = 0;
+	if (start < 0)
+		return 7;
+	deadline = start + XG_TIMEOUT * 1000;
+	rc = command_until(s, s->path, args, NULL, 0, out, cap, n, deadline);
+	now = now_ms();
+	if (rc == XG_DNS_FAILURE && !strcmp(args[0], "ls-remote") &&
+	    now >= 0 && now + 500 < deadline) {
+		nanosleep(&backoff, NULL);
+		now = now_ms();
+		if (now >= 0 && now < deadline)
+			rc = command_until(s, s->path, args, NULL, 0, out, cap, n, deadline);
+	}
+	if (rc != XG_DNS_FAILURE)
+		return rc;
+	now = now_ms();
+	if (now >= 0 && (last_report < 0 || now - last_report >= 60000)) {
+		last_report = now;
+		fputs("xfile: Git transport reported a DNS lookup failure for the origin host or proxy; "
+		      "check name resolution on this device and retry git ls-remote origin.\n", stderr);
+	}
+	return 5;
 }
 
 static int remove_entry(const char *p, const struct stat *st, int type, struct FTW *info)
@@ -452,7 +566,7 @@ int xg_list(const struct xg_remote *r, const char *prefix, struct xg_ref *refs,
 	if (rc)
 		goto finish;
 	args[3] = r->url;
-	rc = command(&s, s.path, args, NULL, 0, buf, max, &n);
+	rc = remote_command(&s, args, buf, max, &n);
 	if (rc)
 		goto finish;
 	buf[n] = 0;
@@ -507,7 +621,7 @@ int xg_read(const struct xg_remote *r, const struct xg_ref *ref, void *out,
 	}
 	fetch[11] = r->url;
 	snprintf(spec, sizeof(spec), "%s:refs/xfile-mail/read", ref->name);
-	rc = command(&s, s.path, fetch, NULL, 0, buf, sizeof(buf), &n);
+	rc = remote_command(&s, fetch, buf, sizeof(buf), &n);
 	if (!rc)
 		rc = command(&s, s.path, resolved, NULL, 0, buf, sizeof(buf), &n);
 	if (rc)
@@ -575,7 +689,7 @@ static int push(const struct scratch *s, const struct xg_remote *r, const char *
 
 	snprintf(lease, sizeof(lease), "--force-with-lease=%s:%s", name, expected);
 	snprintf(spec, sizeof(spec), "%s:%s", new_oid, name);
-	rc = command(s, s->path, args, NULL, 0, status, sizeof(status) - 1, &n);
+	rc = remote_command(s, args, status, sizeof(status) - 1, &n);
 	status[n] = 0;
 	if (rc == 5 && strstr(status, "[rejected]") && strstr(status, "(stale info)"))
 		return 3;

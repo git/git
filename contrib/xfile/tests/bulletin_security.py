@@ -22,18 +22,23 @@ def scenario(git, base):
                    XFILE_UNLOCK_BACKEND='file')
         envs[who] = env
 
-    def run(who, *args, rc=0, data=None):
+    def run(who, *args, rc=0, data=None, diagnostic=None):
         result = subprocess.run([git, *map(str, args)], cwd=base,
                                 env=envs[who], input=data or b'', capture_output=True, timeout=80)
         if result.returncode != rc:
             raise AssertionError((args, rc, result.returncode, result.stderr[-1600:]))
+        if diagnostic is not None:
+            assert diagnostic in result.stderr, (args, result.stderr)
+        if not rc and args[-2:] == ('clone', '--all'):
+            assert b'publisher announcement expired' not in result.stderr, result.stderr
         return result.stdout.strip()
 
     def origin_cmd(*args, **opts):
         return run('A', '-C', origin, *args, **opts)
 
-    def client(who, repo, rc=0):
-        return run(who, '-C', base / repo, 'xfile', 'clone', '--all', rc=rc)
+    def client(who, repo, rc=0, diagnostic=None):
+        return run(who, '-C', base / repo, 'xfile', 'clone', '--all', rc=rc,
+                   diagnostic=diagnostic)
 
     def wait(predicate):
         deadline = time.monotonic() + 10
@@ -68,10 +73,13 @@ def scenario(git, base):
     hooks.mkdir(exist_ok=True)
     log = origin / ('captured-' + recipient)
     denial = origin / ('captured-' + denied)
+    request_seen = origin / 'request-seen'
     block = origin / 'hold-grant'
     for name, body in {
         'post-receive': '''while read old new ref; do
-case "$ref" in refs/xfile/v6/grants/*)
+case "$ref" in
+ refs/xfile/v6/requests/*) echo received >>request-seen ;;
+ refs/xfile/v6/grants/*)
  case "$new" in *[1-9a-f]*)
   path="captured-${ref##*/}"
   printf '%s %s\\n' "$ref" "$new" >"$path.tmp" && mv "$path.tmp" "$path" ;;
@@ -102,18 +110,25 @@ done
         def replace(data):
             oid = origin_cmd('hash-object', '-w', '--stdin', data=data).decode()
             origin_cmd('update-ref', offer, oid)
+            return oid
 
         expired = bytearray(packet)
-        expired[4:12] = bytes(8)
-        replace(expired)
-        client('B', 'B', rc=5)
-        assert not (base / 'B' / file).exists()
+        expired[4:12] = (int(time.time()) - 600).to_bytes(8, 'big')
+        expired_oid = replace(expired)
+        client('B', 'B', rc=5, diagnostic=b'publisher announcement expired')
+        assert not request_seen.exists() and not (base / 'B' / file).exists()
+        ahead = bytearray(packet)
+        ahead[4:12] = (int(time.time()) + 600).to_bytes(8, 'big')
+        replace(ahead)
+        client('B', 'B', rc=5, diagnostic=b'publisher announcement is ahead of this clock')
+        assert not request_seen.exists()
         origin_cmd('update-ref', offer, original)
 
         # Unknown writer can submit a request but the owner seals a denial.
-        client('C', 'C', rc=5)
+        client('C', 'C', rc=5, diagnostic=b'publisher explicitly denied this device')
         assert not (base / 'C' / file).exists()
         wait(denial.exists)
+        assert request_seen.exists()
         denied_oid = denial.read_text().split()[1]
         assert origin_cmd('cat-file', '-s', denied_oid) == b'73'
 
@@ -126,7 +141,14 @@ done
         wait(log.exists)
         log.unlink()
 
-        client('B', 'B')
+        # A different owner leaving an expired offer must not hide a live
+        # publisher or print a misleading error during successful discovery.
+        stale_ref = offer.rsplit('/', 1)[0] + '/' + denied
+        origin_cmd('update-ref', stale_ref, expired_oid)
+        try:
+            client('B', 'B')
+        finally:
+            origin_cmd('update-ref', '-d', stale_ref)
         assert (base / 'B' / file).read_bytes() == content
         wait(log.exists)
         grant_ref, old_grant = log.read_text().split()

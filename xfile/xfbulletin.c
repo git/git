@@ -36,12 +36,32 @@ struct xb_owner {
 	struct strbuf catalog;
 	uint64_t renewed;
 };
+enum join_issue {
+	JOIN_SELF, JOIN_READ, JOIN_EXPIRED, JOIN_FUTURE, JOIN_INVALID, JOIN_CHANGED,
+	JOIN_BUSY, JOIN_WRITE, JOIN_WAIT, JOIN_POLL, JOIN_DENIED, JOIN_ISSUES
+};
+
+static const char *const issue_text[JOIN_ISSUES] = {
+	[JOIN_SELF] = "publication belongs to this device",
+	[JOIN_READ] = "could not read the XFile announcement or request from origin",
+	[JOIN_EXPIRED] = "publisher announcement expired; keep 'git xfile link' running on the publisher and check its clock",
+	[JOIN_FUTURE] = "publisher announcement is ahead of this clock; check UTC time on both devices",
+	[JOIN_INVALID] = "invalid announcement or authenticated catalog; refresh the publication",
+	[JOIN_CHANGED] = "publisher announcement changed or was withdrawn during discovery; retry clone",
+	[JOIN_BUSY] = "another access request from this device is pending; retry after it finishes",
+	[JOIN_WRITE] = "could not publish the access request to origin; check Git credentials, connectivity and refs/xfile/v6/requests write permission",
+	[JOIN_WAIT] = "request was published but no authenticated grant arrived; check that the publisher is running and that both checkouts use the same origin URL",
+	[JOIN_POLL] = "request was published but its grant could not be read from origin",
+	[JOIN_DENIED] = "publisher explicitly denied this device; check its device admission policy"
+};
+
 struct joining {
 	unsigned char pub[32], gen[16], challenge[16], shared[32];
 	struct xg_ref offer, request, grant;
 	unsigned char *advert;
 	size_t advert_len;
 	int done, listener;
+	enum join_issue issue;
 };
 
 static void ref_name(char *dst, size_t cap, const char *kind,
@@ -259,11 +279,12 @@ invalid:
 
 static int announce(struct xb_owner *s)
 {
+	uint64_t issued = (uint64_t)time(NULL);
 	int rc = write_record(&s->remote, &s->offer, "X6Of", s->project,
 			      s->gen, NULL, s->token, s->pub, NULL,
 			      (unsigned char *)s->catalog.buf, s->catalog.len);
 	if (!rc)
-		s->renewed = (uint64_t)time(NULL);
+		s->renewed = issued;
 	return rc;
 }
 
@@ -312,10 +333,46 @@ static int pinned(const struct xb_owner *s, const unsigned char peer[32])
 			return 1;
 	return !s->npins;
 }
-int xb_expired(const struct xb_owner *s)
+
+uint64_t xb_renewed(const struct xb_owner *s)
+{
+	return s->renewed;
+}
+
+int xb_lease_expired(uint64_t issued)
 {
 	uint64_t now = (uint64_t)time(NULL);
-	return now < s->renewed || now >= s->renewed + XB_TTL;
+	return now < issued || now - issued >= XB_TTL;
+}
+
+/* Only renew the offer we last published. A deleted or replaced offer is
+ * an explicit loss of ownership. After expiry require a new handshake for
+ * every device, including those which knew the previous catalog key. */
+int xb_reconnect(struct xb_owner *s, struct xh_config *cfg, const char *name,
+		 const struct xv_item *items, size_t nr, const struct xg_route *route)
+{
+	unsigned char token[32], gen[16];
+	uint64_t issued = (uint64_t)time(NULL);
+	struct strbuf catalog = STRBUF_INIT;
+	int rc = make_catalog(&catalog, name, route, items, nr);
+	if (!rc && (xf_random(token, sizeof(token)) || xf_random(gen, sizeof(gen))))
+		rc = 7;
+	if (!rc) {
+		rc = write_record(&s->remote, &s->offer, "X6Of", s->project,
+				  gen, NULL, token, s->pub, NULL,
+				  (unsigned char *)catalog.buf, catalog.len);
+		if (!rc) {
+			strbuf_swap(&s->catalog, &catalog);
+			memcpy(s->token, token, sizeof(token));
+			memcpy(cfg->token, token, sizeof(token));
+			memcpy(s->gen, gen, sizeof(gen));
+			s->renewed = issued;
+		}
+	}
+	xf_wipe(token, sizeof(token));
+	xf_wipe(catalog.buf, catalog.len);
+	strbuf_release(&catalog);
+	return rc;
 }
 
 static int service_request(struct xb_owner *s, const struct xg_ref *ref, size_t prefix,
@@ -388,7 +445,9 @@ static int service_request(struct xb_owner *s, const struct xg_ref *ref, size_t 
 out:
 	xf_wipe(shared, sizeof(shared));
 	xf_wipe(grant, sizeof(grant));
-	return rc;
+	/* A competing change to an individual grant does not supersede this
+	 * publisher's offer. Retry this request on the next poll. */
+	return rc == 3 ? 0 : rc;
 }
 
 /* A receiver removes its request after it has opened the grant. Also reap
@@ -489,6 +548,22 @@ static int previous_request(const struct xg_remote *r, const struct joining *j)
 	return fresh(old, "X6Rq", n) && !memcmp(old->gen, j->gen, 16) ? 3 : 0;
 }
 
+/* An ordinary renewal can move the ref between ls-remote and fetch. Keep
+ * the OID check, then re-read only this ref instead of losing a live peer. */
+static int read_offer(const struct xg_remote *r, struct xg_ref *ref,
+		      unsigned char *buf, size_t *len)
+{
+	for (int attempt = 0; attempt < 3; attempt++) {
+		int rc = xg_read(r, ref, buf, XB_MAX, len);
+		if (rc != 3 || attempt == 2)
+			return rc;
+		rc = current_ref(r, ref);
+		if (rc || !ref->oid[0])
+			return rc ? rc : 3;
+	}
+	return 3;
+}
+
 static int request_offer(const struct xg_remote *r, const struct xh_config *cfg,
 			 const char *stun, struct xg_route *observed, const struct xg_ref *offer,
 			 const unsigned char secret[32], const unsigned char self[32],
@@ -500,18 +575,31 @@ static int request_offer(const struct xg_remote *r, const struct xh_config *cfg,
 	const char *id;
 	int rc;
 	j->listener = -1;
+	j->issue = JOIN_INVALID;
 	if (!skip_prefix(offer->name, XB_ROOT "offers/", &id) ||
-	    xp_decode_hex(id, j->pub, 32) || !memcmp(j->pub, self, 32))
+	    xp_decode_hex(id, j->pub, 32))
 		return 5;
+	if (!memcmp(j->pub, self, 32)) {
+		j->issue = JOIN_SELF;
+		return 5;
+	}
 	j->advert = xmalloc(XB_MAX);
-	rc = xg_read(r, offer, j->advert, XB_MAX, &j->advert_len);
-	if (rc)
+	j->offer = *offer;
+	rc = read_offer(r, &j->offer, j->advert, &j->advert_len);
+	if (rc) {
+		j->issue = rc == 3 ? JOIN_CHANGED : rc == 6 ? JOIN_INVALID : JOIN_READ;
 		return rc;
+	}
 	e = (struct envelope *)j->advert;
-	if (!fresh(e, "X6Of", j->advert_len) || xf_x25519(j->shared, secret, j->pub))
+	if (j->advert_len < XB_HEAD || memcmp(e->type, "X6Of", 4))
+		return 5;
+	if (!fresh(e, "X6Of", j->advert_len)) {
+		j->issue = get_be64(e->issued) > (uint64_t)time(NULL) ? JOIN_FUTURE : JOIN_EXPIRED;
+		return 5;
+	}
+	if (xf_x25519(j->shared, secret, j->pub))
 		return 5;
 	memcpy(j->gen, e->gen, 16);
-	j->offer = *offer;
 	if (xf_random(j->challenge, 16))
 		return 7;
 	if (observed->port)
@@ -528,12 +616,18 @@ static int request_offer(const struct xg_remote *r, const struct xh_config *cfg,
 	ref_name(j->request.name, sizeof(j->request.name), "requests", j->pub, self);
 	ref_name(j->grant.name, sizeof(j->grant.name), "grants", j->pub, self);
 	rc = current_ref(r, &j->request);
-	if (!rc)
+	j->issue = JOIN_READ;
+	if (!rc) {
 		rc = previous_request(r, j);
-	if (!rc)
+		if (rc == 3)
+			j->issue = JOIN_BUSY;
+	}
+	if (!rc) {
 		rc = write_record(r, &j->request, "X6Rq", cfg->workspace, j->gen,
 				  j->challenge, j->shared, j->pub, self,
 				  (unsigned char *)message.buf, message.len);
+		j->issue = !rc ? JOIN_WAIT : rc == 3 ? JOIN_BUSY : JOIN_WRITE;
+	}
 	if (rc)
 		j->request.oid[0] = 0; /* Never withdraw an earlier request on failure. */
 out:
@@ -551,23 +645,30 @@ static int check_grant(const struct xg_remote *remote, const struct xh_config *c
 	struct xg_ref ref = j->grant, latest = j->offer;
 	size_t n;
 	int rc = current_ref(remote, &ref);
+	j->issue = rc ? JOIN_POLL : JOIN_WAIT;
 	if (rc || !*ref.oid || !strcmp(j->grant.oid, ref.oid))
 		return rc;
 	rc = xg_read(remote, &ref, record, sizeof(record), &n);
-	if (rc)
+	if (rc) {
+		if (rc != 3 && rc != 6)
+			j->issue = JOIN_POLL;
 		return rc == 3 || rc == 6 ? 0 : rc;
-	j->grant = ref;
+	}
 	if (!fresh(e, "X6Gr", n) || memcmp(e->gen, j->gen, 16) ||
 	    memcmp(e->challenge, j->challenge, 16) ||
-	    record_crypt(0, e, n, j->shared, cfg->workspace, j->pub, self, payload))
+	    record_crypt(0, e, n, j->shared, cfg->workspace, j->pub, self, payload)) {
+		j->grant = ref;
 		return 0;
+	}
 	if (n != XB_HEAD+65 || payload[0] != 1) {
+		j->issue = n == XB_HEAD+1 && !payload[0] ? JOIN_DENIED : JOIN_INVALID;
 		j->done = 1;
 		goto out;
 	}
 	/* Re-read the offer when the server has renewed it, and reject removal
 	 * or an incarnation change between listing and grant consumption. */
 	rc = current_ref(remote, &latest);
+	j->issue = rc ? JOIN_POLL : JOIN_CHANGED;
 	if (rc)
 		goto out;
 	if (!latest.oid[0]) {
@@ -575,9 +676,18 @@ static int check_grant(const struct xg_remote *remote, const struct xh_config *c
 		goto out;
 	}
 	if (strcmp(latest.oid, j->offer.oid)) {
-		rc = xg_read(remote, &latest, j->advert, XB_MAX, &j->advert_len);
-		if (rc)
+		rc = read_offer(remote, &latest, j->advert, &j->advert_len);
+		if (rc) {
+			if (rc == 5)
+				j->issue = JOIN_POLL;
+			else if (rc == 6) {
+				j->issue = JOIN_INVALID;
+				j->done = 1;
+				rc = 0;
+			}
 			goto out;
+		}
+		j->offer = latest;
 	}
 	j->done = 1;
 	if (!fresh(advert, "X6Of", j->advert_len) || memcmp(advert->gen, j->gen, 16))
@@ -589,6 +699,7 @@ static int check_grant(const struct xg_remote *remote, const struct xh_config *c
 		xf_sha256(catalog, j->advert_len-XB_HEAD, digest);
 	if (rc || memcmp(digest, payload+33, 32) ||
 	    parse_catalog(catalog, j->advert_len-XB_HEAD, node)) {
+		j->issue = JOIN_INVALID;
 		rc = 0;
 		goto out;
 	}
@@ -625,14 +736,19 @@ int xb_lookup(const struct xg_remote *remote, const struct xh_config *cfg,
 	struct xg_route observed = { { 0 }, { 0 }, 0 };
 	unsigned char secret[32], self[32];
 	size_t nrefs = 0, nr = 0, i, pending;
+	size_t issues[JOIN_ISSUES] = { 0 };
 	int64_t deadline;
 	int rc;
 	*count = 0;
 	if (!cap || cap > XP_MAX_PEERS)
 		return 2;
 	rc = xg_list(remote, XB_ROOT "offers/", refs, ARRAY_SIZE(refs), &nrefs);
-	if (rc || !nrefs)
+	if (rc || !nrefs) {
+		if (!rc || rc == 5)
+			error("%s", rc ? "could not list XFile announcements on origin" :
+				"no publisher announcement on origin; run git xfile link on the publisher");
 		return rc ? rc : 5;
+	}
 	if (xp_load_secret(secret))
 		return 4;
 	xf_public(self, secret);
@@ -640,6 +756,7 @@ int xb_lookup(const struct xg_remote *remote, const struct xh_config *cfg,
 	for (i = 0; i < nrefs && nr < cap; i++) {
 		rc = request_offer(remote, cfg, stun, &observed, refs+i, secret, self, joins+nr);
 		if (rc) {
+			issues[joins[nr].issue]++;
 			end_request(remote, joins+nr);
 			if (rc == 3 || rc == 5 || rc == 6)
 				continue;
@@ -654,6 +771,10 @@ int xb_lookup(const struct xg_remote *remote, const struct xh_config *cfg,
 			if (joins[i].done)
 				continue;
 			rc = check_grant(remote, cfg, self, joins+i, out+*count);
+			if (rc == 3 || rc == 5) {
+				pending++;
+				continue;
+			}
 			if (rc)
 				goto out;
 			if (joins[i].done == 2)
@@ -665,6 +786,13 @@ int xb_lookup(const struct xg_remote *remote, const struct xh_config *cfg,
 			sleep_millisec(350);
 	} while (pending && xp_monotonic_ms() < deadline);
 	rc = *count ? 0 : 5;
+	if (rc == 5) {
+		for (i = 0; i < nr; i++)
+			issues[joins[i].issue]++;
+		for (i = 0; i < ARRAY_SIZE(issues); i++)
+			if (issues[i])
+				error("XFile: %s (%"PRIuMAX")", issue_text[i], (uintmax_t)issues[i]);
+	}
 out:
 	xf_wipe(secret, sizeof(secret));
 	for (i = 0; i < nr; i++)

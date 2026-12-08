@@ -106,7 +106,7 @@ git xfile clone --all
 
 ## 5. 公网地址、可达性与失败定位
 
-A 和 B 向观察器发送 STUN Binding 请求，解析与当次事务 ID 匹配的 XOR-MAPPED-ADDRESS。默认观察器为 `stun.cloudflare.com:3478/UDP`。观察器看到的 IP 可能属于 NAT 网关；其返回的 UDP 端口与 XFile 的 TCP 监听端口用途不同。XFile 只取观察到的 IP，通告自己的 TCP 监听端口，使用真实 TCP 与身份握手确认可达性。地址记录在本次 link 启动时采集；更换 Wi-Fi、VPN 或出口后重新启动 link。允许在受保护配置用 `xfile.stun=主机:端口` 指定其他观察器，或用 `off` 关闭；无法得到 STUN 回复时仍可使用可达的本地或反向路由。
+A 和 B 向观察器发送 STUN Binding 请求，解析与当次事务 ID 匹配的 XOR-MAPPED-ADDRESS。默认观察器为 `stun.cloudflare.com:3478/UDP`。观察器看到的 IP 可能属于 NAT 网关；其返回的 UDP 端口与 XFile 的 TCP 监听端口用途不同。XFile 只取观察到的 IP，通告自己的 TCP 监听端口，使用真实 TCP 与身份握手确认可达性。link 启动时采集地址。公告过期后，仍在运行的发布进程会在恢复连接时重新采集地址。如果网络已经切换而公告仍在按时续约，可以重新启动 link 立即刷新地址。允许在受保护配置用 `xfile.stun=主机:端口` 指定其他观察器，或用 `off` 关闭；无法得到 STUN 回复时仍可使用可达的本地或反向路由。
 
 | 现象 | 判断与处理 |
 |---|---|
@@ -115,6 +115,23 @@ A 和 B 向观察器发送 STUN Binding 请求，解析与当次事务 ID 匹配
 | A 位于没有映射端口的容器中 | B 先尝试正向路径，A 还能主动拨向 B。只要 B 的监听地址和端口从 A 可达，就有机会通过反向连接传输。macOS 防火墙和 Docker Desktop 的路由策略仍会影响结果 |
 | 两端都不能接收入站 TCP | origin 仍可交换元数据；文件传输需要至少一条直达路由或双方可连接的中继。当前 Git 远端模式不实现 ICE、自动端口映射或公共 TURN 中继。已有 dev.5 协调服务的部署可在两端通过受保护配置选用 `xfile.linkBackend=coordinator` 并使用该部署的授权 |
 | 希望只给特定设备 | B 用 `git xfile--service identity show` 查看完整公钥；A 用 `git config --global --add xfile.allowedDevice <B的64位十六进制公钥>` 固定设备，再 link。该配置对相应用户的发布生效；可使用 Git 的按目录条件包含配置限定到项目。变更策略后重启并确认范围 |
+
+### 公告过期与授权失败
+
+A 每 60 秒尝试续约，公告有效期为 180 秒。接收端只向持有有效公告的设备发送请求。远端仍显示一条引用，只能证明曾经发布过。两个设备时钟的偏差也会影响判断。
+
+如果 A 的普通 Git 同时报告 `Could not resolve hostname`，系统解析器尚未得到 origin 主机的地址。以 github.com 为例，Docker Linux 中运行 `getent ahosts github.com`；Mac 宿主运行 `dscacheutil -q host -a name github.com`。两者都失败时先恢复宿主网络、VPN 或其 DNS；只有容器失败时检查 Docker 使用的 DNS，在可中断其他工作时重启该容器再测。A 能解析后，用 `git ls-remote --exit-code origin HEAD` 验证 Git 读取，随后用 `git xfile link` 完成真正的公告写入。以上检查不改动项目代码或设备身份。
+
+| B 的提示片段 | 本次操作进行到哪一步 | 如何恢复 |
+|---|---|---|
+| `publisher announcement expired` | 公告已超时，B 跳过了该来源 | 确认 A 仍在运行、时钟准确。在 A 的原发布工作树运行下面的前台命令 |
+| `could not publish the access request` | B 读取公告成功，写入请求失败 | 检查 B 使用的 Git 凭据、远端可达性和自定义请求引用的写权限 |
+| `no authenticated grant arrived` | B 写入了请求，等待期间没有收到有效授权 | 检查 A 的前台进程能否读写 origin，两端登记的 origin URL 拼写是否一致 |
+| `publisher explicitly denied this device` | A 返回了经过认证的拒绝 | A 核对原有设备授权范围；如使用了设备公钥白名单，核对 B 的公钥 |
+
+在 A 执行 `git xfile link --stop && git xfile link --dir=xfdoc --foreground`。保持终端和容器运行，B 在自己的工作树执行 `git xfile clone`，选择 `xfdoc`。B 的 `git xfile list --json` 应显示 `ready`。修改两个设备上的二进制之后，原后台进程仍使用启动时的版本，需在 A 重启一次 link。
+
+如果 A 的发布进程在临时断网期间仍存活，公告过期后它会暂停传输。连接恢复时，它会核对原来选中的目录快照和远端公告，重新打开监听端口并签发新会话授权。A 已停止、目录已撤销或替换，或者公告已被其他发布进程接管时，需要由发布者决定是否重新上线。主机或容器重启后，需再执行一次 `git xfile link`。
 
 ## 6. 验证
 

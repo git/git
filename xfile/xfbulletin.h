@@ -19,7 +19,10 @@ int xb_start(struct xb_owner **out, const struct xg_remote *remote,
 	     size_t count, const struct xg_route *route,
 	     const unsigned char (*allow)[32], size_t nallow);
 int xb_tick(struct xb_owner *, xb_reverse_fn, void *);
-int xb_expired(const struct xb_owner *);
+uint64_t xb_renewed(const struct xb_owner *);
+int xb_lease_expired(uint64_t issued);
+int xb_reconnect(struct xb_owner *, struct xh_config *, const char *name,
+		 const struct xv_item *, size_t, const struct xg_route *);
 void xb_clear_node(struct xh_node *);
 void xb_stop(struct xb_owner *);
 /* Release the launcher's copy after a successful background fork. */
