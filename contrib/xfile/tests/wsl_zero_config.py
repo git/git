@@ -56,7 +56,7 @@ def check(git, base):
     source.write_bytes(os.urandom(8 * 1024 * 1024 + 1))
     expected = digest(source)
     run('A', '-C', repos['A'], 'xfile', 'add', '--', 'xfdoc')
-    select_all('A', 'link', rb"(?s).*?directory number, 'all'")
+    run('A', '-C', repos['A'], 'xfile', 'link')
     try:
         select_all('B', 'clone', rb'(?s).*?Select directory number')
         received = repos['B'] / asset

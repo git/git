@@ -16,15 +16,16 @@
 struct scope {
 	struct xv_item *items;
 	size_t nr, alloc;
-	const char *dir;
+	const char *path;
+	char kind;
 };
 
 static int collect_scope(const struct xv_item *item, void *data)
 {
 	struct scope *s = data;
-	if (item->kind != 'd' || item->received ||
+	if (item->kind != s->kind || item->received ||
 	    (item->expires && item->expires <= (uint64_t)time(NULL)) ||
-	    (s->dir && strcmp(item->path, s->dir)))
+	    (s->path && strcmp(item->path, s->path)))
 		return 0;
 	if (s->nr >= XV_PAIR_MAX)
 		return 2;
@@ -49,49 +50,112 @@ static void scope_id(const struct xv_item *item, char hex[65])
 	xp_hex(hash, sizeof(hash), hex);
 }
 
-static int save_scope(const char *path, const char *name, const struct scope *s)
+static int write_private(const char *path, const struct strbuf *text)
 {
 	struct lock_file lock = LOCK_INIT;
-	struct strbuf text = STRBUF_INIT;
 	int rc = 7, fd = hold_lock_file_for_update(&lock, path, LOCK_NO_DEREF);
-	size_t i;
-	if (fd < 0)
-		return rc;
-	strbuf_addf(&text, "%s\n", name);
-	for (i = 0; i < s->nr; i++) {
-		char hex[65];
-		scope_id(s->items + i, hex);
-		strbuf_addf(&text, "%s\n", hex);
-	}
-	if (!fchmod(fd, 0600) && write_in_full(fd, text.buf, text.len) == (ssize_t)text.len &&
+	if (fd >= 0 && !fchmod(fd, 0600) && write_in_full(fd, text->buf, text->len) == (ssize_t)text->len &&
 	    !fsync(fd) && !commit_lock_file(&lock))
 		rc = 0;
 	rollback_lock_file(&lock);
-	strbuf_release(&text);
 	return rc;
 }
 
-static int load_scope(const char *path, char name[XP_ALIAS], struct scope *s)
+static int read_private(const char *path, char *buf, size_t cap)
 {
-	char text[XP_ALIAS + 65 * XV_PAIR_MAX + 1], *rest = text, *line;
 	struct stat st;
-	struct scope picked = { 0 };
 	int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
 	int rc = 4;
 	if (fd < 0)
 		return errno == ENOENT ? 5 : 4;
-	if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
-	    st.st_nlink != 1 || (st.st_mode & 077) || st.st_size <= 0 ||
-	    (uintmax_t)st.st_size >= sizeof(text) ||
-	    read_in_full(fd, text, st.st_size+1) != st.st_size)
-		goto out;
-	if (memchr(text, 0, st.st_size))
-		goto out;
-	text[st.st_size] = 0;
+	if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
+	    st.st_nlink == 1 && !(st.st_mode & 077) && st.st_size > 0 &&
+	    (uintmax_t)st.st_size < cap && read_in_full(fd, buf, st.st_size+1) == st.st_size &&
+	    !memchr(buf, 0, st.st_size)) {
+		buf[st.st_size] = 0;
+		rc = 0;
+	}
+	close(fd);
+	return rc;
+}
+
+#define SCOPE_TEXT_MAX (XP_ALIAS + 65 * XV_PAIR_MAX + 1)
+
+static void format_scope(struct strbuf *text, const char *name, const struct scope *s, int automatic)
+{
+	strbuf_addf(text, "%s\n", name);
+	if (automatic) {
+		strbuf_addstr(text, "*\n");
+		return;
+	}
+	for (size_t i = 0; i < s->nr; i++) {
+		char hex[65];
+		scope_id(s->items + i, hex);
+		strbuf_addf(text, "%s\n", hex);
+	}
+}
+
+struct activation {
+	const char *marker;
+	struct strbuf record;
+};
+
+static int persist_activation(void *data)
+{
+	const struct activation *a = data;
+	return write_private(a->marker, &a->record);
+}
+
+/* A protected admission policy change requires a new explicit link. On
+ * upgrade, older releases only recorded per-audience scope files. */
+static int check_legacy_audience(const char *store, const char *policy_id)
+{
+	DIR *d;
+	struct dirent *entry;
+	int rc;
+	d = opendir(store);
+	if (!d)
+		return 7;
+	rc = 0;
+	while (1) {
+		const char *other;
+		errno = 0;
+		entry = readdir(d);
+		if (!entry) {
+			if (errno)
+				rc = 7;
+			break;
+		}
+		if (skip_prefix(entry->d_name, "link-git-scope-", &other) && strcmp(other, policy_id)) {
+			rc = 3;
+			break;
+		}
+	}
+	closedir(d);
+	return rc;
+}
+
+static int parse_scope(const struct xv_ctx *ctx, char *rest, char name[XP_ALIAS],
+		       struct scope *s, int *automatic)
+{
+	char *line;
+	struct scope picked = { 0 };
+	int rc = 4;
 	line = strsep(&rest, "\n");
 	if (!xi_alias_ok(line) || !rest)
 		goto out;
 	xsnprintf(name, XP_ALIAS, "%s", line);
+	if (!strcmp(rest, "*\n") && automatic) {
+		*automatic = 1;
+		return 0;
+	}
+	rc = xv_list(ctx, NULL, collect_scope, s);
+	if (rc) {
+		if (rc == 5)
+			rc = 3; /* Saved scope exists, but its vault disappeared. */
+		goto out;
+	}
+	rc = 4;
 	while (rest && *rest) {
 		size_t i;
 		line = strsep(&rest, "\n");
@@ -119,21 +183,50 @@ static int load_scope(const char *path, char name[XP_ALIAS], struct scope *s)
 	picked.items = NULL;
 	rc = 0;
 out:
-	close(fd);
 	free(picked.items);
 	return rc;
 }
 
-static int select_first(struct scope *s, const struct xh_config *cfg)
+/* New Git publications bind audience and selection in one atomic record.
+ * An old scope file is consulted only while upgrading a pre-existing vault. */
+static int load_scope(const struct xv_ctx *ctx, const char *policy, const char *marker,
+		      const char *policy_id, char name[XP_ALIAS], struct scope *s, int *automatic)
+{
+	char text[SCOPE_TEXT_MAX + 65];
+	int rc;
+	if (automatic) {
+		rc = read_private(marker, text, sizeof(text));
+		if (!rc) {
+			char *scope = strchr(text, '\n');
+			if (scope)
+				*scope++ = 0;
+			if (strcmp(text, policy_id)) {
+				error("XFile device admission policy changed; confirm the new audience with link --auto, --dir or --all");
+				return 3;
+			}
+			if (scope)
+				return parse_scope(ctx, scope, name, s, automatic);
+			/* Older audience-only marker: selection stored separately. */
+		} else if (rc == 5) {
+			rc = check_legacy_audience(ctx->store, policy_id);
+			if (rc == 3)
+				error("saved XFile publication has a different device admission policy; confirm the new audience explicitly");
+			if (rc)
+				return rc;
+		} else {
+			return rc;
+		}
+	}
+	rc = read_private(policy, text, SCOPE_TEXT_MAX);
+	return rc ? rc : parse_scope(ctx, text, name, s, automatic);
+}
+
+static int select_first_enrolled(struct scope *s)
 {
 	char answer[48], *end;
 	unsigned long pick;
 	size_t i;
 	if (!s->nr || !isatty(0) || !isatty(2) || !git_env_bool("GIT_TERMINAL_PROMPT", 1)) {
-		if (cfg->git_routes) {
-			error("select a published directory with --dir or --all for the first link");
-			return 5;
-		}
 		s->nr = 0; /* Existing individual grants only. */
 		return 0;
 	}
@@ -142,16 +235,11 @@ static int select_first(struct scope *s, const struct xh_config *cfg)
 		quote_c_style(s->items[i].path, NULL, stderr, 0);
 		fputc('\n', stderr);
 	}
-	if (cfg->git_routes)
-		fprintf(stderr, "Share with %s: directory number, 'all', or Enter to cancel: ",
-			cfg->nr_allowed ? "pinned devices able to write XFile refs" :
-			"devices able to write this origin's XFile refs");
-	else
-		fputs("Share with enrolled project devices: directory number, 'all', or Enter for existing grants only: ", stderr);
+	fputs("Share with enrolled project devices: directory number, 'all', or Enter for existing grants only: ", stderr);
 	fflush(stderr);
 	if (!fgets(answer, sizeof(answer), stdin) || !strcmp(answer, "\n")) {
 		s->nr = 0;
-		return cfg->git_routes ? 5 : 0;
+		return 0;
 	}
 	if (!strcmp(answer, "all\n"))
 		return 0;
@@ -272,12 +360,13 @@ static void *watch_stop(void *data)
 #endif
 
 int xl_publish(const struct xv_ctx *ctx, const struct xh_config *cfg,
-	       const char *alias, const char *dir, int all, int foreground)
+	       const char *alias, const char *path, int file, int all, int auto_scope, int foreground)
 {
-	struct scope s = { .dir = dir };
+	struct scope s = { .path = path, .kind = file ? 'f' : 'd' };
 	struct xh_node online[XP_MAX_PEERS];
 	size_t count;
-	char name[XP_ALIAS], *policy;
+	char name[XP_ALIAS], *policy, *marker;
+	int automatic = auto_scope;
 	unsigned char digest[32];
 	char policy_id[65];
 	int fd = service_file(ctx), project_lock = -1, rc = 4;
@@ -289,13 +378,21 @@ int xl_publish(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	xp_hex(digest, 32, policy_id);
 	policy = cfg->git_routes ? xstrfmt("%s/link-git-scope-%s", ctx->store, policy_id) :
 		xstrfmt("%s/link-scope", ctx->store);
+	marker = xstrfmt("%s/link-git-audience", ctx->store);
+	if ((file && (!path || !cfg->git_routes || cfg->nr_allowed != 1)) ||
+	    (auto_scope && !cfg->git_routes)) {
+		rc = 2;
+		goto out;
+	}
 	if (fd < 0)
 		goto out;
 	if (flock(fd, LOCK_EX | LOCK_NB)) {
 		rc = errno == EWOULDBLOCK || errno == EAGAIN ? 0 : 7;
-		if (!rc && (dir || all || alias)) {
+		if (!rc && (path || all || alias || auto_scope)) {
 			error("link is already running; stop it with 'git xfile link --stop' before changing its scope");
 			rc = 3;
+		} else if (!rc) {
+			puts("XFile link is already running with its current snapshots; stop and start link to refresh.");
 		}
 		goto out;
 	}
@@ -309,19 +406,34 @@ int xl_publish(const struct xv_ctx *ctx, const struct xh_config *cfg,
 		rc = 7;
 		goto out;
 	}
-	rc = xv_list(ctx, NULL, collect_scope, &s);
-	if (rc)
-		goto out;
 	if (xp_device_name(name)) {
 		rc = 4;
 		goto out;
 	}
-	if (!dir && !all) {
-		rc = load_scope(policy, name, &s);
-		if (rc == 5)
-			rc = select_first(&s, cfg);
-	} else if (!s.nr)
-		rc = 5;
+	if (!path && !all && !auto_scope) {
+		rc = load_scope(ctx, policy, marker, policy_id, name, &s, cfg->git_routes ? &automatic : NULL);
+		if (rc == 5) {
+			if (cfg->git_routes) {
+				automatic = 1;
+				rc = 0;
+			} else {
+				rc = xv_list(ctx, NULL, collect_scope, &s);
+				if (!rc)
+					rc = select_first_enrolled(&s);
+			}
+		}
+	} else if (!automatic) {
+		rc = xv_list(ctx, NULL, collect_scope, &s);
+		if (!rc && !s.nr)
+			rc = 5;
+	}
+	if (automatic) {
+		rc = xv_list_linkable(ctx, collect_scope, &s);
+		if ((!rc && !s.nr) || rc == 5) {
+			error("no directories eligible for automatic link; add a new directory or explicitly link an existing one with --dir=<path>");
+			rc = 5;
+		}
+	}
 	if (rc)
 		goto out;
 	if (alias) {
@@ -336,9 +448,16 @@ int xl_publish(const struct xv_ctx *ctx, const struct xh_config *cfg,
 			rc = 5;
 			goto out;
 		}
-		rc = save_scope(policy, name, &s);
-		if (!rc)
-			rc = xg_publish_service(ctx, cfg, name, s.items, s.nr, fd, foreground);
+		{
+			struct activation a = { .marker = marker, .record = STRBUF_INIT };
+			if (!file) {
+				strbuf_addf(&a.record, "%s\n", policy_id);
+				format_scope(&a.record, name, &s, automatic);
+			}
+			rc = xg_publish_service(ctx, cfg, name, s.items, s.nr, fd, foreground,
+						file ? NULL : persist_activation, &a);
+			strbuf_release(&a.record);
+		}
 		goto out;
 	}
 	rc = xh_list(cfg, online, &count);
@@ -346,7 +465,12 @@ int xl_publish(const struct xv_ctx *ctx, const struct xh_config *cfg,
 		error("project coordinator unavailable or enrollment rejected");
 		goto out;
 	}
-	rc = save_scope(policy, name, &s);
+	{
+		struct strbuf record = STRBUF_INIT;
+		format_scope(&record, name, &s, 0);
+		rc = write_private(policy, &record);
+		strbuf_release(&record);
+	}
 	if (rc)
 		goto out;
 #ifndef NO_PTHREADS
@@ -415,6 +539,7 @@ out:
 		close(fd);
 	if (project_lock >= 0)
 		close(project_lock);
+	free(marker);
 	free(policy);
 	free(s.items);
 	return rc;

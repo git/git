@@ -1,6 +1,10 @@
 # Git XFile 开发交付
 
-dev.6 默认通过项目的 Git 远端发现设备。在 A 执行 `git xfile link` 选择发布范围，在 B 执行 `git xfile clone` 选择主机和目录。见 [Git 远端发现与真机操作](link-dev6.md)。已有托管协调器可通过受保护配置选择，部署方法见 [dev.5 托管模式](link-dev5.md)。
+dev.7 的日常用法只需三条命令。在发布端执行 `git xfile add xfdoc` 登记目录，再执行 `git xfile link`，接收端在同一项目执行 `git xfile clone`。首次裸 link 自动发布可共享目录，默认接收者是有权写入本项目 XFile 请求引用的设备。接收文件后 `git xfile list --json` 显示 `ready`。查看速查帮助可运行 `git xfile -h`，完整参数见 `git xfile --help-all`。
+
+发布端需要限定到一台设备时，先让接收者执行 `git xfile id`，通过双方信任的渠道核对完整公钥。在发布端登记 `git xfile add --local-only -- model.step`，停止当前发布后运行 `git xfile link --file=model.step --to=<接收设备公钥>`。接收端执行 `git xfile clone` 即可选择文件。从 dev.6 升级时保留已保存的发布范围；仅本地登记过的旧目录可以用 `git xfile link --dir=xfdoc` 指定上线。
+
+[dev.7 开发设计](dev7-design.md) · [迭代清单与验收门槛](dev7-validation.md) · [dev.6 网络与诊断](link-dev6.md) · [托管协调器](link-dev5.md)
 
 本分支为 Git 增加 C 内建命令 `git xfile` 和 `git xfile--service`。普通代码继续通过 Git 远端提交、克隆和拉取。协作文件使用独立的加密保险库，授权绑定到设备公钥、项目和条目。1.4-dev.4 增加一次性邀请。发布者指定授权目录，接收者从新克隆或已有的工作树选择主机和目录。
 
@@ -110,4 +114,4 @@ wsl.exe -d Ubuntu --cd /home/jeq430/ws/git --exec make -j1 DEVELOPER=1 NO_RUST=Y
 wsl.exe -d Ubuntu --cd /home/jeq430/ws/git --exec python3 contrib/xfile/tests/wsl_zero_config.py ./git
 ```
 
-测试在 Linux 用户主目录下建立临时裸仓库、两个工作树和两个独立的设备状态目录。A 执行 `xfile add`、`xfile link` 并选择 `all`，B 直接执行 `xfile clone` 并选择 `all`。测试核对目录状态、逐文件 SHA-256 和 Git 忽略规则，退出后清理临时工作区。输出的 `kernel`、`bytes`、`sha256` 和 `ready` 可用于记录这次发行版内的双设备验收。不同物理主机与公网链路需要分别验收。
+测试在 Linux 用户主目录下建立临时裸仓库、两个工作树和两个独立的设备状态目录。A 执行 `xfile add`、`xfile link` 自动发布，B 直接执行 `xfile clone` 并选择 `all`。测试核对目录状态、逐文件 SHA-256 和 Git 忽略规则，退出后清理临时工作区。输出的 `kernel`、`bytes`、`sha256` 和 `ready` 可用于记录这次发行版内的双设备验收。不同物理主机与公网链路需要分别验收。

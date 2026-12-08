@@ -4,6 +4,6 @@
 #include "xfhub.h"
 /* The worktree store is already private and bound to the enrolled project. */
 int xl_publish(const struct xv_ctx *, const struct xh_config *, const char *alias,
-	       const char *dir, int all, int foreground);
+	       const char *path, int file, int all, int auto_scope, int foreground);
 int xl_stop(const struct xv_ctx *);
 #endif

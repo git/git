@@ -156,12 +156,9 @@ def scenario(git, base):
     publish('A', 'private', b'not selected for sharing')
     publish('C', 'parts-secret', b'another publisher')
     with contextlib.ExitStack() as stack:
-        with term('A', 'link') as t:
-            transcript = t.expect(rb"(?s)(.*?)directory number, 'all'").group(1)
-            index = re.search(rb'(\d+)\s+xfdoc-secret', transcript)
-            assert index and b"write this origin" in transcript
-            t.send(index.group(1))
-            t.finish()
+        # Explicitly select only xfdoc-secret; the other ordinary registration
+        # must stay outside this saved scope.
+        xf('A', 'link', '--dir=xfdoc-secret')
         stack.callback(xf, 'A', 'link', '--stop')
         refs = remote('for-each-ref', '--format=%(objectname)', 'refs/xfile/v6/offers').splitlines()
         assert len(refs) == 1

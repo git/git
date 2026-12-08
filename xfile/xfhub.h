@@ -21,8 +21,9 @@ struct xh_node {
 	uint16_t port;
 	unsigned char token[32], challenge[16]; /* Git rendezvous grant and request binding. */
 	int reverse_fd;
-	char **dirs;
-	size_t nr_dirs;
+	char **paths;
+	size_t nr_paths;
+	int single_file; /* Git catalog with one file for one device. */
 	char local[64]; /* Private address candidate, same observed egress only. */
 	char address[64]; /* Observed by the hub. Reachability is not implied. */
 };

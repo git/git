@@ -9,9 +9,11 @@ SYNOPSIS
 --------
 [synopsis]
 git xfile add [--dry-run] [--to=<device>...] [--serve-via=<device>...] [--local-only] [--ttl=<duration>] -- <path>
+git xfile id
 git xfile del -- <path>
 git xfile clean
-git xfile link [--dir=<path> | --all] [--name=<alias>] [--foreground] | --stop
+git xfile link [--dir=<path> | --all | --auto] [--name=<alias>] [--foreground] | --stop
+git xfile link --file=<path> --to=<device-id-or-paired-alias> [--name=<alias>] [--foreground]
 git xfile clone [--host=<name-or-address>] [--dir=<path> | --all] [--sealed-only]
 git xfile list [--available] [--json]
 git xfile invite (--dir=<path> | --all) [--name=<alias>] [--interface=<IPv4-or-none>] [--port=<port>] [--data-port=<port>] [--code]
@@ -20,23 +22,31 @@ git xfile clone [--host=<name-or-address>] [--dir=<name> | --file=<path>] [--sea
 
 DESCRIPTION
 -----------
-XFile keeps selected files outside the Git index and object database. Its
-encrypted vault belongs to one user and working tree. A local paired device
-profile determines who can connect. An item recipient list determines who
-can read that item. Pairing alone grants no item access. Permissions are
-bound to full device public keys. Ordinary Git operations continue to use
-the configured Git remote.
+XFile moves registered working files between devices. The Git origin carries
+encrypted announcements and grants. Data travels between authenticated peers.
+The local ignore rules protect registered paths in this XFile-enabled Git.
 
 FIRST USE
 ---------
-Install the XFile-enabled Git and run these commands in an existing
-working tree, using a file or directory that Git has not tracked:
+Install the XFile-enabled Git on each device and use working trees with the same
+origin URL. Both devices need their usual Git credentials with permission to
+write the project's XFile refs. On the source, choose an untracked directory:
 
 ------------
-git xfile list --json
-git xfile add --local-only -- xfdoc
+git xfile add xfdoc
+git xfile link
+------------
+
+On the receiving device, run this in its checkout, then choose a source and item:
+
+------------
+git xfile clone
 git xfile list --json
 ------------
+
+Registration creates a local snapshot. The first plain Git-origin link publishes
+all eligible ordinary directories without prompting. Keep the publisher online.
+The receiving entry becomes `ready` after the verified files are materialized.
 
 On first use, even for a local listing, XFile prepares a private device
 identity for the current OS account. A new account sees `[]` for the first
@@ -54,15 +64,20 @@ the original overrides for a custom installation.
 
 Installation and packaging do not enroll the installer or bake secrets
 into an image. No shell setup is required. To read the public key, run
-`git xfile--service identity show`. For a new device, open an invitation in the
-publishing checkout. The interactive exchange creates both private profiles and grants the selected
-peer access to the listed directories. Manually imported profiles also work.
+`git xfile id`. A fresh device can use the Git-origin workflow above.
+For an explicit local pairing, open an invitation in the publishing
+checkout. The interactive exchange creates both private profiles and grants
+the selected peer access to the listed directories. Manually imported
+profiles also work.
 
 COMMANDS
 --------
 add::
-	Publish a regular file or directory. The default for a new item is
-	local-only. Repeating this command refreshes the item. One or more
+	Register a regular file or directory. A newly registered ordinary directory
+	is eligible for a subsequent bare Git-origin link. Standalone files and
+	explicitly local-only or individually granted items stay outside that automatic
+	scope. Repeating add refreshes a snapshot and preserves its scope.
+	One or more
 	`--to` options replace the entire recipient list. Use `--local-only`
 	to remove all grants. A duration is a positive integer followed by
 	`h` or `d`. A tracked file conflicts. Back up and review any separate
@@ -75,12 +90,40 @@ clean::
 list::
 	List local entries. Use `--available` to query paired peers and
 	`--json` for machine-readable output.
+id::
+	Print this account's full public device ID. Only give it to a publisher
+	after verifying that it belongs to the intended recipient.
 link::
-	Publish an encrypted device and directory advertisement on this checkout's
-	origin. On first use in a terminal, select the published directories to
-	share. Scripts can specify `--dir` or `--all`. A subsequent run restores
-	the selected snapshots. The default starts a background publisher. Use
-	`--foreground` for diagnostics and `--stop` to withdraw this checkout.
+	Publish an encrypted offer on this checkout's origin. A plain link starts a
+	background publisher; use `--foreground` to see its progress and `--stop`
+	to take it offline. Automatic scope includes new ordinary directory
+	registrations. An explicit saved directory selection is restored exactly.
+	Use `--auto` to switch back to eligible directories. Stop an active service
+	before changing scope or picking up new snapshots.
++
+A dev.6 registration does not contain a reliable automatic sharing preference.
+Select an existing directory explicitly with `--dir=<path>`. An explicit
+`--all` grants access to all current unexpired local directory snapshots,
+including individually scoped or local-only directories. Use these overrides
+only for a deliberate grant. A changed device admission policy needs explicit
+scope confirmation where a prior policy is recorded.
++
+To publish a single file for one recipient through the Git origin, get the
+receiver's `git xfile id` over a trusted channel, register the file, and link it.
+Use its full ID or a verified alias in the publisher's paired checkout profile.
+The recipient must also satisfy the protected `xfile.allowedDevice` policy.
+This offer lasts for the running session. Only one publication can be active
+per device and project. Both endpoints need dev.7 for single-file Git offers.
++
+------------
+git xfile add --local-only -- model.step
+git xfile link --file=model.step --to=<receiver-id>
+------------
++
+In a fresh receiving checkout, use `git xfile clone --file=model.step` or
+select it with `git xfile clone`. A checkout already paired for legacy file
+fetches keeps that route for an explicit `--file`; use the interactive picker
+for an origin offer in such a checkout.
 +
 Both endpoints need permission to update the repository's `refs/xfile/v6/`
 namespace with noninteractive Git credentials, and must use identical origin

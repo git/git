@@ -204,6 +204,79 @@ done
         run('A', '-C', base / 'A', 'xfile', 'link', '--stop')
     print('PASS pinned writer ACL, expired offer, encrypted catalog tamper rejection, fresh-challenge grant replay rejection and recovery')
 
+    # C has never received a positive grant and has never known a catalog key.
+    # A 73-byte authenticated rejection contains only the denial byte. A
+    # 137-byte positive reply would reveal the names even if the later data
+    # service rejected every request and no working file was created.
+    def expect_new_denial():
+        if denial.exists():
+            denial.unlink()
+        client('C', 'C', rc=5)
+        wait(denial.exists)
+        status = origin_cmd('cat-file', '-s', denial.read_text().split()[1])
+        assert status == b'73', ('expected keyless denial; received grant bytes', status)
+        assert not (base / 'C' / scope).exists()
+
+    def source(*args):
+        return run('A', '-C', base / 'A', 'xfile', *args)
+
+    run('A', 'config', '--global', '--unset-all', 'xfile.allowedDevice')
+    source('link', '--dir=' + scope)
+    try:
+        source('del', '--', scope)
+        expect_new_denial()
+    finally:
+        source('link', '--stop')
+
+    # This time C is the explicitly allowed target for a new file, but a
+    # content replacement invalidates the advertised catalog before C asks.
+    private_file = base / 'A' / 'sensitive-filename.step'
+    private_file.write_bytes(b'one')
+    source('add', '--local-only', '--', private_file.name)
+    source('link', '--file=' + private_file.name, '--to=' + denied)
+    try:
+        private_file.write_bytes(b'two')
+        source('add', '--', private_file.name)
+        expect_new_denial()
+        assert not (base / 'C' / private_file.name).exists()
+    finally:
+        source('link', '--stop')
+
+    if sys.platform.startswith('linux'):
+        from publisher_reconnect import clock_fixture
+
+        # Only the registering CLI sees an earlier clock. The 1h TTL then
+        # expires seconds after real startup, without aging the offer's lease
+        # or bypassing the normal lease renewal and request code paths.
+        clock = base / 'add-clock'
+        clock.write_text(str(15 - 3600))
+        fixture = clock_fixture(base)
+        envs['A'].update(LD_PRELOAD=fixture, XF_TEST_WALL_CLOCK=str(clock))
+        try:
+            source('add', '--local-only', '--ttl=1h', '--', scope)
+        finally:
+            del envs['A']['LD_PRELOAD'], envs['A']['XF_TEST_WALL_CLOCK']
+        expires = next(item['expires'] for item in json.loads(source('list', '--json'))
+                       if item['path'] == scope)
+        clock.write_text('0')
+        envs['A'].update(LD_PRELOAD=fixture, XF_TEST_WALL_CLOCK=str(clock))
+        try:
+            source('link', '--dir=' + scope)
+            remaining = expires - time.time()
+            assert 0 < remaining < 30, remaining
+            time.sleep(remaining + .2)
+            expect_new_denial()
+            # A normal 60-second renewal must withdraw the unusable offer
+            # even when nobody attempts another download.
+            clock.write_text('65')
+            wait(lambda: not origin_cmd('for-each-ref', '--format=%(refname)', 'refs/xfile/v6/offers/'))
+        finally:
+            source('link', '--stop')
+            del envs['A']['LD_PRELOAD'], envs['A']['XF_TEST_WALL_CLOCK']
+        print('PASS item TTL: fresh reader receives keyless denial; normal renewal withdraws stale catalog')
+    print('PASS withdrawn directory and replaced directed file: new entitled reader receives a keyless denial')
+
+
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='xf-git-mail-security-') as tmp:

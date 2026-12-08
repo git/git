@@ -11,6 +11,7 @@ struct xv_transfer {
 struct xv_item;
 struct xv_link_grant {
 	const unsigned char *peer;
+	const unsigned char *file_recipient; /* Only a Git-mode single-device pin. */
 	const struct xv_item *offers;
 	size_t count;
 };
@@ -77,6 +78,11 @@ int xv_gc(const struct xv_ctx *);
  * A non-NULL recipient lists only active publications for that public key.
  * The callback executes under a shared vault lock; do not re-enter the vault. */
 int xv_list(const struct xv_ctx *, const unsigned char *recipient, xv_cb, void *);
+/* Local owned snapshots explicitly eligible for automatic project sharing. */
+int xv_list_linkable(const struct xv_ctx *, xv_cb, void *);
+/* Check a frozen Git-origin catalog under one vault lock. A withdrawn,
+ * replaced, or expired record invalidates the key for the entire catalog. */
+int xv_check_publication(const struct xv_ctx *, const struct xv_item *, size_t);
 int xv_digest(const struct xv_ctx *, const unsigned char recipient[32], const unsigned char share[16],
 	      const unsigned char version[16], uint64_t epoch, unsigned char digest[32]);
 int xv_allowed(const struct xv_ctx *, const unsigned char recipient[32],

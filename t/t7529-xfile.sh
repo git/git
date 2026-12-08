@@ -10,6 +10,18 @@ sane_unset XFILE_HOME XFILE_UNLOCK_FILE XFILE_VAULT_DIR
 XFILE_UNLOCK_BACKEND=file
 export XFILE_UNLOCK_BACKEND
 
+test_expect_success 'quick help shows both sides and advanced options are discoverable' '
+	git xfile -h >quick &&
+	test_grep "git xfile add xfdoc" quick &&
+	test_grep "git xfile link " quick &&
+	test_grep "git xfile clone " quick &&
+	test_grep "git xfile link --file=" quick &&
+	test_grep "git xfile --help-all" quick &&
+	git xfile --help-all >options &&
+	test_grep -- "--serve-via=" options &&
+	test_grep -- "--sealed-only" options
+'
+
 test_expect_success !MINGW 'builtin dispatch and first local listing' '
 	git --list-cmds=builtins >builtins &&
 	test_grep "^xfile$" builtins &&

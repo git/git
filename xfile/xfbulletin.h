@@ -7,6 +7,7 @@
 #include "xfrnet.h"
 
 struct xb_owner;
+typedef int (*xb_scope_fn)(void *);
 typedef void (*xb_reverse_fn)(const struct xg_route *, const unsigned char peer[32],
 			      const unsigned char challenge[16], void *);
 
@@ -18,7 +19,7 @@ int xb_start(struct xb_owner **out, const struct xg_remote *remote,
 	     struct xh_config *cfg, const char *name, const struct xv_item *offers,
 	     size_t count, const struct xg_route *route,
 	     const unsigned char (*allow)[32], size_t nallow);
-int xb_tick(struct xb_owner *, xb_reverse_fn, void *);
+int xb_tick(struct xb_owner *, xb_scope_fn, xb_reverse_fn, void *);
 uint64_t xb_renewed(const struct xb_owner *);
 int xb_lease_expired(uint64_t issued);
 int xb_reconnect(struct xb_owner *, struct xh_config *, const char *name,

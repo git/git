@@ -161,41 +161,21 @@ static void stop_workers(struct publisher *p)
 		reap_worker(&p->reverse[i], 1);
 }
 
-struct snapshot_check {
-	struct publisher *publisher;
-	size_t matches;
-};
-
-static int check_snapshot(const struct xv_item *item, void *arg)
+static int check_catalog(void *data)
 {
-	struct snapshot_check *check = arg;
-	const struct publisher *p = check->publisher;
-	if (item->received || (item->expires && item->expires <= (uint64_t)time(NULL)))
-		return 0;
-	for (size_t i = 0; i < p->nr; i++) {
-		const struct xv_item *selected = &p->items[i];
-		if (item->kind == selected->kind && item->epoch == selected->epoch &&
-		    !memcmp(item->share, selected->share, sizeof(item->share)) &&
-		    !memcmp(item->version, selected->version, sizeof(item->version)) &&
-		    !memcmp(item->digest, selected->digest, sizeof(item->digest)) &&
-		    !strcmp(item->path, selected->path)) {
-			check->matches++;
-			break;
-		}
-	}
-	return 0;
+	struct publisher *p = data;
+	return xv_check_publication(p->ctx, p->items, p->nr);
 }
 
 static int reconnect(struct publisher *p, struct xb_owner *owner)
 {
-	struct snapshot_check check = { .publisher = p };
 	struct xg_route route;
-	int fd, rc = xv_list(p->ctx, NULL, check_snapshot, &check);
-	if (rc)
+	int fd, rc = check_catalog(p);
+	if (rc) {
+		if (rc == 3)
+			error("XFile link stopped: the previously authorized %s selection changed while offline",
+			      p->nr == 1 && p->items[0].kind == 'f' ? "file" : "directory");
 		return rc;
-	if (check.matches != p->nr) {
-		error("XFile link stopped: the previously authorized directory selection changed while offline");
-		return 3;
 	}
 	fd = xn_open(&route, p->cfg.stun[0] ? p->cfg.stun : NULL);
 	if (fd < 0)
@@ -208,7 +188,8 @@ static int reconnect(struct publisher *p, struct xb_owner *owner)
 	return rc;
 }
 
-static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int ack)
+static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int ack,
+		 int (*on_ready)(void *), void *data)
 {
 	char state;
 	unsigned int interval = 1;
@@ -222,6 +203,15 @@ static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int 
 	rc = update_lease(p, xb_renewed(owner));
 	if (!rc)
 		rc = start_direct(p, ack);
+	/* The encrypted offer and worker are ready. Persist the new default
+	 * before granting any requester access or reporting successful startup. */
+	if (!rc && (stopping || pread(state_fd, &state, 1, 0) != 1 || state != 'R'))
+		rc = 7;
+	if (!rc && on_ready)
+		rc = on_ready(data);
+	if (!rc && ack < 0)
+		fprintf(stderr, "XFile link active for %s (%zu %s).\n", p->name, p->nr,
+			p->nr == 1 && p->items[0].kind == 'f' ? "file" : "directories");
 	if (ack >= 0) {
 		if (!rc && write_in_full(ack, "R", 1) != 1)
 			rc = 7;
@@ -262,7 +252,7 @@ static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int 
 				rc = 7;
 				break;
 			}
-			status = xb_tick(owner, reverse_worker, p);
+			status = xb_tick(owner, check_catalog, reverse_worker, p);
 		}
 		if (status == 3) {
 			rc = status;
@@ -297,7 +287,7 @@ static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int 
 
 int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 		       const char *name, const struct xv_item *items, size_t nr,
-		       int state_fd, int foreground)
+		       int state_fd, int foreground, int (*on_ready)(void *), void *data)
 {
 #ifndef NO_PTHREADS
 	struct publisher p = { .ctx = ctx, .cfg = *cfg, .items = items, .nr = nr, .name = name };
@@ -330,8 +320,7 @@ int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	if (rc) {
 		error("unable to publish the encrypted XFile offer; check origin write access and XFile ref policy");
 	} else if (foreground) {
-		fprintf(stderr, "XFile link active for %s (%zu directories).\n", name, nr);
-		rc = serve(&p, owner, state_fd, -1);
+		rc = serve(&p, owner, state_fd, -1, on_ready, data);
 		p.life[1] = -1;
 	} else {
 		int ack[2];
@@ -347,7 +336,7 @@ int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 				if (setsid() < 0 || !freopen("/dev/null", "r", stdin) ||
 				    !freopen("/dev/null", "w", stdout) || !freopen("/dev/null", "w", stderr))
 					_exit(7);
-				_exit(serve(&p, owner, state_fd, ack[1]));
+				_exit(serve(&p, owner, state_fd, ack[1], on_ready, data));
 			}
 			close(ack[1]);
 			if (child < 0) {
@@ -356,16 +345,22 @@ int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 			} else {
 				char ready;
 				rc = read_in_full(ack[0], &ready, 1) == 1 && ready == 'R' ? 0 : 7;
-				if (rc)
+				if (rc) {
+					/* A failed child closes its ready pipe before cleaning up
+					 * its offer and service lock. A caller may retry immediately. */
+					while (waitpid(child, NULL, 0) < 0 && errno == EINTR)
+						;
 					xb_stop(owner);
-				else
+				} else {
 					xb_forget(owner);
+				}
 			}
 			close(ack[0]);
 		}
 	}
 	if (!rc && !foreground)
-		printf("Linked %s via origin (%zu directories); git xfile link --stop takes it offline.\n", name, nr);
+		printf("Linked %s via origin (%zu %s); git xfile link --stop takes it offline.\n", name, nr,
+		       nr == 1 && items[0].kind == 'f' ? "file" : "directories");
 	if (p.listener >= 0)
 		close(p.listener);
 done:

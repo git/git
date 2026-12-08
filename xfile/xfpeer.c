@@ -535,7 +535,9 @@ static void *serve_client(void *opaque)
 		if (!xn_socket_options(fd) && !xp_link_accept(&s, fd, p->link, server->sk) &&
 		    (!server->allowed || server->allowed(server->allow_arg, s.remote))) {
 			struct xv_link_grant grant = {
-				.peer = s.remote, .offers = server->offers, .count = server->offer_count
+				.peer = s.remote, .offers = server->offers, .count = server->offer_count,
+				.file_recipient = p->link->git_routes && p->link->nr_allowed == 1 ?
+					p->link->allowed[0] : NULL
 			};
 			struct xv_ctx scoped = *server->ctx;
 			scoped.link = &grant;
@@ -1761,7 +1763,7 @@ struct link_selection {
 };
 
 static int link_select(struct xp_profile *p, const struct offers *offers, const char *dir,
-		       int all, int metadata, struct link_selection *result)
+		       const char *file, int all, int metadata, struct link_selection *result)
 {
 	struct offer **dirs;
 	size_t hosts[XP_MAX_PEERS], counts[XP_MAX_PEERS] = { 0 };
@@ -1769,13 +1771,13 @@ static int link_select(struct xp_profile *p, const struct offers *offers, const 
 	char line[48];
 	int rc = 0, selection, exact = 0;
 	for (size_t i = 0; dir && i < offers->n; i++)
-		if (!strcmp(dir, offers->v[i].path))
+		if (offers->v[i].kind == 'd' && !strcmp(dir, offers->v[i].path))
 			exact = 1;
 	for (size_t i = 0; i < offers->n; i++) {
 		struct offer *o = &offers->v[i];
-		if (o->kind != 'd' || memcmp(o->owner, o->node->pub, 32))
+		if ((o->kind != 'd' && o->kind != 'f') || memcmp(o->owner, o->node->pub, 32))
 			return 6;
-		if (matches(o, dir, NULL) && (!exact || !strcmp(dir, o->path)))
+		if (matches(o, dir, file) && (!exact || !strcmp(dir, o->path)))
 			counts[o->node - p->nodes]++;
 	}
 	for (size_t i = 0; i < p->count; i++)
@@ -1783,20 +1785,20 @@ static int link_select(struct xp_profile *p, const struct offers *offers, const 
 			hosts[nhost++] = i;
 	if (!nhost)
 		return 5;
-	if (dir && (nhost > 1 || counts[hosts[0]] != 1))
+	if ((dir || file) && (nhost > 1 || counts[hosts[0]] != 1))
 		return 8;
-	if (!all && !dir &&
+	if (!all && !dir && !file &&
 	    (!isatty(STDIN_FILENO) || !isatty(STDERR_FILENO) || !git_env_bool("GIT_TERMINAL_PROMPT", 1)))
 		return 8;
 	if (nhost == 1)
 		target = hosts[0];
 	else if (!all) {
 		char hex[65];
-		fputs("XFile sources with authorized directories:\n", stderr);
+		fputs("XFile sources:\n", stderr);
 		for (size_t i = 0; i < nhost; i++) {
 			const struct xp_node *node = &p->nodes[hosts[i]];
 			xp_hex(node->pub, 32, hex);
-			fprintf(stderr, "%zu  %s  %s  (%zu directories)\n",
+			fprintf(stderr, "%zu  %s  %s  (%zu items)\n",
 				i + 1, node->alias, hex, counts[hosts[i]]);
 		}
 		fputs("Select source number or 'all' (Enter to cancel): ", stderr);
@@ -1816,12 +1818,14 @@ static int link_select(struct xp_profile *p, const struct offers *offers, const 
 	for (size_t i = 0; i < offers->n; i++) {
 		struct offer *o = &offers->v[i];
 		if ((target == XP_MAX_PEERS || o->node == &p->nodes[target]) &&
-		    matches(o, dir, NULL) && (!exact || !strcmp(o->path, dir)))
+		    matches(o, dir, file) && (!exact || !strcmp(o->path, dir)))
 			dirs[n++] = o;
 	}
 	qsort(dirs, n, sizeof(*dirs), link_path_order);
-	if (!dir && !all) {
-		fprintf(stderr, "Directories from %s:\n", p->nodes[target].alias);
+	if (!dir && !file && !all) {
+		int any_file = dirs[0]->kind == 'f';
+		fprintf(stderr, "%s from %s:\n", any_file ? "Files" : "Directories",
+			p->nodes[target].alias);
 		for (size_t i = 0; i < n; i++) {
 			fprintf(stderr, "%zu  ", i + 1);
 			menu_text(dirs[i]->path);
@@ -1830,7 +1834,8 @@ static int link_select(struct xp_profile *p, const struct offers *offers, const 
 			else
 				fprintf(stderr, "  (%" PRIu64 " bytes)\n", dirs[i]->bytes);
 		}
-		fputs("Select directory number or 'all' (Enter to cancel): ", stderr);
+		fprintf(stderr, "Select %s number or 'all' (Enter to cancel): ",
+			any_file ? "file" : "directory");
 		selection = menu_line(line, sizeof(line));
 		if (selection <= 0) {
 			rc = selection ? 8 : 0;
@@ -1847,7 +1852,7 @@ static int link_select(struct xp_profile *p, const struct offers *offers, const 
 	}
 	for (size_t i = 1; i < n; i++)
 		if (xfu_overlap(dirs[i - 1]->path, dirs[i]->path)) {
-			fputs("xfile: overlapping destination directories: ", stderr);
+			fputs("xfile: overlapping destination paths: ", stderr);
 			menu_text(dirs[i - 1]->path);
 			fputs(" / ", stderr);
 			menu_text(dirs[i]->path);
@@ -1871,7 +1876,7 @@ static int fetch_link_selection(const struct xv_ctx *ctx, struct xp_profile *pro
 		const struct offer *o = picked->dirs[i];
 		int rc = get_offer(ctx, profile, o, sk, sealed, guard, arg);
 		if (rc) {
-			fprintf(stderr, "xfile: stopped after %zu/%zu directories at ", i, picked->nr);
+			fprintf(stderr, "xfile: stopped after %zu/%zu items at ", i, picked->nr);
 			menu_text(o->path);
 			fputc('\n', stderr);
 			return rc;
@@ -1893,14 +1898,14 @@ static int link_host_matches(const struct xh_node *node, const char *host, int g
  * for the picker; the live, pinned Noise session supplies content identity,
  * integrity metadata and current authorization after selection. */
 static int catalog_pick(struct xp_profile *p, const char *host, const char *dir,
-			int all, struct offers *catalog, struct link_selection *selection)
+			const char *file, int all, struct offers *catalog, struct link_selection *selection)
 {
 	size_t nr = 0;
 	for (size_t i = 0; i < p->count; i++) {
 		const struct xh_node *n = &p->linked_nodes[i];
-		if (n->nr_dirs > XV_PAIR_MAX || (n->nr_dirs && !n->dirs))
+		if (n->nr_paths > XV_PAIR_MAX || (n->nr_paths && !n->paths))
 			return 6;
-		nr += n->nr_dirs;
+		nr += n->nr_paths;
 	}
 	catalog->v = calloc(nr ? nr : 1, sizeof(*catalog->v));
 	if (!catalog->v)
@@ -1909,15 +1914,15 @@ static int catalog_pick(struct xp_profile *p, const char *host, const char *dir,
 		const struct xh_node *n = &p->linked_nodes[i];
 		if (!link_host_matches(n, host, 1))
 			continue;
-		for (size_t j = 0; j < n->nr_dirs; j++) {
+		for (size_t j = 0; j < n->nr_paths; j++) {
 			struct offer *o = &catalog->v[catalog->n++];
-			o->kind = 'd';
-			o->path = n->dirs[j];
+			o->kind = n->single_file ? 'f' : 'd';
+			o->path = n->paths[j];
 			o->node = &p->nodes[i];
 			memcpy(o->owner, n->pub, 32);
 		}
 	}
-	return link_select(p, catalog, dir, all, 1, selection);
+	return link_select(p, catalog, dir, file, all, 1, selection);
 }
 
 static int source_path_cmp(const void *left, const void *right)
@@ -1933,7 +1938,8 @@ static int source_path_cmp(const void *left, const void *right)
 static int resolve_selection(struct link_selection *picked, struct offers *live)
 {
 	for (size_t i = 0; i < live->n; i++)
-		if (live->v[i].kind != 'd' || memcmp(live->v[i].owner, live->v[i].node->pub, 32))
+		if ((live->v[i].kind != 'd' && live->v[i].kind != 'f') ||
+		    memcmp(live->v[i].owner, live->v[i].node->pub, 32))
 			return 6;
 	if (!live->n)
 		return 5;
@@ -1944,7 +1950,7 @@ static int resolve_selection(struct link_selection *picked, struct offers *live)
 	for (size_t i = 0; i < picked->nr; i++) {
 		struct offer *found = bsearch(picked->dirs[i], live->v, live->n,
 					      sizeof(*live->v), source_path_cmp);
-		if (!found)
+		if (!found || picked->dirs[i]->kind != found->kind)
 			return 5;
 		picked->dirs[i] = found;
 	}
@@ -1952,7 +1958,7 @@ static int resolve_selection(struct link_selection *picked, struct offers *live)
 }
 
 int xp_link_clone(const struct xv_ctx *ctx, const struct xh_config *cfg, const struct xh_node *nodes,
-		  size_t count, const char *host, const char *dir, int all, int sealed,
+		  size_t count, const char *host, const char *dir, const char *file, int all, int sealed,
 		  xv_guard guard, void *arg)
 {
 	struct xp_profile p = { .link = cfg, .linked_nodes = nodes };
@@ -1962,7 +1968,8 @@ int xp_link_clone(const struct xv_ctx *ctx, const struct xh_config *cfg, const s
 	unsigned char secret[32];
 	size_t matched = 0;
 	int rc = 0;
-	if (count > XP_MAX_PEERS || (dir && (!xv_path_ok(dir) || all)))
+	if (count > XP_MAX_PEERS || (dir && (!xv_path_ok(dir) || all)) ||
+	    (file && (!cfg->git_routes || !xv_path_ok(file) || dir || all)))
 		return 2;
 	if (!count)
 		return 5;
@@ -1983,7 +1990,7 @@ int xp_link_clone(const struct xv_ctx *ctx, const struct xh_config *cfg, const s
 		goto done;
 	}
 	if (cfg->git_routes) {
-		rc = catalog_pick(&p, host, dir, all, &catalog, &selected);
+		rc = catalog_pick(&p, host, dir, file, all, &catalog, &selected);
 		if (rc || !selected.nr)
 			goto done;
 		for (size_t i = 0; i < selected.nr; i++)
@@ -2008,7 +2015,7 @@ int xp_link_clone(const struct xv_ctx *ctx, const struct xh_config *cfg, const s
 	if (cfg->git_routes)
 		rc = resolve_selection(&selected, &offers);
 	else
-		rc = link_select(&p, &offers, dir, all, 0, &selected);
+		rc = link_select(&p, &offers, dir, file, all, 0, &selected);
 	if (!rc)
 		rc = fetch_link_selection(ctx, &p, &selected, secret, sealed, guard, arg);
 done:

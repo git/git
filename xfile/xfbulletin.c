@@ -52,7 +52,7 @@ static const char *const issue_text[JOIN_ISSUES] = {
 	[JOIN_WRITE] = "could not publish the access request to origin; check Git credentials, connectivity and refs/xfile/v6/requests write permission",
 	[JOIN_WAIT] = "request was published but no authenticated grant arrived; check that the publisher is running and that both checkouts use the same origin URL",
 	[JOIN_POLL] = "request was published but its grant could not be read from origin",
-	[JOIN_DENIED] = "publisher explicitly denied this device; check its device admission policy"
+	[JOIN_DENIED] = "publisher explicitly denied this device's request; check the current publication scope and device admission policy"
 };
 
 struct joining {
@@ -225,15 +225,20 @@ static int read_route(const unsigned char **p, size_t *n, struct xg_route *r)
 }
 
 static int make_catalog(struct strbuf *s, const char *name, const struct xg_route *route,
-			const struct xv_item *items, size_t count)
+			const struct xv_item *items, size_t count, size_t pins)
 {
+	int single_file = count == 1 && items[0].kind == 'f';
 	size_t i;
 	if (!xi_alias_ok(name) || count > XV_PAIR_MAX || append_string(s, name, XP_ALIAS) ||
 	    append_route(s, route))
 		return 2;
-	append_u16(s, count);
+	/* dev.6 readers bound the directory count before parsing. Leave their
+	 * directory encoding intact; UINT16_MAX is reserved for one pinned file. */
+	if (single_file && pins != 1)
+		return 2;
+	append_u16(s, single_file ? UINT16_MAX : count);
 	for (i = 0; i < count; i++)
-		if (items[i].kind != 'd' || !xv_stored_path_ok(items[i].path) ||
+		if ((!single_file && items[i].kind != 'd') || !xv_stored_path_ok(items[i].path) ||
 		    append_string(s, items[i].path, XV_PATH))
 			return 2;
 	return 0;
@@ -241,9 +246,9 @@ static int make_catalog(struct strbuf *s, const char *name, const struct xg_rout
 
 void xb_clear_node(struct xh_node *node)
 {
-	for (size_t i = 0; i < node->nr_dirs; i++)
-		free(node->dirs[i]);
-	free(node->dirs);
+	for (size_t i = 0; i < node->nr_paths; i++)
+		free(node->paths[i]);
+	free(node->paths);
 	if (node->reverse_fd >= 0)
 		close(node->reverse_fd);
 	xf_wipe(node, sizeof(*node));
@@ -255,15 +260,21 @@ static int parse_catalog(const unsigned char *p, size_t n, struct xh_node *out)
 	char path[XV_PATH];
 	struct xg_route route;
 	struct xh_node node = { .reverse_fd = -1 };
-	unsigned dirs, i;
+	unsigned count, i;
 	if (read_string(&p, &n, node.name, XP_ALIAS) || !xi_alias_ok(node.name) ||
-	    read_route(&p, &n, &route) || read_u16(&p, &n, &dirs) || dirs > XV_PAIR_MAX)
+	    read_route(&p, &n, &route) || read_u16(&p, &n, &count))
 		return 6;
-	CALLOC_ARRAY(node.dirs, dirs);
-	for (i = 0; i < dirs; i++) {
+	if (count == UINT16_MAX) {
+		node.single_file = 1;
+		count = 1;
+	}
+	if (count > XV_PAIR_MAX)
+		return 6;
+	CALLOC_ARRAY(node.paths, count);
+	for (i = 0; i < count; i++) {
 		if (read_string(&p, &n, path, sizeof(path)) || !xv_stored_path_ok(path))
 			goto invalid;
-		node.dirs[node.nr_dirs++] = xstrdup(path);
+		node.paths[node.nr_paths++] = xstrdup(path);
 	}
 	if (n)
 		goto invalid;
@@ -304,7 +315,7 @@ int xb_start(struct xb_owner **out, const struct xg_remote *remote, struct xh_co
 	if (nallow)
 		memcpy(s->pins, allow, nallow * 32);
 	s->npins = nallow;
-	rc = make_catalog(&s->catalog, name, route, offers, count);
+	rc = make_catalog(&s->catalog, name, route, offers, count, nallow);
 	if (rc)
 		goto fail;
 	rc = 4;
@@ -354,7 +365,7 @@ int xb_reconnect(struct xb_owner *s, struct xh_config *cfg, const char *name,
 	unsigned char token[32], gen[16];
 	uint64_t issued = (uint64_t)time(NULL);
 	struct strbuf catalog = STRBUF_INIT;
-	int rc = make_catalog(&catalog, name, route, items, nr);
+	int rc = make_catalog(&catalog, name, route, items, nr, s->npins);
 	if (!rc && (xf_random(token, sizeof(token)) || xf_random(gen, sizeof(gen))))
 		rc = 7;
 	if (!rc) {
@@ -376,7 +387,7 @@ int xb_reconnect(struct xb_owner *s, struct xh_config *cfg, const char *name,
 }
 
 static int service_request(struct xb_owner *s, const struct xg_ref *ref, size_t prefix,
-			   xb_reverse_fn reverse, void *data)
+			   xb_scope_fn check, xb_reverse_fn reverse, void *data)
 {
 	unsigned char wire[XB_HEAD+160], plain[160], shared[32], peer[32], grant[65];
 	struct envelope *e = (struct envelope *)wire;
@@ -417,7 +428,20 @@ static int service_request(struct xb_owner *s, const struct xg_ref *ref, size_t 
 		rc = 0;
 		goto out;
 	}
+	ref_name(dest.name, sizeof(dest.name), "grants", s->pub, peer);
+	rc = current_ref(&s->remote, &dest);
+	if (rc)
+		goto out;
 	approved = pinned(s, peer);
+	if (approved) {
+		/* The key opens every name in this frozen catalog. Decide only
+		 * after authenticating the request, immediately before sealing its
+		 * reply. The vault is never held across remote Git operations. */
+		rc = check(data);
+		if (rc && rc != 3)
+			goto out;
+		approved = !rc;
+	}
 	grant[0] = (unsigned char)approved;
 	if (approved) {
 		memcpy(grant+1, s->token, 32);
@@ -425,12 +449,9 @@ static int service_request(struct xb_owner *s, const struct xg_ref *ref, size_t 
 		 * per-device authenticated commitment pins the owner's inventory. */
 		xf_sha256(s->catalog.buf, s->catalog.len, grant+33);
 	}
-	ref_name(dest.name, sizeof(dest.name), "grants", s->pub, peer);
-	rc = current_ref(&s->remote, &dest);
-	if (!rc)
-		rc = write_record(&s->remote, &dest, "X6Gr", s->project,
-				  s->gen, e->challenge, shared, s->pub, peer,
-				  grant, approved ? sizeof(grant) : 1);
+	rc = write_record(&s->remote, &dest, "X6Gr", s->project,
+			  s->gen, e->challenge, shared, s->pub, peer,
+			  grant, approved ? sizeof(grant) : 1);
 	if (!rc) {
 		if (!slot)
 			slot = &s->grants[s->ngrants++];
@@ -482,7 +503,7 @@ static int reap_grants(struct xb_owner *s, struct xg_ref *requests, size_t nr,
 	return 0;
 }
 
-int xb_tick(struct xb_owner *s, xb_reverse_fn reverse, void *data)
+int xb_tick(struct xb_owner *s, xb_scope_fn check, xb_reverse_fn reverse, void *data)
 {
 	struct xg_ref refs[XP_MAX_PEERS];
 	char prefix[180], hex[65];
@@ -490,7 +511,11 @@ int xb_tick(struct xb_owner *s, xb_reverse_fn reverse, void *data)
 	uint64_t now = (uint64_t)time(NULL);
 	int rc;
 	if (now >= s->renewed+XB_RENEW || now < s->renewed) {
-		rc = announce(s);
+		rc = check(data);
+		if (rc == 3)
+			error("XFile link stopped: a published snapshot changed, expired or was withdrawn; start link again with the current scope");
+		if (!rc)
+			rc = announce(s);
 		if (rc)
 			return rc;
 	}
@@ -504,7 +529,7 @@ int xb_tick(struct xb_owner *s, xb_reverse_fn reverse, void *data)
 	for (i = 0; i < count; i++) {
 		if (!refs[i].oid[0] || !starts_with(refs[i].name, prefix))
 			continue;
-		rc = service_request(s, refs+i, strlen(prefix), reverse, data);
+		rc = service_request(s, refs+i, strlen(prefix), check, reverse, data);
 		if (rc)
 			return rc;
 	}

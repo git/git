@@ -13,16 +13,39 @@
 #include "strbuf.h"
 #include "xfile/protect.h"
 
+static const char xfile_quick_help[] =
+	"Share working files directly between devices in the same Git project.\n"
+	"\n"
+	"  On the publisher:\n"
+	"    git xfile add xfdoc          Register a directory on this device.\n"
+	"    git xfile link               Publish eligible directories to project writers.\n"
+	"  On the receiver:\n"
+	"    git xfile clone              Choose a publisher and what to download.\n"
+	"\n"
+	"  Send just one file to one device:\n"
+	"    git xfile id                              Receiver: show the public device ID.\n"
+	"    git xfile add --local-only -- model.step  Publisher: register the file privately.\n"
+	"    git xfile link --file=model.step --to=<device-id>\n"
+	"    git xfile clone                           Receiver: choose the offered file.\n"
+	"\n"
+	"Keep the publisher online. Use git xfile link --stop before changing a running share.\n"
+	"Use git xfile list to see local entries, or git xfile --help-all for all options.";
+
 static const char xfile_usage[] =
 	"usage: git xfile add [--dry-run] [--to=<device>...] [--serve-via=<device>...] [--local-only] [--ttl=<duration>] -- <path>\n"
+	"   or: git xfile id\n"
 	"   or: git xfile del -- <path>\n"
 	"   or: git xfile clean\n"
 	"   or: git xfile invite (--dir=<path> | --all) [--name=<alias>] [--interface=<IPv4-or-none>] [--port=<port>] [--data-port=<port>] [--code]\n"
-	"   or: git xfile link [--dir=<path> | --all] [--name=<alias>] [--foreground] | --stop\n"
+	"   or: git xfile link [--dir=<path> | --all | --auto] [--name=<alias>] [--foreground] | --stop\n"
+	"   or: git xfile link --file=<path> --to=<device-id-or-paired-alias> [--name=<alias>] [--foreground]\n"
 	"   or: git xfile clone [--host=<alias>] [--all | --dir=<path>]\n"
 	"   or: git xfile list [--available] [--json]\n"
 	"   or: git xfile clone [--host=<name-or-address>] [--dir=<name> | --file=<path>] [--sealed-only]\n"
-	"   or: git xfile clone [--interactive] [--connect=tcp:<IPv4>:<port>] [--name=<alias>] [--interface=<IPv4-or-none>] [--code]";
+	"   or: git xfile clone [--interactive] [--connect=tcp:<IPv4>:<port>] [--name=<alias>] [--interface=<IPv4-or-none>] [--code]\n"
+	"\n"
+	"link --auto uses automatically shareable directories after a saved selection.\n"
+	"link --all explicitly grants access to all current local directory snapshots, including private ones.";
 
 static const char service_usage[] =
 	"usage: git xfile--service identity init\n"
@@ -389,6 +412,7 @@ struct options {
 	int dry, local, ttl, available, json, sealed;
 	const char *iface, *connect, *name;
 	int interactive, after_clone, all, code, foreground, stop;
+	int auto_scope;
 	unsigned port, data_port;
 };
 
@@ -424,7 +448,7 @@ static int parse_args(int argc, const char **argv, struct options *o)
 				o->dry = 1;
 			else if (add && !strcmp(a, "--local-only"))
 				o->local = 1;
-			else if (add && skip_prefix(a, "--to=", &v) && *v && o->recipients < XV_ACL)
+			else if ((add || link) && skip_prefix(a, "--to=", &v) && *v && o->recipients < XV_ACL)
 				o->to[o->recipients++] = v;
 			else if (add && skip_prefix(a, "--serve-via=", &v) && *v && o->delegates < XV_ACL)
 				o->via[o->delegates++] = v;
@@ -452,6 +476,8 @@ static int parse_args(int argc, const char **argv, struct options *o)
 				o->iface = v;
 			else if (link && !strcmp(a, "--foreground"))
 				o->foreground = 1;
+			else if (link && !strcmp(a, "--auto"))
+				o->auto_scope = 1;
 			else if (link && !strcmp(a, "--stop"))
 				o->stop = 1;
 			else if ((invite || link || clone) && !strcmp(a, "--all"))
@@ -464,7 +490,7 @@ static int parse_args(int argc, const char **argv, struct options *o)
 					return 2;
 			} else if ((invite || clone || link) && !o->dir && skip_prefix(a, "--dir=", &v) && *v)
 				o->dir = v;
-			else if (clone && !o->file && skip_prefix(a, "--file=", &v) && *v)
+			else if ((clone || link) && !o->file && skip_prefix(a, "--file=", &v) && *v)
 				o->file = v;
 			else
 				return 2;
@@ -473,7 +499,11 @@ static int parse_args(int argc, const char **argv, struct options *o)
 		else
 			return 2;
 	}
+	if (link && o->auto_scope && (o->dir || o->file || o->all || o->stop || o->recipients))
+		return 2;
 	if ((link && o->stop && argc != 3) || ((link || clone) && o->all && (o->dir || o->file || o->connect || o->code || o->iface || o->interactive)))
+		return 2;
+	if (link && (o->recipients > 1 || !!o->file != !!o->recipients))
 		return 2;
 	if (invite && (!!o->all == !!o->dir))
 		return 2;
@@ -926,6 +956,49 @@ static int link_settings(const char *key, const char *value,
 	return 0;
 }
 
+/* A command-line recipient may narrow an administrator's admission policy.
+ * Resolve aliases only through the profile already paired with this checkout. */
+static int link_recipient(struct xh_config *cfg, const char *root, const char *to)
+{
+	unsigned char key[32];
+	if (xp_decode_hex(to, key, sizeof(key)) &&
+	    (xp_check_root(root) || xp_peer_key(to, key))) {
+		error("unknown recipient: use the full public ID from 'git xfile id' or a paired alias");
+		return 4;
+	}
+	/* Check that the ID can take part in a device handshake. */
+	{
+		unsigned char secret[32], self[32], shared[32];
+		int rc;
+		if (xp_load_secret(secret)) {
+			xf_wipe(secret, sizeof(secret));
+			error("cannot unlock this device's identity to verify the recipient");
+			return 4;
+		}
+		xf_public(self, secret);
+		rc = !memcmp(self, key, sizeof(self)) || xf_x25519(shared, secret, key);
+		xf_wipe(secret, sizeof(secret));
+		xf_wipe(shared, sizeof(shared));
+		if (rc) {
+			error("use the full public ID of a different device");
+			return 4;
+		}
+	}
+	if (cfg->nr_allowed) {
+		size_t i;
+		for (i = 0; i < cfg->nr_allowed; i++)
+			if (!memcmp(cfg->allowed[i], key, sizeof(key)))
+				break;
+		if (i == cfg->nr_allowed) {
+			error("recipient is excluded by xfile.allowedDevice");
+			return 4;
+		}
+	}
+	memcpy(cfg->allowed[0], key, sizeof(key));
+	cfg->nr_allowed = 1;
+	return 0;
+}
+
 static int link_backend(const char *key, const char *value,
 			const struct config_context *context UNUSED, void *data)
 {
@@ -970,7 +1043,7 @@ static int link_clone(struct repository *r, struct xv_ctx *ctx,
 	}
 	rc = xv_begin_transfer(ctx, &transfer);
 	if (!rc)
-		rc = xp_link_clone(ctx, cfg, nodes, nr, o->host, o->dir, o->all,
+		rc = xp_link_clone(ctx, cfg, nodes, nr, o->host, o->dir, o->file, o->all,
 				   o->sealed, lock_apply_index, &apply);
 	if (rc == 5 && cfg->git_routes)
 		fputs("XFile transfer unavailable: check the selected scope and whether either peer can receive TCP. Git origin carries discovery records only.\n", stderr);
@@ -1008,12 +1081,20 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	int rc, clone, inviting, linking, managed = 0, git_link = 0;
 #endif
 	if (argc == 2 && !strcmp(argv[1], "--version")) {
-		puts("git xfile 1.4-dev.6");
+		puts("git xfile 1.4-dev.7");
 		return 0;
 	}
-	if (argc <= 1 || (argc == 2 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help-all")))) {
-		puts(xfile_usage);
+	if (argc <= 1 || (argc == 2 && !strcmp(argv[1], "-h"))) {
+		puts(xfile_quick_help);
 		return argc <= 1 ? 2 : 0;
+	}
+	if (argc == 2 && !strcmp(argv[1], "id")) {
+		const char *identity[] = { "xfile--service", "identity", "show", NULL };
+		return cmd_xfile_service(3, identity, prefix, repo);
+	}
+	if (argc == 2 && !strcmp(argv[1], "--help-all")) {
+		puts(xfile_usage);
+		return 0;
 	}
 #ifdef _WIN32
 	return error("native Windows XFile transfers are unavailable; run the XFile-enabled Linux Git in a WSL 2 distribution and its Linux working tree");
@@ -1050,7 +1131,9 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 			git_protected_config(link_settings, &hub);
 		else if (!coordinator && linking)
 			git_link = 1;
-		else if (!coordinator && clone && !o.after_clone && !o.file && !o.name &&
+		else if (!coordinator && clone && !o.after_clone && !o.name &&
+			 (!o.file || (xp_check_root(git_cfg.git_root) &&
+			  local_record(repo, "xfile-binding", 0, NULL, previous) == 5)) &&
 			 !o.connect && !o.code && !o.iface) {
 			struct xg_remote r = { .root = git_cfg.git_root, .url = git_cfg.git_origin };
 			unsigned char stored[32];
@@ -1062,10 +1145,10 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 			 * Keep offline, noninteractive paired retrieval on its original path. */
 			if (o.all || bound || can_prompt() || xp_check_root(git_cfg.git_root)) {
 				rc = xg_list(&r, "refs/xfile/v6/offers/", records, ARRAY_SIZE(records), &nr);
-				if (rc && (o.all || bound))
+				if (rc && (o.file || o.all || bound))
 					goto out;
 				git_link = !rc && nr;
-				if (!git_link && (o.all || bound)) {
+				if (!git_link && (o.file || o.all || bound)) {
 					error("no XFile publisher on origin; run git xfile link on the source");
 					rc = 5;
 					goto out;
@@ -1076,6 +1159,11 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 			git_protected_config(link_settings, &git_cfg);
 	}
 	active = git_link ? &git_cfg : &hub;
+	if (linking && o.file && !git_link) {
+		error("directed file links require Git-origin discovery");
+		rc = 4;
+		goto out;
+	}
 	if ((linking && !o.stop && !managed && !git_link) ||
 	    (clone && o.all && !managed && !git_link)) {
 		error(coordinator ? "no trusted XFile coordinator enrollment for this project" :
@@ -1120,7 +1208,8 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		if (rc || !proceed)
 			return report_result(rc);
 	}
-	if ((inviting || linking) && o.dir && !(path = item_path(prefix, o.dir, 1)))
+	if ((inviting || linking) && (o.dir || o.file) &&
+	    !(path = item_path(prefix, o.dir ? o.dir : o.file, 1)))
 		return report_result(2);
 	if (o.path && !(path = item_path(prefix, o.path, !strcmp(argv[1], "del"))))
 		return report_result(2);
@@ -1140,7 +1229,9 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		if (rc == 4)
 			error("cannot verify this checkout's saved XFile Git binding against its current origin");
 	}
-	if (!rc && (linking || ((managed || git_link) && clone && !o.file &&
+	if (!rc && linking && o.file)
+		rc = link_recipient(&git_cfg, ctx.root, o.to[0]);
+	if (!rc && (linking || ((managed || git_link) && clone && (!o.file || git_link) &&
 	    !o.connect && !o.code && !o.iface && !o.name))) {
 		rc = binding(repo, &ctx, 0);
 		if (rc == 4)
@@ -1148,7 +1239,7 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		if (!rc)
 			rc = link_binding(repo, git_link ? "xfile-git-binding" : "xfile-link-binding", active, 1);
 		if (!rc && linking)
-			rc = xl_publish(&ctx, active, o.name, path, o.all, o.foreground);
+			rc = xl_publish(&ctx, active, o.name, path, !!o.file, o.all, o.auto_scope, o.foreground);
 		else if (!rc)
 			rc = link_clone(repo, &ctx, active, &o);
 		goto out;

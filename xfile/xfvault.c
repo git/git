@@ -42,7 +42,7 @@
 struct record {
 	struct xv_item item;
 	unsigned char owner[32], key[32], digest[32], applied[32], acl[XV_ACL][32], via[XV_ACL][32];
-	unsigned n, nvia, has_applied;
+	unsigned n, nvia, has_applied, link_default;
 };
 struct locked {
 	int dir, lock;
@@ -416,7 +416,9 @@ static size_t encode_record(const struct record *r, unsigned char *p)
 {
 	unsigned char *s = p;
 	size_t len = strlen(r->item.path);
-	memcpy(p, "XVM2", 4);
+	/* Only a newly opted-in local directory uses XVM3. XVM1/XVM2
+	 * cannot distinguish an ordinary registration from --local-only. */
+	memcpy(p, r->link_default ? "XVM3" : "XVM2", 4);
 	p += 4;
 	memcpy(p, r->item.share, 16);
 	p += 16;
@@ -452,11 +454,12 @@ static size_t encode_record(const struct record *r, unsigned char *p)
 static int decode_record(struct record *r, const unsigned char *p, size_t n)
 {
 	const unsigned char *end = p + n;
-	int v2;
+	int has_delegates;
 	memset(r, 0, sizeof(*r));
-	if (n < 193 || (memcmp(p, "XVM1", 4) && memcmp(p, "XVM2", 4)))
+	if (n < 193 || (memcmp(p, "XVM1", 4) && memcmp(p, "XVM2", 4) && memcmp(p, "XVM3", 4)))
 		return 6;
-	v2 = p[3] == '2';
+	r->link_default = p[3] == '3';
+	has_delegates = p[3] != '1';
 	p += 4;
 	memcpy(r->item.share, p, 16);
 	p += 16;
@@ -488,13 +491,15 @@ static int decode_record(struct record *r, const unsigned char *p, size_t n)
 	r->item.materialized = r->has_applied && !memcmp(r->applied, r->digest, 32);
 	memcpy(r->acl, p, r->n * 32);
 	p += r->n * 32;
-	if (v2) {
+	if (has_delegates) {
 		r->nvia = *p++;
 		if (r->nvia > XV_ACL || (size_t)(end - p) < 1 + r->nvia * 32)
 			return 6;
 		memcpy(r->via, p, r->nvia * 32);
 		p += r->nvia * 32;
 	}
+	if (r->link_default && (r->item.received || r->item.kind != 'd' || r->n || r->nvia))
+		return 6;
 	if ((size_t)(end - p) > XV_PATH || end[-1] || memchr(p, 0, (size_t)(end - p - 1)) ||
 	    !xv_stored_path_ok((const char *)p))
 		return 6;
@@ -633,7 +638,8 @@ static int put_record(struct locked *l, const struct record *r)
 	}
 	if (!exists || memcmp(old.item.version, r->item.version, 16))
 		changes |= XV_AUDIT_CONTENT;
-	if ((!exists && r->n) || (exists && (old.n != r->n || memcmp(old.acl, r->acl, r->n * 32))))
+	if ((!exists && (r->n || r->link_default)) ||
+	    (exists && (old.link_default != r->link_default || old.n != r->n || memcmp(old.acl, r->acl, r->n * 32))))
 		changes |= XV_AUDIT_ACL;
 	if ((!exists && r->nvia) || (exists && (old.nvia != r->nvia || memcmp(old.via, r->via, r->nvia * 32))))
 		changes |= XV_AUDIT_DELEGATES;
@@ -718,13 +724,16 @@ static int visible(const struct xv_ctx *ctx, const struct record *r, const unsig
 		return 0;
 	if (ctx->link) {
 		const struct xv_link_grant *link = ctx->link;
-		if (r->item.kind != 'd' || memcmp(peer, link->peer, 32))
+		if (memcmp(peer, link->peer, 32))
+			return 0;
+		if (r->item.kind == 'f' && (link->count != 1 || !link->file_recipient ||
+					    memcmp(peer, link->file_recipient, 32)))
 			return 0;
 		/* An explicit group publication names an immutable record. A new
 		 * version, an ACL change, expiry or withdrawal invalidates it. */
 		for (size_t j = 0; j < link->count; j++) {
 			const struct xv_item *offer = &link->offers[j];
-			if (offer->epoch == r->item.epoch &&
+			if (offer->kind == r->item.kind && offer->epoch == r->item.epoch &&
 			    !memcmp(offer->share, r->item.share, 16) &&
 			    !memcmp(offer->version, r->item.version, 16))
 				return 1;
@@ -741,22 +750,77 @@ struct list_arg {
 	const unsigned char *peer;
 	xv_cb cb;
 	void *data;
+	int default_only;
 };
 static int list_record(struct locked *l, const char *name, struct record *r, void *arg)
 {
 	struct list_arg *a = arg;
 	(void)l;
 	(void)name;
-	return visible(l->ctx, r, a->peer) ? a->cb(&r->item, a->data) : 0;
+	if ((a->default_only && !r->link_default) || !visible(l->ctx, r, a->peer))
+		return 0;
+	return a->cb(&r->item, a->data);
 }
-int xv_list(const struct xv_ctx *c, const unsigned char *peer, xv_cb fn, void *arg)
+static int list_items(const struct xv_ctx *c, const unsigned char *peer, xv_cb fn, void *arg,
+		      int default_only)
 {
 	struct locked l;
-	struct list_arg a = { peer, fn, arg };
+	struct list_arg a = { peer, fn, arg, default_only };
 	int rc = enter(&l, c, 0);
 	if (rc)
 		return rc;
 	rc = records(&l, list_record, &a);
+	leave(&l);
+	return rc;
+}
+int xv_list(const struct xv_ctx *c, const unsigned char *peer, xv_cb fn, void *arg)
+{
+	return list_items(c, peer, fn, arg, 0);
+}
+
+int xv_list_linkable(const struct xv_ctx *c, xv_cb fn, void *arg)
+{
+	return list_items(c, NULL, fn, arg, 1);
+}
+/* A catalog is encrypted under one key. Verify its selected records by
+ * authenticated share ID before a new reader receives that key. No scan of
+ * the worktree, payloads, or unrelated registrations is necessary. */
+int xv_check_publication(const struct xv_ctx *c, const struct xv_item *items, size_t nr)
+{
+	struct locked l;
+	struct record r;
+	uint64_t earliest = 0;
+	size_t i;
+	int rc;
+
+	if (!items || !nr || nr > XV_PAIR_MAX)
+		return 3;
+	rc = enter(&l, c, 0);
+	if (rc)
+		return rc;
+	for (i = 0; i < nr; i++) {
+		const struct xv_item *expected = &items[i];
+		char name[36];
+		objname(name, 'm', expected->share);
+		rc = get_record(&l, name, &r);
+		if (rc == 5) /* withdrawn */
+			rc = 3;
+		if (rc)
+			break;
+		if (r.item.received || r.item.kind != expected->kind ||
+		    r.item.epoch != expected->epoch ||
+		    memcmp(r.item.version, expected->version, sizeof(expected->version)) ||
+		    memcmp(r.item.digest, expected->digest, sizeof(expected->digest)) ||
+		    strcmp(r.item.path, expected->path)) {
+			rc = 3;
+			break;
+		}
+		if (r.item.expires && (!earliest || r.item.expires < earliest))
+			earliest = r.item.expires;
+	}
+	if (!rc && timed_out(earliest))
+		rc = 3;
+	xf_wipe(&r, sizeof(r));
 	leave(&l);
 	return rc;
 }
@@ -1329,6 +1393,7 @@ static int recover_pair(struct locked *l)
 			rc = 6;
 			goto out;
 		}
+		r.link_default = 0;
 		memcpy(r.acl[r.n++], intent + 4, 32);
 		canonical_keys(r.acl, r.n);
 		r.item.epoch++;
@@ -1503,7 +1568,16 @@ int xv_add_via(const struct xv_ctx *c, const char *path, const unsigned char (*a
 		goto out;
 	}
 
-	if (found && r.item.expires == old.item.expires && r.n == old.n && r.nvia == old.nvia &&
+	/* Refreshes preserve earlier privacy choices, including legacy records.
+	 * Local-only and explicit recipient/delegate changes withdraw defaults. */
+	if (replace_acl || replace_via)
+		r.link_default = 0;
+	else if (!found && r.item.kind == 'd')
+		r.link_default = 1;
+	if (r.item.kind != 'd')
+		r.link_default = 0;
+	if (found && r.link_default == old.link_default &&
+	    r.item.expires == old.item.expires && r.n == old.n && r.nvia == old.nvia &&
 	    !memcmp(r.via, old.via, r.nvia * 32) &&
 	    !memcmp(r.acl, old.acl, r.n * 32) && !memcmp(old.item.version, r.item.version, 16)) {
 		rc = 0;
