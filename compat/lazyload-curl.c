@@ -189,6 +189,15 @@ typedef CURLUcode (*curl_url_set_type)(CURLU *u, CURLUPart what,
 				       const char *part, unsigned int flags);
 static curl_url_set_type curl_url_set_func;
 
+typedef CURLHcode (*curl_easy_header_type)(CURL *curl, const char *name,
+					   size_t nameindex,
+					   unsigned int origin, int request,
+					   struct curl_header **hout);
+static curl_easy_header_type curl_easy_header_func;
+
+typedef time_t (*curl_getdate_type)(const char *p, const time_t *unused);
+static curl_getdate_type curl_getdate_func;
+
 static char ssl_backend[64];
 
 static void lazy_load_curl(void)
@@ -250,6 +259,8 @@ static void lazy_load_curl(void)
 	curl_url_cleanup_func = (curl_url_cleanup_type)load_function(libcurl, "curl_url_cleanup");
 	curl_url_get_func = (curl_url_get_type)load_function(libcurl, "curl_url_get");
 	curl_url_set_func = (curl_url_set_type)load_function(libcurl, "curl_url_set");
+	curl_easy_header_func = (curl_easy_header_type)load_function(libcurl, "curl_easy_header");
+	curl_getdate_func = (curl_getdate_type)load_function(libcurl, "curl_getdate");
 }
 
 struct curl_version_info_data *curl_version_info(CURLversion version)
@@ -466,4 +477,17 @@ CURLUcode curl_url_set(CURLU *u, CURLUPart what,
 		       const char *part, unsigned int flags)
 {
 	return curl_url_set_func(u, what, part, flags);
+}
+
+CURLHcode curl_easy_header(CURL *curl, const char *name, size_t nameindex,
+			   unsigned int origin, int request,
+			   struct curl_header **hout)
+{
+	return curl_easy_header_func(curl, name, nameindex, origin, request,
+				     hout);
+}
+
+time_t curl_getdate(const char *p, const time_t *unused)
+{
+	return curl_getdate_func(p, unused);
 }
