@@ -63,7 +63,7 @@ static struct string_list cas_options = STRING_LIST_INIT_DUP;
 
 static int set_option(const char *name, size_t namelen, const char *value)
 {
-	if (!strncmp(name, "verbosity", namelen)) {
+	if (!xstrncmpz("verbosity", name, namelen)) {
 		char *end;
 		int v = strtol(value, &end, 10);
 		if (value == end || *end)
@@ -71,7 +71,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 		options.verbosity = v;
 		return 0;
 	}
-	else if (!strncmp(name, "progress", namelen)) {
+	else if (!xstrncmpz("progress", name, namelen)) {
 		if (!strcmp(value, "true"))
 			options.progress = 1;
 		else if (!strcmp(value, "false"))
@@ -80,7 +80,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 			return -1;
 		return 0;
 	}
-	else if (!strncmp(name, "depth", namelen)) {
+	else if (!xstrncmpz("depth", name, namelen)) {
 		char *end;
 		unsigned long v = strtoul(value, &end, 10);
 		if (value == end || *end)
@@ -88,15 +88,15 @@ static int set_option(const char *name, size_t namelen, const char *value)
 		options.depth = v;
 		return 0;
 	}
-	else if (!strncmp(name, "deepen-since", namelen)) {
+	else if (!xstrncmpz("deepen-since", name, namelen)) {
 		options.deepen_since = xstrdup(value);
 		return 0;
 	}
-	else if (!strncmp(name, "deepen-not", namelen)) {
+	else if (!xstrncmpz("deepen-not", name, namelen)) {
 		string_list_append(&options.deepen_not, value);
 		return 0;
 	}
-	else if (!strncmp(name, "deepen-relative", namelen)) {
+	else if (!xstrncmpz("deepen-relative", name, namelen)) {
 		if (!strcmp(value, "true"))
 			options.deepen_relative = 1;
 		else if (!strcmp(value, "false"))
@@ -105,7 +105,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 			return -1;
 		return 0;
 	}
-	else if (!strncmp(name, "followtags", namelen)) {
+	else if (!xstrncmpz("followtags", name, namelen)) {
 		if (!strcmp(value, "true"))
 			options.followtags = 1;
 		else if (!strcmp(value, "false"))
@@ -114,7 +114,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 			return -1;
 		return 0;
 	}
-	else if (!strncmp(name, "dry-run", namelen)) {
+	else if (!xstrncmpz("dry-run", name, namelen)) {
 		if (!strcmp(value, "true"))
 			options.dry_run = 1;
 		else if (!strcmp(value, "false"))
@@ -123,7 +123,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 			return -1;
 		return 0;
 	}
-	else if (!strncmp(name, "check-connectivity", namelen)) {
+	else if (!xstrncmpz("check-connectivity", name, namelen)) {
 		if (!strcmp(value, "true"))
 			options.check_self_contained_and_connected = 1;
 		else if (!strcmp(value, "false"))
@@ -132,7 +132,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 			return -1;
 		return 0;
 	}
-	else if (!strncmp(name, "cas", namelen)) {
+	else if (!xstrncmpz("cas", name, namelen)) {
 		struct strbuf val = STRBUF_INIT;
 		strbuf_addstr(&val, "--force-with-lease=");
 		if (*value != '"')
@@ -142,7 +142,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 		string_list_append(&cas_options, val.buf);
 		strbuf_release(&val);
 		return 0;
-	} else if (!strncmp(name, TRANS_OPT_FORCE_IF_INCLUDES, namelen)) {
+	} else if (!xstrncmpz(TRANS_OPT_FORCE_IF_INCLUDES, name, namelen)) {
 		if (!strcmp(value, "true"))
 			options.force_if_includes = 1;
 		else if (!strcmp(value, "false"))
@@ -150,7 +150,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 		else
 			return -1;
 		return 0;
-	} else if (!strncmp(name, "cloning", namelen)) {
+	} else if (!xstrncmpz("cloning", name, namelen)) {
 		if (!strcmp(value, "true"))
 			options.cloning = 1;
 		else if (!strcmp(value, "false"))
@@ -158,7 +158,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 		else
 			return -1;
 		return 0;
-	} else if (!strncmp(name, "update-shallow", namelen)) {
+	} else if (!xstrncmpz("update-shallow", name, namelen)) {
 		if (!strcmp(value, "true"))
 			options.update_shallow = 1;
 		else if (!strcmp(value, "false"))
@@ -166,7 +166,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 		else
 			return -1;
 		return 0;
-	} else if (!strncmp(name, "pushcert", namelen)) {
+	} else if (!xstrncmpz("pushcert", name, namelen)) {
 		if (!strcmp(value, "true"))
 			options.push_cert = SEND_PACK_PUSH_CERT_ALWAYS;
 		else if (!strcmp(value, "false"))
@@ -176,7 +176,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 		else
 			return -1;
 		return 0;
-	} else if (!strncmp(name, "atomic", namelen)) {
+	} else if (!xstrncmpz("atomic", name, namelen)) {
 		if (!strcmp(value, "true"))
 			options.atomic = 1;
 		else if (!strcmp(value, "false"))
@@ -184,7 +184,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 		else
 			return -1;
 		return 0;
-	} else if (!strncmp(name, TRANS_OPT_THIN, namelen)) {
+	} else if (!xstrncmpz(TRANS_OPT_THIN, name, namelen)) {
 		if (!strcmp(value, "true"))
 			options.thin = 1;
 		else if (!strcmp(value, "false"))
@@ -192,7 +192,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 		else
 			return -1;
 		return 0;
-	} else if (!strncmp(name, "push-option", namelen)) {
+	} else if (!xstrncmpz("push-option", name, namelen)) {
 		if (*value != '"')
 			string_list_append(&options.push_options, value);
 		else {
@@ -203,7 +203,7 @@ static int set_option(const char *name, size_t namelen, const char *value)
 						 strbuf_detach(&unquoted, NULL));
 		}
 		return 0;
-	} else if (!strncmp(name, "family", namelen)) {
+	} else if (!xstrncmpz("family", name, namelen)) {
 		if (!strcmp(value, "ipv4"))
 			git_curl_ipresolve = CURL_IPRESOLVE_V4;
 		else if (!strcmp(value, "ipv6"))
@@ -213,16 +213,16 @@ static int set_option(const char *name, size_t namelen, const char *value)
 		else
 			return -1;
 		return 0;
-	} else if (!strncmp(name, "from-promisor", namelen)) {
+	} else if (!xstrncmpz("from-promisor", name, namelen)) {
 		options.from_promisor = 1;
 		return 0;
-	} else if (!strncmp(name, "refetch", namelen)) {
+	} else if (!xstrncmpz("refetch", name, namelen)) {
 		options.refetch = 1;
 		return 0;
-	} else if (!strncmp(name, "filter", namelen)) {
+	} else if (!xstrncmpz("filter", name, namelen)) {
 		options.filter = xstrdup(value);
 		return 0;
-	} else if (!strncmp(name, "object-format", namelen)) {
+	} else if (!xstrncmpz("object-format", name, namelen)) {
 		options.object_format = 1;
 		if (strcmp(value, "true"))
 			die(_("unknown value for object-format: %s"), value);
