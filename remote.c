@@ -2008,6 +2008,11 @@ static char *branch_get_push_1(struct repository *repo,
 		return tracking_for_push_dest(repo, remote, branch->refname, err);
 
 	case PUSH_DEFAULT_UPSTREAM:
+		if (strcmp(remote->name,
+			   remotes_remote_for_branch(remote_state, branch, NULL)))
+			return error_buf(err,
+					 _("remote '%s' is not the upstream of branch '%s' (push.default is 'upstream')"),
+					 remote->name, branch->name);
 		return xstrdup_or_null(branch_get_upstream(branch, err));
 
 	case PUSH_DEFAULT_UNSPECIFIED:
