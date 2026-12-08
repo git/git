@@ -209,7 +209,7 @@ static void emit_path(struct combine_diff_path ***tail,
 	const char *path;
 	const struct object_id *oid;
 	size_t pathlen;
-	int old_baselen = base->len;
+	size_t old_baselen = base->len;
 	int i, isdir, recurse = 0, emitthis = 1;
 
 	/* at least something has to be valid */
