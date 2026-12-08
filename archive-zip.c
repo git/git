@@ -191,9 +191,9 @@ static uint32_t clamp32(uintmax_t n)
 	return (n < max) ? n : max;
 }
 
-static void *zlib_deflate_raw(void *data, unsigned long size,
+static void *zlib_deflate_raw(void *data, size_t size,
 			      int compression_level,
-			      unsigned long *compressed_size)
+			      size_t *compressed_size)
 {
 	git_zstream stream;
 	size_t maxsize;
@@ -224,9 +224,9 @@ static void *zlib_deflate_raw(void *data, unsigned long size,
 	return buffer;
 }
 
-static void write_zip_data_desc(unsigned long size,
-				unsigned long compressed_size,
-				unsigned long crc)
+static void write_zip_data_desc(size_t size,
+				size_t compressed_size,
+				uint32_t crc)
 {
 	if (size >= 0xffffffff || compressed_size >= 0xffffffff) {
 		struct zip64_data_desc trailer;
@@ -248,9 +248,9 @@ static void write_zip_data_desc(unsigned long size,
 }
 
 static void set_zip_header_data_desc(struct zip_local_header *header,
-				     unsigned long size,
-				     unsigned long compressed_size,
-				     unsigned long crc)
+				     size_t size,
+				     size_t compressed_size,
+				     uint32_t crc)
 {
 	copy_le32(header->crc32, crc);
 	copy_le32(header->compressed_size, compressed_size);
@@ -286,7 +286,7 @@ static int write_zip_entry(struct archiver_args *args,
 			   const struct object_id *oid,
 			   const char *path, size_t pathlen,
 			   unsigned int mode,
-			   void *buffer, unsigned long size)
+			   void *buffer, size_t size)
 {
 	struct zip_local_header header;
 	uintmax_t offset = zip_offset;
@@ -294,8 +294,8 @@ static int write_zip_entry(struct archiver_args *args,
 	size_t header_extra_size = zip_extra_mtime.len;
 	int need_zip64_extra = 0;
 	unsigned long attr2;
-	unsigned long compressed_size;
-	unsigned long crc;
+	size_t compressed_size;
+	uint32_t crc;
 	enum zip_method method;
 	unsigned char *out;
 	void *deflated = NULL;
@@ -308,7 +308,7 @@ static int write_zip_entry(struct archiver_args *args,
 	size_t zip_dir_extra_size = zip_extra_mtime.len;
 	size_t zip64_dir_extra_payload_size = 0;
 
-	crc = crc32(0, NULL, 0);
+	crc = crc32_z(0, NULL, 0);
 
 	if (!has_only_ascii(path)) {
 		if (is_utf8(path))
@@ -347,7 +347,7 @@ static int write_zip_entry(struct archiver_args *args,
 			flags |= ZIP_STREAM;
 			out = NULL;
 		} else {
-			crc = crc32(crc, buffer, size);
+			crc = crc32_z(crc, buffer, size);
 			is_binary = entry_is_binary(args->repo->index,
 						    path_without_prefix,
 						    buffer, size);
@@ -373,7 +373,7 @@ static int write_zip_entry(struct archiver_args *args,
 		}
 	}
 
-	if (size > 0xffffffff || compressed_size > 0xffffffff)
+	if (size >= 0xffffffff || compressed_size >= 0xffffffff)
 		need_zip64_extra = 1;
 	if (stream && size > 0x7fffffff)
 		need_zip64_extra = 1;
@@ -418,7 +418,7 @@ static int write_zip_entry(struct archiver_args *args,
 			readlen = odb_stream_read(stream, buf, sizeof(buf));
 			if (readlen <= 0)
 				break;
-			crc = crc32(crc, buf, readlen);
+			crc = crc32_z(crc, buf, readlen);
 			if (is_binary == -1)
 				is_binary = entry_is_binary(args->repo->index,
 							    path_without_prefix,
@@ -451,7 +451,7 @@ static int write_zip_entry(struct archiver_args *args,
 			readlen = odb_stream_read(stream, buf, sizeof(buf));
 			if (readlen <= 0)
 				break;
-			crc = crc32(crc, buf, readlen);
+			crc = crc32_z(crc, buf, readlen);
 			if (is_binary == -1)
 				is_binary = entry_is_binary(args->repo->index,
 							    path_without_prefix,
@@ -504,8 +504,8 @@ static int write_zip_entry(struct archiver_args *args,
 
 	free(deflated);
 
-	if (compressed_size > 0xffffffff || size > 0xffffffff ||
-	    offset > 0xffffffff) {
+	if (compressed_size >= 0xffffffff || size >= 0xffffffff ||
+	    offset >= 0xffffffff) {
 		if (compressed_size >= 0xffffffff)
 			zip64_dir_extra_payload_size += 8;
 		if (size >= 0xffffffff)
