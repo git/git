@@ -1681,6 +1681,27 @@ test_expect_success '--no-optional-locks prevents index update' '
 	! test_is_magic_mtime .git/index
 '
 
+test_expect_success '--no-optional-locks prevents index refresh by diff' '
+	echo content >diff-locks &&
+	git add diff-locks &&
+	test-tool chmtime -10 diff-locks &&
+	test_set_magic_mtime .git/index &&
+	git --no-optional-locks diff -- diff-locks >out &&
+	test_must_be_empty out &&
+	test_is_magic_mtime .git/index &&
+	git diff -- diff-locks >out &&
+	test_must_be_empty out &&
+	! test_is_magic_mtime .git/index
+'
+
+test_expect_success 'GIT_OPTIONAL_LOCKS=0 prevents index refresh by diff' '
+	test-tool chmtime -10 diff-locks &&
+	test_set_magic_mtime .git/index &&
+	GIT_OPTIONAL_LOCKS=0 git diff -- diff-locks >out &&
+	test_must_be_empty out &&
+	test_is_magic_mtime .git/index
+'
+
 test_expect_success 'racy timestamps will be fixed for clean worktree' '
 	echo content >racy-dirty &&
 	echo content >racy-racy &&
