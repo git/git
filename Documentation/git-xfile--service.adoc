@@ -65,8 +65,18 @@ vault and checkout to be on the same filesystem for atomic replacement.
 
 LOCAL AUDIT AND KEY BACKENDS
 ---------------------------
-The default state directory is `$HOME/.local/state/git-xfile` (mode
-0700). Linux creates `$HOME/.xfile-device-unlock` with 32 random bytes
+On Linux and macOS XFile normally keeps state in
+`$HOME/.local/state/git-xfile`. For first use, if that location is absent
+and its parent cannot safely host a new directory (for example, a
+root-owned `~/.local/state` with mode 0755), XFile can create
+`$HOME/.git-xfile-state` under the user's private control. Each location
+requires mode 0700. Subsequent operations reuse the selected state,
+including after the preferred parent becomes writable. If both state
+directories exist, set `XFILE_HOME` to the known original directory.
+If access to an existing identity is lost, restore its directory and
+unlock material before retrying.
+
+Linux creates `$HOME/.xfile-device-unlock` with 32 random bytes
 and mode 0600. A fresh macOS installation uses the user Keychain.
 An existing Keychain enrollment is reused. A dev.2 file-backed device
 using the default file path can keep that file on macOS as well.

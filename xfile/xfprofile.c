@@ -49,11 +49,6 @@ static int user_path(char out[XV_PATH], const char *override, const char *suffix
 	return n > 1 && n < XV_PATH && out[0] == '/' ? 0 : 4;
 }
 
-int xp_state_path(char out[XV_PATH])
-{
-	return user_path(out, getenv("XFILE_HOME"), ".local/state/git-xfile");
-}
-
 int xp_home(char out[XV_PATH])
 {
 	char resolved[XV_PATH];
@@ -78,6 +73,88 @@ static int safe_parent(const char *path)
 	struct stat sb;
 	return realpath(path, real) && !strcmp(path, real) && !lstat(path, &sb) &&
 	       S_ISDIR(sb.st_mode) && sb.st_uid == geteuid() && !(sb.st_mode & 022);
+}
+
+static int presence(const char *path)
+{
+	struct stat sb;
+	if (!lstat(path, &sb))
+		return 1;
+	return errno == ENOENT ? 0 : -1;
+}
+
+/*
+ * The dev.2 location remains authoritative if it exists. If both locations
+ * are absent, inspect the existing parents before choosing where first use can
+ * safely create a private directory. A permission error may hide old keys.
+ * Lookup never creates state, changes ownership, or follows a dangling link
+ * into a new location. The chosen private directory persists across commands.
+ */
+static int select_state_path(char out[XV_PATH])
+{
+	const char *base = getenv("HOME"), *override = getenv("XFILE_HOME");
+	const char *parents[] = { ".local", ".local/state" };
+	char alternate[XV_PATH], parent[XV_PATH];
+	int primary_exists, alternate_exists, use_alternate = 0;
+	size_t i;
+
+	if (override)
+		return user_path(out, override, NULL);
+	if (user_path(out, NULL, ".local/state/git-xfile") ||
+	    user_path(alternate, NULL, ".git-xfile-state"))
+		return 4;
+	primary_exists = presence(out);
+	alternate_exists = presence(alternate);
+	if (primary_exists < 0 || alternate_exists < 0)
+		return 4;
+	if (primary_exists && alternate_exists) {
+		fputs("xfile: both default device state locations exist; select the original with XFILE_HOME\n", stderr);
+		return 4;
+	}
+	if (primary_exists)
+		return 0;
+	if (!safe_parent(base))
+		return 4;
+	if (alternate_exists)
+		use_alternate = 1;
+	else {
+		for (i = 0; i < sizeof(parents) / sizeof(parents[0]); i++) {
+			struct stat sb;
+			if (user_path(parent, NULL, parents[i]))
+				return 4;
+			if (lstat(parent, &sb)) {
+				if (errno == ENOENT)
+					break;
+				return 4;
+			}
+			if (!S_ISDIR(sb.st_mode))
+				return 4;
+			if (!safe_parent(parent) || access(parent, W_OK | X_OK))
+				use_alternate = 1;
+		}
+	}
+	if (use_alternate)
+		memcpy(out, alternate, strlen(alternate) + 1);
+	return 0;
+}
+
+/* After checkout containment has been checked, a concurrent path change must
+ * never redirect bootstrap, the vault or a forked worker to a different tree. */
+static char command_state[XV_PATH];
+
+int xp_state_path(char out[XV_PATH])
+{
+	if (select_state_path(out))
+		return 4;
+	return *command_state && strcmp(command_state, out) ? 4 : 0;
+}
+
+int xp_pin_state_path(char out[XV_PATH])
+{
+	if (xp_state_path(out))
+		return 4;
+	memcpy(command_state, out, strlen(out) + 1);
+	return 0;
 }
 
 static int lock_directory(int dir)
@@ -161,14 +238,6 @@ static int read_exact(int fd, unsigned char *out, size_t n)
 	return k != 0 ? 4 : 0;
 }
 enum wrap_backend { WRAP_FILE, WRAP_KEYCHAIN, WRAP_INVALID };
-
-static int presence(const char *path)
-{
-	struct stat sb;
-	if (!lstat(path, &sb))
-		return 1;
-	return errno == ENOENT ? 0 : -1;
-}
 
 static enum wrap_backend wrap_backend(void)
 {

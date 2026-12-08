@@ -1,10 +1,12 @@
 """Exercise two-command Git-origin discovery with ordinary working clones."""
 import contextlib
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
 import shlex
+import stat
 import subprocess
 import sys
 import tempfile
@@ -26,6 +28,15 @@ def scenario(git, base):
                    GIT_COMMITTER_EMAIL='a@example.invalid', XFILE_UNLOCK_BACKEND='file')
         envs[who] = env
         repos[who] = base / ('repo-' + who)
+
+    # Leave a shared parent as we found it. On Darwin this isolated test
+    # retains the file backend so it cannot create real login Keychain items.
+    receiver_home = Path(envs['B']['HOME'])
+    primary_parent = receiver_home / '.local/state'
+    primary_parent.mkdir(parents=True)
+    primary_parent.chmod(0o775)
+    if sys.platform != 'darwin':
+        del envs['B']['XFILE_UNLOCK_BACKEND']
 
     def run(who, *args, expected=0):
         result = subprocess.run([git, *map(str, args)], env=envs[who], cwd=base,
@@ -96,6 +107,22 @@ def scenario(git, base):
             assert b'private' not in dirs and b'xfdoc-secret' in dirs
             t.send(b'1')
             t.finish()
+        items = json.loads(xf('B', 'list', '--json').stdout)
+        assert any(i['path'] == 'xfdoc-secret' and i['state'] == 'ready' for i in items)
+        assert stat.S_IMODE(primary_parent.stat().st_mode) == 0o775
+        fallback = receiver_home / '.git-xfile-state'
+        assert stat.S_IMODE(fallback.stat().st_mode) == 0o700
+        receiver_key = run('B', '-C', repos['B'], 'xfile--service', 'identity', 'show').stdout
+        assert re.fullmatch(rb'[0-9a-f]{64}\n', receiver_key)
+        # Repairing the original location between processes must not create a
+        # second device. Check in a fresh working tree with no XFile marker.
+        primary_parent.chmod(0o755)
+        fresh = base / 'repo-B-again'
+        run('B', 'clone', '-q', origin, fresh)
+        assert run('B', '-C', fresh, 'xfile--service', 'identity', 'show').stdout == receiver_key
+        assert not (primary_parent / 'git-xfile').exists()
+        assert json.loads(xf('B', 'list', '--json').stdout) == items
+        print('PASS automatic state fallback: host and directory selection, SHA-256, ready status, stable device after parent repair')
         verify('B', 'xfdoc-secret', data)
         assert not (repos['B'] / 'parts-secret').exists()
 

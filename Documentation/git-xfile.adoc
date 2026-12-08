@@ -40,8 +40,13 @@ git xfile list --json
 
 On first use, even for a local listing, XFile prepares a private device
 identity for the current OS account. A new account sees `[]` for the first
-listing. XFile uses `$HOME/.local/state/git-xfile` (mode 0700) on Linux
-and macOS. On Linux it creates a separate 32-byte unlock file at
+listing. On Linux and macOS the usual state directory is
+`$HOME/.local/state/git-xfile`. For example, if `~/.local/state` is
+root-owned with mode 0755 and there is no XFile state there, a new
+device uses `$HOME/.git-xfile-state` automatically. Both locations use
+mode 0700. The chosen directory continues to hold this device's
+identity on subsequent runs. On Linux XFile creates a separate
+32-byte unlock file at
 `$HOME/.xfile-device-unlock` (mode 0600). On a fresh macOS account it
 uses the user's Keychain. An existing dev.2 installation using the
 standard file or Keychain can keep its identity. Continue to supply

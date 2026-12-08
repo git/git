@@ -10,6 +10,7 @@ int xp_link_clone(const struct xv_ctx *, const struct xh_config *, const struct 
 		  xv_guard, void *);
 int xp_gc_parts(const struct xv_ctx *, int discard_all);
 void xp_hex(const unsigned char *, size_t, char *);
+int xp_pin_state_path(char out[XV_PATH]);
 int xp_state_path(char out[XV_PATH]);
 int xp_file_path(char out[XV_PATH]);
 int xp_bootstrap(int allow_new);

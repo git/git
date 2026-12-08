@@ -73,12 +73,18 @@ static void use_test_account(const char *cwd, const char *name, char unlock[XV_P
 static void test_default_backends(const char *cwd)
 {
 	unsigned char raw[32], first[32], current[32];
-	char unlock[XV_PATH];
+	char unlock[XV_PATH], local[XV_PATH], state_parent[XV_PATH], alternate[XV_PATH], selected[XV_PATH];
 	int creates = add_calls;
 	int reads;
 
 	use_test_account(cwd, "auto-keychain", unlock);
+	path_for(local, sizeof(local), getenv("HOME"), ".local");
+	path_for(state_parent, sizeof(state_parent), local, "state");
+	path_for(alternate, sizeof(alternate), getenv("HOME"), ".git-xfile-state");
+	CHECK(!mkdir(local, 0700) && !mkdir(state_parent, 0700) && !chmod(state_parent, 0775));
 	CHECK(!xp_bootstrap(1) && add_calls == creates + 1);
+	CHECK(!xp_home(selected) && !strcmp(selected, alternate));
+	CHECK(!chmod(state_parent, 0755));
 	CHECK(access(unlock, F_OK) < 0 && !xp_load_secret(first));
 	CHECK(!xp_bootstrap(1) && add_calls == creates + 1);
 

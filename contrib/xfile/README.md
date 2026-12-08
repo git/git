@@ -30,7 +30,9 @@ git xfile list --json
 git check-ignore -v -- xfdoc/
 ```
 
-在全新工作树中，第一次列举输出 `[]`。首个 XFile 操作按当前操作系统账号自动准备身份。Linux 和 macOS 都沿用 `~/.local/state/git-xfile`（0700）。Linux 自动生成 32 字节随机解锁材料，保存在 `~/.xfile-device-unlock`（0600）。全新 macOS 设备使用登录用户的钥匙串。全程无需修改 Shell 配置。每个账号在首次运行 XFile 时获得自己的身份，因此管理员可以在制作 Docker 镜像时仅安装程序。需要手工核对完整公钥时运行 `git xfile--service identity show`。
+在全新工作树中，第一次列举输出 `[]`。首个 XFile 操作（也可以直接执行 `git xfile clone`）会按当前操作系统账号准备身份。Linux 和 macOS 通常使用 `~/.local/state/git-xfile`。若 `~/.local/state` 属于 root、权限为 0755，且确认该处尚无 XFile 状态，新设备会在 `~/.git-xfile-state` 初始化，以后继续使用该目录。两种状态目录均为 0700。
+
+Linux 自动生成 32 字节随机解锁材料，保存在 `~/.xfile-device-unlock`（0600）。全新 macOS 设备使用登录用户的钥匙串。每个账号首次使用时会获得自己的身份，制作 Docker 镜像时仅需安装程序。需要核对完整公钥时运行 `git xfile--service identity show`。
 
 从 dev.2 升级时保留原状态目录、解锁材料和保险库。使用上述标准路径时可以直接使用新版；自定义过路径的设备继续提供原有覆盖设置。用 `identity show` 核对升级前后的公钥，再用 `git xfile list --json` 核对既有登记。旧身份的解锁材料缺失或钥匙串拒绝访问时，恢复原文件或解锁原钥匙串再重试。
 

@@ -213,7 +213,7 @@ static int device_paths(struct repository *r, struct strbuf *store)
 	size_t i;
 	int rc = 4;
 
-	if (xp_state_path(home) || xp_file_path(key))
+	if (xp_pin_state_path(home) || xp_file_path(key))
 		goto done;
 	strbuf_addstr(store, custom && *custom ? custom : home);
 	if (!is_absolute_path(store->buf) ||

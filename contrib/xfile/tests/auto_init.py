@@ -132,6 +132,35 @@ def concurrent_first_use(git, repo, home):
     return keys[0]
 
 
+def alternate_state(git, repo, home):
+    env = user_env(home)
+    primary, unlock = locations(home)
+    alternate = home / '.git-xfile-state'
+    primary.parent.mkdir(parents=True)
+    primary.parent.chmod(0o775)
+    explicit = dict(env, XFILE_HOME=str(primary))
+    run(git, repo, explicit, 'xfile--service', 'identity', 'show', rc=4)
+    assert not alternate.exists() and not unlock.exists()
+    pub = concurrent_first_use(git, repo, home)
+    original = (alternate / 'identity').read_bytes()
+    assert stat.S_IMODE(alternate.stat().st_mode) == 0o700
+    assert not primary.exists() and stat.S_IMODE(primary.parent.stat().st_mode) == 0o775
+    primary.parent.chmod(0o755)
+    assert public_key(git, repo, env) == pub
+
+    primary.mkdir(mode=0o700)
+    run(git, repo, env, 'xfile--service', 'identity', 'show', rc=4)
+    assert not list(primary.iterdir()) and (alternate / 'identity').read_bytes() == original
+    assert public_key(git, repo, dict(env, XFILE_HOME=str(alternate))) == pub
+    primary.rmdir()
+    nested = alternate / 'nested'
+    nested.mkdir()
+    run(git, nested, env, 'init', '--quiet', '--template=')
+    run(git, nested, env, 'xfile', 'list', rc=4)
+    assert (alternate / 'identity').read_bytes() == original
+    print('PASS fallback first-use serialization, stable selection, ambiguity, explicit paths and checkout containment')
+
+
 def legacy_upgrade(git, old_git, repo, home):
     state, unlock = locations(home)
     state.mkdir(mode=0o700, parents=True)
@@ -292,6 +321,7 @@ def main():
         first = local_first_use(git, *fixture('local'))
         second = list_first(git, *fixture('list'))
         third = concurrent_first_use(git, *fixture('concurrent'))
+        alternate_state(git, *fixture('fallback'))
         assert len({first, second, third}) == 3
         legacy_upgrade(git, old_git, *fixture('legacy'))
         custom_key_upgrade(git, old_git, *fixture('custom'))
