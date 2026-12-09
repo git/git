@@ -47,12 +47,16 @@ graph_git_behavior() {
 #   -v <version>: Require the specified generation version.
 #
 #   -o <options>: Require the space-separated list of options to exist.
+#
+#   -l <layers>: Require the chained commit graph to have the number of
+#                specified layers.
 graph_read_expect () {
 	OPTIONAL=""
 	NUM_CHUNKS=3
 	DIR="."
 	GENERATION_VERSION=2
 	OPTIONS=
+	LAYERS=1
 	COMMITS=$1
 	shift
 
@@ -64,8 +68,8 @@ graph_read_expect () {
 			shift
 			;;
 		-c)
-			OPTIONAL=" $2"
-			NUM_CHUNKS=$((3 + $(echo "$2" | wc -w)))
+			OPTIONAL="$OPTIONAL $2"
+			NUM_CHUNKS=$(($NUM_CHUNKS + $(echo "$2" | wc -w)))
 			shift
 			;;
 		-v)
@@ -74,6 +78,15 @@ graph_read_expect () {
 			;;
 		-o)
 			OPTIONS=" $2"
+			shift
+			;;
+		-l)
+			LAYERS="$2"
+			if test "$2" -gt 1
+			then
+				OPTIONAL=" base_graphs$OPTIONAL"
+				NUM_CHUNKS=$(($NUM_CHUNKS + 1))
+			fi
 			shift
 			;;
 		*)
@@ -89,8 +102,9 @@ graph_read_expect () {
 	fi
 
 	cat >"$DIR/expect" <<-EOF
-	header: 43475048 1 $(test_oid oid_version) $NUM_CHUNKS 0
+	header: 43475048 1 $(test_oid oid_version) $NUM_CHUNKS $(($LAYERS - 1))
 	num_commits: $COMMITS
+	layers: $LAYERS
 	chunks: oid_fanout oid_lookup commit_metadata$OPTIONAL
 	options:$OPTIONS
 	EOF
