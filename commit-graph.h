@@ -134,6 +134,15 @@ struct commit_graph *load_commit_graph_chain_fd_st(struct object_database *odb,
  */
 int commit_graph_link_base(struct commit_graph *g,
 			   struct commit_graph *base);
+
+/*
+ * Finalize a linked commit graph chain, where `g` is the tip of the chain.
+ * Must be called after all layers have been linked to check whether all layers
+ * of the chain are compatible with one another. If not, incompatible features
+ * will be disabled.
+ */
+void commit_graph_finalize_chain(struct commit_graph *g);
+
 struct commit_graph *read_commit_graph_one(struct repository *repo,
 					   const char *dir);
 
