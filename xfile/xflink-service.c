@@ -53,12 +53,40 @@ static void scope_id(const struct xv_item *item, char hex[65])
 static int write_private(const char *path, const struct strbuf *text)
 {
 	struct lock_file lock = LOCK_INIT;
-	int rc = 7, fd = hold_lock_file_for_update(&lock, path, LOCK_NO_DEREF);
-	if (fd >= 0 && !fchmod(fd, 0600) && write_in_full(fd, text->buf, text->len) == (ssize_t)text->len &&
-	    !fsync(fd) && !commit_lock_file(&lock))
-		rc = 0;
+	const char *stage = "create scope lock";
+	int saved_errno, fd = hold_lock_file_for_update(&lock, path, LOCK_NO_DEREF);
+	ssize_t written;
+
+	if (fd < 0)
+		goto failed;
+	stage = "set scope permissions";
+	if (fchmod(fd, 0600))
+		goto failed;
+	stage = "write scope record";
+	written = write_in_full(fd, text->buf, text->len);
+	if (written != (ssize_t)text->len) {
+		if (written >= 0)
+			errno = EIO;
+		goto failed;
+	}
+	stage = "sync scope record";
+	if (fsync(fd))
+		goto failed;
+	stage = "commit scope record";
+	if (commit_lock_file(&lock))
+		goto failed;
 	rollback_lock_file(&lock);
-	return rc;
+	return 0;
+
+failed:
+	/* Cleanup may replace errno. Keep the failing operation visible without
+	 * disclosing the private state path or the contents of this selection. */
+	saved_errno = errno ? errno : EIO;
+	rollback_lock_file(&lock);
+	errno = saved_errno;
+	error_errno("unable to save XFile publication scope (%s)", stage);
+	errno = saved_errno;
+	return 7;
 }
 
 static int read_private(const char *path, char *buf, size_t cap)

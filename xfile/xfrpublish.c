@@ -12,7 +12,7 @@ struct publisher {
 	const char *name;
 	size_t nr, next_key;
 	uint64_t issued;
-	int listener, life[2], state_fd;
+	int listener, life[2], state_fd, background;
 	FILE *granted;
 	pid_t direct, reverse[XP_MAX_PEERS];
 	unsigned char peers[XP_MAX_PEERS][32];
@@ -25,6 +25,32 @@ static void stop_service(int sig UNUSED)
 	stopping = 1;
 }
 
+/* A signal must not look like a user stop or a damaged lease. */
+static ssize_t read_state(int fd, void *buf, size_t size, off_t pos)
+{
+	ssize_t n;
+	do {
+		n = pread(fd, buf, size, pos);
+	} while (n < 0 && errno == EINTR);
+	return n;
+}
+
+static int quiet_stderr(void)
+{
+	int saved_errno, fd = open("/dev/null", O_WRONLY);
+	if (fd < 0)
+		return -1;
+	if (dup2(fd, STDERR_FILENO) < 0) {
+		saved_errno = errno;
+		close(fd);
+		errno = saved_errno;
+		return -1;
+	}
+	if (fd != STDERR_FILENO)
+		close(fd);
+	return 0;
+}
+
 /* The supervisor publishes the current lease before the admitted device keys
  * in this anonymous local file. Workers check it even if origin I/O stalls. */
 static int update_lease(struct publisher *p, uint64_t issued)
@@ -33,8 +59,12 @@ static int update_lease(struct publisher *p, uint64_t issued)
 	do {
 		n = pwrite(fileno(p->granted), &issued, sizeof(issued), 0);
 	} while (n < 0 && errno == EINTR);
-	if (n != sizeof(issued))
+	if (n != sizeof(issued)) {
+		if (n >= 0)
+			errno = EIO;
+		error_errno("unable to write XFile publisher lease");
 		return 7;
+	}
 	p->issued = issued;
 	return 0;
 }
@@ -42,31 +72,82 @@ static int update_lease(struct publisher *p, uint64_t issued)
 /* A worker can be blocked on a remote TCP peer when its supervisor dies.
  * Only the supervisor holds the write end. EOF releases sockets and locks
  * even on SIGKILL, without trusting a PID saved by a previous process. */
-static void *watch_supervisor(void *arg)
+/* 1 means live, 0 an intentional stop/expired lease, -1 a local I/O error.
+ * Check synchronously before announcing readiness as well as in the guard. */
+static int worker_live(const struct publisher *p)
 {
 	char byte;
 	uint64_t issued;
-	struct publisher *p = arg;
-	struct pollfd pipefd = { .fd = p->life[0], .events = POLLIN };
-	while (pread(p->state_fd, &byte, 1, 0) == 1 && byte == 'R' &&
-	       pread(fileno(p->granted), &issued, sizeof(issued), 0) == sizeof(issued) &&
-	       !xb_lease_expired(issued)) {
-		int rc = poll(&pipefd, 1, 200);
-		if (rc > 0 || (rc < 0 && errno != EINTR))
-			break;
+	ssize_t n = read_state(p->state_fd, &byte, 1, 0);
+	if (n != 1) {
+		if (n >= 0)
+			errno = EIO;
+		error_errno("XFile data worker cannot read publisher stop state");
+		return -1;
 	}
-	_exit(0);
+	if (byte != 'R') {
+		fputs("XFile data worker stopped: publisher stop state is not active.\n", stderr);
+		return 0;
+	}
+	n = read_state(fileno(p->granted), &issued, sizeof(issued), 0);
+	if (n != sizeof(issued)) {
+		if (n >= 0)
+			errno = EIO;
+		error_errno("XFile data worker cannot read publisher lease");
+		return -1;
+	}
+	if (xb_lease_expired(issued)) {
+		fputs("XFile data worker stopped: publication lease expired or the clock moved backwards.\n", stderr);
+		return 0;
+	}
+	return 1;
 }
 
-static void worker_init(struct publisher *p)
+static void *watch_supervisor(void *arg)
+{
+	struct publisher *p = arg;
+	struct pollfd pipefd = { .fd = p->life[0], .events = POLLIN };
+	int live;
+	while ((live = worker_live(p)) > 0) {
+		int rc = poll(&pipefd, 1, 200);
+		if (rc < 0 && errno != EINTR) {
+			error_errno("XFile data worker cannot watch publisher lifetime");
+			_exit(7);
+		}
+		if (rc > 0 && (pipefd.revents & (POLLERR | POLLNVAL))) {
+			error("XFile data worker lifetime pipe failed (poll events 0x%x)", pipefd.revents);
+			_exit(7);
+		}
+		if (rc > 0) {
+			fputs("XFile data worker stopped: publisher lifetime pipe closed.\n", stderr);
+			break;
+		}
+	}
+	_exit(live < 0 ? 7 : 0);
+}
+
+static int worker_init(struct publisher *p)
 {
 	pthread_t guard;
+	int rc;
 	signal(SIGTERM, SIG_DFL);
 	signal(SIGINT, SIG_DFL);
 	close(p->life[1]);
-	if (pthread_create(&guard, NULL, watch_supervisor, p))
-		_exit(7);
-	pthread_detach(guard);
+	if (worker_live(p) <= 0) {
+		error("XFile data worker has no active publisher state or lease at startup");
+		return 7;
+	}
+	rc = pthread_create(&guard, NULL, watch_supervisor, p);
+	if (rc) {
+		error("unable to start XFile data worker watchdog: %s (error %d)", strerror(rc), rc);
+		return 7;
+	}
+	rc = pthread_detach(guard);
+	if (rc) {
+		error("unable to detach XFile data worker watchdog: %s (error %d)", strerror(rc), rc);
+		return 7;
+	}
+	return 0;
 }
 
 static int allowed_key(void *data, const unsigned char peer[32])
@@ -75,7 +156,7 @@ static int allowed_key(void *data, const unsigned char peer[32])
 	unsigned char entry[32];
 	int fd = fileno(p->granted);
 	for (off_t pos = 0; pos < XP_MAX_PEERS * 32; pos += 32) {
-		if (pread(fd, entry, 32, (off_t)sizeof(p->issued) + pos) != 32)
+		if (read_state(fd, entry, 32, (off_t)sizeof(p->issued) + pos) != 32)
 			break;
 		if (!memcmp(entry, peer, 32))
 			return 1;
@@ -83,14 +164,26 @@ static int allowed_key(void *data, const unsigned char peer[32])
 	return 0;
 }
 
-static void reap_worker(pid_t *pid, int terminate)
+static pid_t wait_child(pid_t pid, int *status, int options)
 {
 	pid_t result;
+	int child_status;
+	do {
+		result = waitpid(pid, &child_status, options);
+	} while (result < 0 && errno == EINTR);
+	if (status)
+		*status = result > 0 ? child_status : -1;
+	return result;
+}
+
+static void reap_worker(pid_t *pid, int terminate, int *status)
+{
+	pid_t result;
+	if (status)
+		*status = -1;
 	if (*pid <= 0)
 		return;
-	do {
-		result = waitpid(*pid, NULL, WNOHANG);
-	} while (result < 0 && errno == EINTR);
+	result = wait_child(*pid, status, WNOHANG);
 	if (result != 0) {
 		*pid = 0;
 		return;
@@ -101,9 +194,7 @@ static void reap_worker(pid_t *pid, int terminate)
 	/* A newly forked worker can still inherit the supervisor's TERM
 	 * handler. Give it a short grace period, then guarantee its removal. */
 	for (unsigned int i = 0; i < 50; i++) {
-		do {
-			result = waitpid(*pid, NULL, WNOHANG);
-		} while (result < 0 && errno == EINTR);
+		result = wait_child(*pid, status, WNOHANG);
 		if (result != 0) {
 			*pid = 0;
 			return;
@@ -111,9 +202,18 @@ static void reap_worker(pid_t *pid, int terminate)
 		sleep_millisec(10);
 	}
 	kill(*pid, SIGKILL);
-	while (waitpid(*pid, NULL, 0) < 0 && errno == EINTR)
-		;
+	wait_child(*pid, status, 0);
 	*pid = 0;
+}
+
+static void worker_exit_error(const char *role, int status)
+{
+	if (status >= 0 && WIFSIGNALED(status))
+		error("XFile %s terminated by signal %d", role, WTERMSIG(status));
+	else if (status >= 0 && WIFEXITED(status))
+		error("XFile %s exited with status %d", role, WEXITSTATUS(status));
+	else
+		error("XFile %s exited without a readable wait status", role);
 }
 
 static void reverse_worker(const struct xg_route *route, const unsigned char peer[32],
@@ -137,9 +237,9 @@ static void reverse_worker(const struct xg_route *route, const unsigned char pee
 		p->next_key = (p->next_key + 1) % XP_MAX_PEERS;
 	}
 	for (size_t i = 0; i < XP_MAX_PEERS; i++) {
-		reap_worker(&p->reverse[i], 0);
+		reap_worker(&p->reverse[i], 0, NULL);
 		if (p->reverse[i] && !memcmp(p->peers[i], peer, 32)) {
-			reap_worker(&p->reverse[i], 1);
+			reap_worker(&p->reverse[i], 1, NULL);
 			slot = i;
 			break;
 		}
@@ -151,7 +251,8 @@ static void reverse_worker(const struct xg_route *route, const unsigned char pee
 	pid = fork();
 	if (pid == 0) {
 		int rc;
-		worker_init(p);
+		if (worker_init(p))
+			_exit(7);
 		close(p->listener);
 		rc = xn_reverse_serve(p->ctx, &p->cfg, p->items, p->nr, route, peer,
 				      challenge, (uint64_t)time(NULL) + 180, p->secret);
@@ -168,9 +269,12 @@ static int start_direct(struct publisher *p, int ack)
 {
 	int ready[2], rc = 7;
 	int64_t deadline;
-	if (pipe(ready))
+	if (pipe(ready)) {
+		error_errno("unable to create XFile data worker readiness pipe");
 		return 7;
+	}
 	if (fcntl(ready[0], F_SETFD, FD_CLOEXEC) || fcntl(ready[1], F_SETFD, FD_CLOEXEC)) {
+		error_errno("unable to protect XFile data worker readiness pipe");
 		close(ready[0]);
 		close(ready[1]);
 		return 7;
@@ -180,42 +284,74 @@ static int start_direct(struct publisher *p, int ack)
 		close(ready[0]);
 		if (ack >= 0)
 			close(ack);
-		worker_init(p);
+		if (worker_init(p))
+			_exit(7);
 		rc = xn_serve(p->ctx, &p->cfg, p->items, p->nr, p->listener,
-			      p->secret, ready[1], allowed_key, p);
+			      p->secret, ready[1], p->background, allowed_key, p);
 		xf_wipe(p->secret, sizeof(p->secret));
 		_exit(rc);
 	}
+	if (p->direct < 0)
+		error_errno("unable to fork XFile data worker");
 	close(ready[1]);
-	deadline = xp_monotonic_ms() + 10000;
+	deadline = xp_monotonic_ms();
+	if (deadline < 0) {
+		error_errno("unable to read XFile startup clock");
+		goto done;
+	}
+	deadline += 10000;
 	while (p->direct > 0 && !stopping) {
 		struct pollfd pollfd = { .fd = ready[0], .events = POLLIN };
 		int64_t now = xp_monotonic_ms();
 		int available;
 		char state;
-		if (now < 0 || now >= deadline)
+		if (now < 0) {
+			error_errno("unable to read XFile startup clock");
 			break;
+		}
+		if (now >= deadline) {
+			error("XFile data worker did not become ready within 10 seconds");
+			break;
+		}
 		available = poll(&pollfd, 1, (int)(deadline - now));
 		if (available < 0 && errno == EINTR)
 			continue;
-		if (available > 0 && (pollfd.revents & POLLIN) &&
+		if (available < 0)
+			error_errno("unable to wait for XFile data worker readiness");
+		else if (!available)
+			error("XFile data worker did not become ready within 10 seconds");
+		else if (pollfd.revents & (POLLERR | POLLNVAL))
+			error("XFile data worker readiness pipe failed (poll events 0x%x)", pollfd.revents);
+		/* A pipe may report hangup together with its final buffered byte. */
+		if (available > 0 && (pollfd.revents & (POLLIN | POLLHUP)) &&
 		    read_in_full(ready[0], &state, 1) == 1 && state == 'R')
 			rc = 0;
 		break;
 	}
+done:
 	close(ready[0]);
 	if (rc) {
+		int status = -1;
+		/* EOF can precede waitpid observing the exit by a scheduling tick.
+		 * Preserve a natural exit/signal before terminating a stuck worker. */
+		for (unsigned int i = 0; i < 20 && p->direct > 0; i++) {
+			reap_worker(&p->direct, 0, &status);
+			if (p->direct > 0)
+				sleep_millisec(10);
+		}
+		if (status >= 0)
+			worker_exit_error("data worker", status);
 		error("XFile data worker failed to initialize; publication was not activated");
-		reap_worker(&p->direct, 1);
+		reap_worker(&p->direct, 1, NULL);
 	}
 	return rc;
 }
 
 static void stop_workers(struct publisher *p)
 {
-	reap_worker(&p->direct, 1);
+	reap_worker(&p->direct, 1, NULL);
 	for (size_t i = 0; i < XP_MAX_PEERS; i++)
-		reap_worker(&p->reverse[i], 1);
+		reap_worker(&p->reverse[i], 1, NULL);
 }
 
 static int check_catalog(void *data)
@@ -262,19 +398,27 @@ static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int 
 		rc = start_direct(p, ack);
 	/* The encrypted offer and worker are ready. Persist the new default
 	 * before granting any requester access or reporting successful startup. */
-	if (!rc && (stopping || pread(state_fd, &state, 1, 0) != 1 || state != 'R'))
+	if (!rc && (stopping || read_state(state_fd, &state, 1, 0) != 1 || state != 'R')) {
+		error("XFile publisher was stopped or its state became unavailable before activation");
 		rc = 7;
+	}
 	if (!rc && on_ready)
 		rc = on_ready(data);
 	if (!rc && ack < 0)
 		fprintf(stderr, "XFile link active for %s (%zu %s).\n", p->name, p->nr,
 			p->nr == 1 && p->items[0].kind == 'f' ? "file" : "directories");
 	if (ack >= 0) {
+		/* Keep startup errors attached to the calling terminal. Detach only
+		 * after initialization and scope persistence have succeeded. */
+		if (!rc && quiet_stderr()) {
+			error_errno("unable to detach XFile publisher diagnostics");
+			rc = 7;
+		}
 		if (!rc && write_in_full(ack, "R", 1) != 1)
 			rc = 7;
 		close(ack);
 	}
-	while (!rc && !stopping && pread(state_fd, &state, 1, 0) == 1 && state == 'R') {
+	while (!rc && !stopping && read_state(state_fd, &state, 1, 0) == 1 && state == 'R') {
 		int status;
 		if (!paused && xb_lease_expired(p->issued)) {
 			stop_workers(p);
@@ -291,7 +435,7 @@ static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int 
 		if (paused) {
 			status = reconnect(p, owner);
 			if (!status) {
-				if (stopping || pread(state_fd, &state, 1, 0) != 1 || state != 'R')
+				if (stopping || read_state(state_fd, &state, 1, 0) != 1 || state != 'R')
 					break;
 				rc = update_lease(p, xb_renewed(owner));
 				if (!rc)
@@ -302,10 +446,12 @@ static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int 
 				fputs("XFile publication renewed; accepting fresh device requests.\n", stderr);
 			}
 		} else {
-			reap_worker(&p->direct, 0);
+			int worker_status;
+			reap_worker(&p->direct, 0, &worker_status);
 			if (!p->direct) {
 				if (xb_lease_expired(p->issued))
 					continue;
+				worker_exit_error("data worker", worker_status);
 				error("XFile data worker exited; withdrawing this publication");
 				rc = 7;
 				break;
@@ -329,7 +475,7 @@ static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int 
 		}
 		interval = status ? (interval < 15 ? interval * 2 : 30) : 2;
 		for (unsigned int i = 0; i < interval * 5 && !stopping; i++) {
-			if (pread(state_fd, &state, 1, 0) != 1 || state != 'R')
+			if (read_state(state_fd, &state, 1, 0) != 1 || state != 'R')
 				break;
 			sleep_millisec(200);
 		}
@@ -354,6 +500,7 @@ int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	struct xg_route route;
 	int rc;
 	p.state_fd = state_fd;
+	p.background = !foreground;
 	/* Unlock in the original process. macOS Security/CoreFoundation APIs
 	 * must not be called from the forked supervisor or its data workers. */
 	if (xp_load_secret(p.secret)) {
@@ -400,8 +547,10 @@ int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 			if (!child) {
 				close(ack[0]);
 				if (setsid() < 0 || !freopen("/dev/null", "r", stdin) ||
-				    !freopen("/dev/null", "w", stdout) || !freopen("/dev/null", "w", stderr))
+				    !freopen("/dev/null", "w", stdout)) {
+					error_errno("unable to detach XFile publisher session");
 					_exit(7);
+				}
 				rc = serve(&p, owner, state_fd, ack[1], on_ready, data);
 				xf_wipe(p.secret, sizeof(p.secret));
 				_exit(rc);
@@ -414,11 +563,13 @@ int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 				char ready;
 				rc = read_in_full(ack[0], &ready, 1) == 1 && ready == 'R' ? 0 : 7;
 				if (rc) {
+					int status;
 					/* A failed child closes its ready pipe before cleaning up
 					 * its offer and service lock. A caller may retry immediately. */
-					while (waitpid(child, NULL, 0) < 0 && errno == EINTR)
-						;
+					wait_child(child, &status, 0);
 					xb_stop(owner);
+					if (status >= 0 && WIFSIGNALED(status))
+						worker_exit_error("publisher", status);
 					error("XFile publisher did not become ready; retry git xfile link --foreground for diagnostics");
 				} else {
 					xb_forget(owner);

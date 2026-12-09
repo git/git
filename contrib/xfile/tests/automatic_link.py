@@ -112,18 +112,23 @@ def exercise(git, legacy, root):
             receive('after-refused-' + label, 'local')
             source('link', '--stop')
 
-        # Exercise the other half of activation: if the private scope
-        # cannot commit, stop the new publisher and keep its old selection.
+        # Exercise the other half of activation on both launch paths: a
+        # failed private scope commit must report its stage, withdraw the
+        # new publisher and keep the old selection without claiming ready.
         markers = list((root / 'home-A').rglob('link-git-audience'))
         assert markers
-        for marker in markers:
-            Path(str(marker) + '.lock').touch(exist_ok=False)
-        try:
-            source('link', '--all', rc=7)
-        finally:
+        for flags in ((), ('--foreground',)):
             for marker in markers:
-                Path(str(marker) + '.lock').unlink()
-        assert not cmd('A', '-C', origin, 'for-each-ref', 'refs/xfile/v6/offers/').stdout.strip()
+                Path(str(marker) + '.lock').touch(exist_ok=False)
+            try:
+                result = source('link', '--all', *flags, rc=7)
+                assert b'unable to save XFile publication scope (create scope lock)' in result.stderr, result.stderr
+                output = result.stdout + result.stderr
+                assert b'Linked ' not in output and b'XFile link active' not in output, output
+                assert not cmd('A', '-C', origin, 'for-each-ref', 'refs/xfile/v6/offers/').stdout.strip()
+            finally:
+                for marker in markers:
+                    Path(str(marker) + '.lock').unlink()
         source('link')
         receive('saved', 'local')
         source('link', '--stop')

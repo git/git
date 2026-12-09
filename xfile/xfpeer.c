@@ -751,7 +751,7 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 		     const struct xv_item *offers, size_t count, int listener,
 		     int (*allowed)(void *, const unsigned char[32]), void *allow_arg,
 		     const struct xg_route *route, const unsigned char challenge[16],
-		     uint64_t until, const unsigned char secret[32], int ready_fd)
+		     uint64_t until, const unsigned char secret[32], int ready_fd, int background)
 {
 	unsigned char sk[32], pk[32];
 	struct xp_profile p = { .link = cfg };
@@ -763,8 +763,10 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 #endif
 	};
 	int prefer_wan = 0, claimed = 0, rc = 0;
-	if (!cfg->git_routes || (count && !offers) || count > XV_PAIR_MAX || !secret)
+	if (!cfg->git_routes || (count && !offers) || count > XV_PAIR_MAX || !secret) {
+		fputs("xfile: invalid XFile data worker configuration\n", stderr);
 		return 4;
+	}
 	/* These workers run after fork. In particular, calling the macOS
 	 * Keychain here can abort before the first connection is accepted. */
 	memcpy(sk, secret, sizeof(sk));
@@ -774,12 +776,41 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 		int accepting = 0;
 		socklen_t len = sizeof(accepting);
 		ssize_t written;
-		if (route || getsockopt(listener, SOL_SOCKET, SO_ACCEPTCONN, &accepting, &len) ||
-		    !accepting) {
+		int fd;
+		if (route) {
+			fputs("xfile: reverse XFile data worker cannot acknowledge a direct listener\n", stderr);
 			close(ready_fd);
 			xf_wipe(sk, sizeof(sk));
 			return 7;
 		}
+		if (getsockopt(listener, SOL_SOCKET, SO_ACCEPTCONN, &accepting, &len)) {
+			int saved_errno = errno;
+			fprintf(stderr, "xfile: cannot inspect XFile data listener: %s (errno %d)\n",
+				strerror(saved_errno), saved_errno);
+			close(ready_fd);
+			xf_wipe(sk, sizeof(sk));
+			return 7;
+		}
+		if (len != sizeof(accepting) || !accepting) {
+			fprintf(stderr, "xfile: XFile data socket is not listening (accepting=%d, length=%u)\n",
+				accepting, (unsigned int)len);
+			close(ready_fd);
+			xf_wipe(sk, sizeof(sk));
+			return 7;
+		}
+		/* Do not keep a caller's capture pipe or terminal open after ready.
+		 * Failures above remain visible even for a background publication. */
+		fd = background ? open("/dev/null", O_WRONLY) : -1;
+		if (background && (fd < 0 || dup2(fd, STDERR_FILENO) < 0)) {
+			perror("xfile: cannot detach XFile data worker diagnostics");
+			if (fd >= 0)
+				close(fd);
+			close(ready_fd);
+			xf_wipe(sk, sizeof(sk));
+			return 7;
+		}
+		if (fd >= 0 && fd != STDERR_FILENO)
+			close(fd);
 		do {
 			written = write(ready_fd, "R", 1);
 		} while (written < 0 && errno == EINTR);
@@ -866,11 +897,11 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 
 int xn_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	     const struct xv_item *offers, size_t count, int listener,
-	     const unsigned char secret[32], int ready_fd,
+	     const unsigned char secret[32], int ready_fd, int background,
 	     int (*allowed)(void *, const unsigned char[32]), void *arg)
 {
 	return git_serve(ctx, cfg, offers, count, listener, allowed, arg, NULL, NULL, 0,
-			 secret, ready_fd);
+			 secret, ready_fd, background);
 }
 
 int xn_reverse_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
@@ -881,7 +912,7 @@ int xn_reverse_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	unsigned char peer[32];
 	memcpy(peer, recipient, sizeof(peer));
 	return git_serve(ctx, cfg, offers, count, -1, reverse_recipient, peer,
-			 route, challenge, until, secret, -1);
+			 route, challenge, until, secret, -1, 0);
 }
 
 int xp_service(const struct xv_ctx *ctx, int argc, const char **argv)
