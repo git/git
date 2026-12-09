@@ -109,3 +109,14 @@ jobs:
             ${{ env.COMMENT_BODY }}
 
             ```
+      - name: Mark existing PR report as passed
+        uses: mshick/add-pr-comment@v3
+        if: >-
+          github.event_name == 'pull_request_target' &&
+          steps.check-commits.outcome == 'success' &&
+          env.COMMENT_BODY == ''
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          message: >-
+            ✅ git-po-helper checks passed for `${{ steps.setup-tips.outputs.head }}`.
+            [View run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
