@@ -4,6 +4,7 @@ test_description='split commit graph'
 
 . ./test-lib.sh
 . "$TEST_DIRECTORY"/lib-chunk.sh
+. "$TEST_DIRECTORY"/lib-commit-graph.sh
 
 GIT_TEST_COMMIT_GRAPH=0
 GIT_TEST_COMMIT_GRAPH_CHANGED_PATHS=0
@@ -27,27 +28,6 @@ test_expect_success 'setup repo' '
 	EOM
 '
 
-graph_read_expect() {
-	NUM_BASE=0
-	if test ! -z $2
-	then
-		NUM_BASE=$2
-	fi
-	OPTIONS=
-	if test -z "$3"
-	then
-		OPTIONS=" read_generation_data"
-	fi
-	cat >expect <<- EOF
-	header: 43475048 1 $(test_oid oid_version) 4 $NUM_BASE
-	num_commits: $1
-	chunks: oid_fanout oid_lookup commit_metadata generation_data
-	options:$OPTIONS
-	EOF
-	test-tool read-graph >output &&
-	test_cmp expect output
-}
-
 test_expect_success POSIXPERM 'tweak umask for modebit tests' '
 	umask 022
 '
@@ -60,7 +40,7 @@ test_expect_success 'create commits and write commit-graph' '
 	done &&
 	git commit-graph write --reachable &&
 	test_path_is_file $infodir/commit-graph &&
-	graph_read_expect 3
+	graph_read_expect 3 -c generation_data
 '
 
 graph_git_two_modes() {
@@ -112,7 +92,7 @@ test_expect_success 'add more commits, and write a new base graph' '
 	git merge commits/6 &&
 	git branch merge/2 &&
 	git commit-graph write --reachable &&
-	graph_read_expect 12
+	graph_read_expect 12 -c generation_data
 '
 
 test_expect_success 'fork and fail to base a chain on a commit-graph file' '
@@ -471,7 +451,7 @@ test_expect_success '--split=replace replaces the chain' '
 	ls $graphdir/graph-*.graph >graph-files &&
 	test_line_count = 1 graph-files &&
 	verify_chain_files_exist $graphdir &&
-	graph_read_expect 2
+	graph_read_expect 2 -c generation_data
 '
 
 test_expect_success ULIMIT_FILE_DESCRIPTORS 'handles file descriptor exhaustion' '
@@ -570,7 +550,7 @@ test_expect_success 'setup repo for mixed generation commit-graph-chain' '
 			git branch commits/$i || return 1
 		done &&
 		git -c commitGraph.generationVersion=2 commit-graph write --reachable --split &&
-		graph_read_expect $NUM_FIRST_LAYER_COMMITS &&
+		graph_read_expect $NUM_FIRST_LAYER_COMMITS -c generation_data &&
 		test_line_count = 1 $graphdir/commit-graph-chain &&
 		for i in $(test_seq $SECOND_LAYER_SEQUENCE_START $SECOND_LAYER_SEQUENCE_END)
 		do
@@ -713,7 +693,7 @@ test_expect_success 'write generation data chunk when commit-graph chain is repl
 		test_path_is_file $graphdir/commit-graph-chain &&
 		test_line_count = 1 $graphdir/commit-graph-chain &&
 		verify_chain_files_exist $graphdir &&
-		graph_read_expect $(($NUM_FIRST_LAYER_COMMITS + $NUM_SECOND_LAYER_COMMITS)) &&
+		graph_read_expect $(($NUM_FIRST_LAYER_COMMITS + $NUM_SECOND_LAYER_COMMITS)) -c generation_data &&
 		git commit-graph verify
 	)
 '
