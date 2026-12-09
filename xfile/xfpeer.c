@@ -773,8 +773,7 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	memcpy(p.workspace, cfg->workspace, sizeof(p.workspace));
 	xf_public(pk, sk);
 	if (ready_fd >= 0) {
-		int accepting = 0;
-		socklen_t len = sizeof(accepting);
+		int listening;
 		ssize_t written;
 		int fd;
 		if (route) {
@@ -783,17 +782,17 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 			xf_wipe(sk, sizeof(sk));
 			return 7;
 		}
-		if (getsockopt(listener, SOL_SOCKET, SO_ACCEPTCONN, &accepting, &len)) {
+		/* xp_link_listen() already bound and listened on this socket.
+		 * Repeating listen preserves its port and confirms that the worker
+		 * can accept connections. SO_ACCEPTCONN is not a portable query:
+		 * Darwin can define it yet reject getsockopt with ENOPROTOOPT. */
+		do {
+			listening = listen(listener, XP_LINK_BACKLOG);
+		} while (listening < 0 && errno == EINTR);
+		if (listening < 0) {
 			int saved_errno = errno;
-			fprintf(stderr, "xfile: cannot inspect XFile data listener: %s (errno %d)\n",
+			fprintf(stderr, "xfile: cannot listen on XFile data socket: %s (errno %d)\n",
 				strerror(saved_errno), saved_errno);
-			close(ready_fd);
-			xf_wipe(sk, sizeof(sk));
-			return 7;
-		}
-		if (len != sizeof(accepting) || !accepting) {
-			fprintf(stderr, "xfile: XFile data socket is not listening (accepting=%d, length=%u)\n",
-				accepting, (unsigned int)len);
 			close(ready_fd);
 			xf_wipe(sk, sizeof(sk));
 			return 7;

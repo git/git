@@ -1,4 +1,8 @@
-"""Linux fault injection for forked publisher startup; not a macOS Keychain test."""
+"""Linux publisher startup faults; optional second argument selects one case.
+
+The unavailable SO_ACCEPTCONN case models the macOS syscall result, not a
+macOS Keychain or native operating-system acceptance test.
+"""
 import hashlib
 import os
 from pathlib import Path
@@ -31,7 +35,12 @@ def fork_fixture(base):
 #include <unistd.h>
 static pid_t original;
 static atomic_uint interrupted_reads;
-static void after_fork(void) { atomic_store(&interrupted_reads, 0); }
+static atomic_uint interrupted_listens;
+static void after_fork(void)
+{
+    atomic_store(&interrupted_reads, 0);
+    atomic_store(&interrupted_listens, 0);
+}
 __attribute__((constructor)) static void begin(void)
 {
     original = getpid();
@@ -134,9 +143,9 @@ int getsockopt(int fd, int level, int option, void *value, socklen_t *length)
 {
     typedef int (*option_fn)(int, int, int, void *, socklen_t *);
     option_fn real_option;
-    if (injecting("listener") && level == SOL_SOCKET && option == SO_ACCEPTCONN) {
-        mark('N');
-        errno = ENOTSOCK;
+    if (injecting("acceptconn-unsupported") && level == SOL_SOCKET && option == SO_ACCEPTCONN) {
+        mark('U');
+        errno = ENOPROTOOPT;
         return -1;
     }
     real_option = (option_fn)dlsym(RTLD_NEXT, "getsockopt");
@@ -144,6 +153,45 @@ int getsockopt(int fd, int level, int option, void *value, socklen_t *length)
         return real_option(fd, level, option, value, length);
     errno = ENOSYS;
     return -1;
+}
+int listen(int fd, int backlog)
+{
+    typedef int (*listen_fn)(int, int);
+    listen_fn real_listen = (listen_fn)dlsym(RTLD_NEXT, "listen");
+    int rc;
+    if (!real_listen) {
+        errno = ENOSYS;
+        return -1;
+    }
+    if (injecting("listener")) {
+        mark('N');
+        errno = ENOTSOCK;
+        return -1;
+    }
+    if (injecting("listener-denied")) {
+        mark('P');
+        errno = EPERM;
+        return -1;
+    }
+    if (injecting("listener-datagram")) {
+        /* Replace the inherited listener with a real UDP descriptor. The
+         * production check must reject the actual kernel listen failure. */
+        int datagram = socket(AF_INET, SOCK_DGRAM, 0);
+        if (datagram < 0 || dup2(datagram, fd) < 0)
+            _exit(71);
+        if (datagram != fd)
+            close(datagram);
+        mark('D');
+    }
+    if (injecting("listen-eintr") && !atomic_exchange(&interrupted_listens, 1)) {
+        mark('E');
+        errno = EINTR;
+        return -1;
+    }
+    rc = real_listen(fd, backlog);
+    if (!rc && (injecting("acceptconn-unsupported") || injecting("listen-eintr")))
+        mark('V');
+    return rc;
 }
 int pthread_create(pthread_t *thread, const pthread_attr_t *attr,
                    void *(*start)(void *), void *arg)
@@ -171,7 +219,19 @@ int pthread_create(pthread_t *thread, const pthread_attr_t *attr,
     return str(library)
 
 
-def scenario(git, base):
+def scenario(git, base, only=None):
+    successes = (
+        'identity', 'eintr', 'ready-hup', 'acceptconn-unsupported', 'listen-eintr',
+    )
+    failures = (
+        ('worker', b'W', b'unable to start XFile data worker watchdog'),
+        ('worker-signal', b'K', b'data worker terminated by signal 9'),
+        ('listener', b'N', b'cannot listen on XFile data socket'),
+        ('listener-denied', b'P', b'cannot listen on XFile data socket'),
+        ('listener-datagram', b'D', b'cannot listen on XFile data socket'),
+    )
+    if only is not None and only not in successes + tuple(item[0] for item in failures):
+        raise ValueError('unknown publisher startup case: ' + only)
     origin = base / 'origin.git'
     library = fork_fixture(base)
     envs, roots = {}, {}
@@ -192,7 +252,8 @@ def scenario(git, base):
         result = subprocess.run([git, *map(str, args)], env=envs[who], cwd=base,
                                 stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
         if expected is not None:
-            assert result.returncode == expected, (args, result.returncode, result.stderr)
+            assert result.returncode == expected, (
+                envs[who].get('XF_TEST_PUBLISH_MODE'), args, result.returncode, result.stderr)
         return result
 
     def xf(who, *args, **kwargs):
@@ -228,7 +289,9 @@ def scenario(git, base):
     xf('A', 'add', 'xfdoc')
     identity = xf('A', 'id').stdout
 
-    for mode in ('identity', 'eintr', 'ready-hup'):
+    for mode in successes:
+        if only is not None and mode != only:
+            continue
         for foreground in (False, True):
             envs['A']['XF_TEST_PUBLISH_MODE'] = mode
             marker.write_bytes(b'')
@@ -260,25 +323,25 @@ def scenario(git, base):
                 elif mode == 'eintr':
                     assert set(marker.read_bytes()) == set(b'SL'), (
                         'both state and lease reads must encounter EINTR', marker.read_bytes())
-                else:
+                elif mode == 'ready-hup':
                     assert set(marker.read_bytes()) == set(b'H'), (
                         'ready pipe must report HUP with unread buffered data', marker.read_bytes())
+                elif mode == 'acceptconn-unsupported':
+                    assert marker.read_bytes() == b'V', (
+                        'listener must be confirmed without querying SO_ACCEPTCONN', marker.read_bytes())
+                else:
+                    assert marker.read_bytes() == b'EV', (
+                        'interrupted listen must retry and reach the real kernel', marker.read_bytes())
             finally:
                 stop(proc)
             wait(lambda: not offers(), 'explicit stop should withdraw the offer')
-    print('PASS simulated unavailable post-fork identity: foreground/background offers persist, '
-          'authorized clone SHA-256 matches and the device identity is unchanged')
-    print('PASS interrupted state and lease reads: foreground/background publication survives '
-          'EINTR, authorized clone SHA-256 matches and explicit stop withdraws the offer')
-    print('PASS ready pipe HUP with buffered data: foreground/background startup consumes '
-          'the readiness byte and authorized clone SHA-256 matches')
+        print('PASS publisher startup ' + mode + ': foreground/background offers persist, '
+              'authorized clone SHA-256 matches, identity is stable and stop withdraws the offer',
+              flush=True)
 
-    failures = (
-        ('worker', b'W', b'unable to start XFile data worker watchdog'),
-        ('worker-signal', b'K', b'data worker terminated by signal 9'),
-        ('listener', b'N', b'cannot inspect XFile data listener'),
-    )
     for mode, fault, diagnostic in failures:
+        if only is not None and mode != only:
+            continue
         for foreground in (False, True):
             envs['A']['XF_TEST_PUBLISH_MODE'] = mode
             marker.write_bytes(b'')
@@ -306,9 +369,9 @@ def scenario(git, base):
             finally:
                 stop()
             assert not offers()
-    print('PASS watchdog, worker signal and listener startup failures are diagnosed in '
-          'foreground/background, never report ready, withdraw offers and permit retry '
-          'without replacing device credentials')
+        print('PASS publisher startup ' + mode + ': foreground/background failure is diagnosed, '
+              'no false readiness or retained offer, retry succeeds with the original identity',
+              flush=True)
 
 
 if __name__ == '__main__':
@@ -317,4 +380,5 @@ if __name__ == '__main__':
               'macOS native Keychain needs its separate device acceptance')
     else:
         with tempfile.TemporaryDirectory(prefix='xf-publisher-start-') as work:
-            scenario(str(Path(sys.argv[1]).resolve()), Path(work).resolve())
+            scenario(str(Path(sys.argv[1]).resolve()), Path(work).resolve(),
+                     sys.argv[2] if len(sys.argv) > 2 else None)

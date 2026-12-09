@@ -225,7 +225,7 @@ int xp_link_listen(uint16_t *port)
 		n = family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
 		if ((family == AF_INET6 && setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &off, sizeof(off))) ||
 		    fcntl(fd, F_SETFD, FD_CLOEXEC) || bind(fd, (struct sockaddr *)&ss, n) ||
-		    listen(fd, 16) || getsockname(fd, (struct sockaddr *)&ss, &n)) {
+		    listen(fd, XP_LINK_BACKLOG) || getsockname(fd, (struct sockaddr *)&ss, &n)) {
 			close(fd);
 			continue;
 		}
