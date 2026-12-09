@@ -209,6 +209,31 @@ do
 		done
 	'
 
+	test_expect_success "reject a $hash commit with an empty mergetag line" '
+		git cat-file tag committag >../${hash}_committag &&
+		{
+			sed -e "/^committer /q" ../${hash}_commit2 &&
+			echo "mergetag " &&
+			sed "s/^/ /" ../${hash}_committag &&
+			echo &&
+			echo message
+		} >../${hash}_emptymergetag &&
+		test_must_fail git hash-object -t commit -w ../${hash}_emptymergetag 2>err &&
+		test_grep "bogus tag object" err
+	'
+
+	# fsck rejects these lines, so skip it with --literally to reach
+	# the conversion.
+	test_expect_success "reject a $hash commit with an empty tree or parent line" '
+		sed -e "1s/^tree .*/tree /" ../${hash}_commit2 >../${hash}_emptytree &&
+		test_must_fail git hash-object --literally -t commit -w ../${hash}_emptytree 2>err &&
+		test_grep "bad tree in commit" err &&
+
+		sed -e "s/^parent .*/parent /" ../${hash}_commit2 >../${hash}_emptyparent &&
+		test_must_fail git hash-object --literally -t commit -w ../${hash}_emptyparent 2>err &&
+		test_grep "bad parent in commit" err
+	'
+
 	test_expect_success 'rev-parse maps oid of object borrowed from alternate' '
 		for repo in alt borrow
 		do
