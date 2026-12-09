@@ -1,51 +1,65 @@
 # Git XFile 1.4-dev.7 使用手册
 
-用普通 Git 同步项目代码，用 XFile 在设备间领取大文件或私密文件。项目远端保存发现和授权信息，文件正文通过经身份认证的设备连接传输。
+用普通 Git 同步项目代码，用 XFile 在设备间领取大文件或私密文件。项目远端保存发现和授权信息，文件正文通过经身份认证的设备连接传输。正文独立于 Git 对象库，远端会产生少量发现、授权和续约元数据。
 
-## 第一章　用一条命令安装或切换 Git
+## 第一章　下载、编译与安装
 
-| 当前电脑 | 安装后的效果 |
-|---|---|
-| 已安装 Apple、Homebrew、apt 等来源的 Git | 新版优先接管当前账户 Bash / Zsh 终端里的 `git` 命令。原有仓库继续使用原路径，已有工作文件、提交、分支和用户 Git 配置继续使用。 |
-| 尚未安装 Git | 同一个安装器通过 HTTPS 下载固定版本源码，自动编译并安装。下载和编译都无需先执行 `git clone`。 |
-| Windows | 在 **WSL 2 的 Linux 发行版**中使用上述任一方式。PowerShell、Git Bash 或 IDE 单独指定的 Windows `git.exe` 仍是各自的程序。 |
+本手册对应 `xfile-dev` 提交 `28e278bd324e3d0464716d3a4cc81eaade53bc00`，XFile 版本为 `1.4-dev.7`，更新于 2026-12-09。下文的源码地址用于获取 XFile 开发版，业务演练使用第二章的公开参考项目。[源码基线](https://github.com/jeq430/git/commit/28e278bd324e3d0464716d3a4cc81eaade53bc00)
 
-### 1. 安装
+### 1. 已有 Git，下载后直接安装
 
-**macOS、Linux 或 WSL 2**　使用平时工作的账户，在保存下载文件的目录打开终端。若已下载配套的 [git-xfile-install.sh](./git-xfile-install.sh)，复制以下**一行**。已有 Git 和首次安装使用完全相同的命令。
+在 macOS、Linux 或 WSL 2 终端执行。安装器默认单线程编译，自动校验源码、执行 `make install`，并设置当前账户的新终端路径。
 
 ```sh
-bash ./git-xfile-install.sh && export PATH="$HOME/.local/opt/git-xfile/current/bin:$PATH"
+git clone --depth=1 --branch xfile-dev https://github.com/jeq430/git.git git-xfile-src &&
+cd git-xfile-src &&
+/bin/sh ./git-xfile-install.sh &&
+export PATH="$HOME/.local/opt/git-xfile/current/bin:$PATH" &&
+git xfile --version
 ```
 
-这一行立即切换当前终端。安装器同时为以后新开的 Bash / Zsh 终端设置优先路径。**若只下载了本手册**，可展开下面的安装器，复制整个代码块一次，效果相同。
+已经下载源码的电脑，进入源码根目录后只需执行下面一行。首次安装与切换已有 Git 使用同一安装器。
 
-<details>
-<summary>只有 XFILE.md？展开后复制这一块即可安装</summary>
+```sh
+/bin/sh ./git-xfile-install.sh && export PATH="$HOME/.local/opt/git-xfile/current/bin:$PATH" && git xfile --version
+```
 
-在当前用户的 Bash / Zsh 终端执行。脚本结束后会在同一终端切换到刚安装的 Git。
+### 2. 尚未安装 Git
 
-</details>
+下载并保存同名的 `git-xfile-install.sh`，在该文件所在目录执行上面的一行即可。下载源码由安装器经 HTTPS 完成。[下载安装器](https://raw.githubusercontent.com/jeq430/git/28e278bd324e3d0464716d3a4cc81eaade53bc00/git-xfile-install.sh)
 
-**Windows 上的下载文件也可以从 PowerShell 运行。** 若文件在 Windows 的“下载”文件夹，在该文件夹打开 PowerShell，执行下列命令。脚本在名为 `Ubuntu` 的 WSL 2 发行版中安装。之后打开 Ubuntu 终端使用 `git xfile`。发行版使用其他名称时可用 `wsl -l -v` 查看，并替换命令中的 `Ubuntu`。
+已经有 `curl` 的电脑，也可直接复制以下命令。
+
+```sh
+curl -fL --retry 2 \
+  https://raw.githubusercontent.com/jeq430/git/28e278bd324e3d0464716d3a4cc81eaade53bc00/git-xfile-install.sh \
+  -o git-xfile-install.sh &&
+/bin/sh ./git-xfile-install.sh &&
+export PATH="$HOME/.local/opt/git-xfile/current/bin:$PATH" &&
+git xfile --version
+```
+
+### 3. Windows
+
+将 `git-xfile-install.cmd` 与 `git-xfile-install.sh` 放在同一个目录。双击 `.cmd`，或者在 PowerShell 中执行下面一行。启动器会显示选择的 WSL 2 用户发行版，完成后进入该发行版的 Linux 终端使用 Git。[Windows 启动器](https://raw.githubusercontent.com/jeq430/git/28e278bd324e3d0464716d3a4cc81eaade53bc00/git-xfile-install.cmd)
 
 ```powershell
-wsl -d Ubuntu -- bash ./git-xfile-install.sh
+.\git-xfile-install.cmd
 ```
 
-首次启用 WSL 的电脑，先在管理员 PowerShell 运行下列一次性系统安装命令。按 Windows 提示重启并创建 Ubuntu 用户后，再运行安装器。[Microsoft WSL 安装说明](https://learn.microsoft.com/windows/wsl/install)
+首次启用 WSL 2 时，按启动器和 Windows 提示确认系统安装，完成必要的重启及 Linux 账户创建后再运行同一入口。已有 WSL 2 且缺少 Git 时，安装器可直接完成 Git 首装。dev.7 的 Windows 使用环境为 **WSL 2 中的 Linux Git 与 Linux 工作树**，原生 Windows `git.exe` 的 XFile 数据服务仍待实现。[Microsoft WSL 安装说明](https://learn.microsoft.com/windows/wsl/install)
 
-```powershell
-wsl --install -d Ubuntu
-```
+### 4. 安装结果与版本检查
 
-### 2. 安装结果与适用范围
+| 当前环境 | 安装行为 |
+|---|---|
+| 已有 Apple、Homebrew、apt 等来源的 Git | 当前账户新开的 Bash / Zsh 终端优先使用安装版。IDE 若固定指定了 Git 路径，可改为下方命令打印的路径。Docker 中以 root 安装，对容器的 root 账户生效。 |
+| 尚无 Git | 自动下载固定版本源码并验证 SHA-256，编译安装到当前账户。 |
+| macOS 缺少编译工具 | 安装器发起 Command Line Tools 安装。完成 Apple 提示后在终端回车继续。 |
+| Debian / Ubuntu、采用 dnf 的发行版、Alpine 缺少构建依赖 | 安装器尝试通过 apt、dnf 或 apk 补齐依赖，按需要请求 sudo 授权。其他发行版需具有 C 编译器及脚本列出的构建依赖。 |
+| 临时目录禁止执行程序 | 在账户安装位置建立私有构建目录，并先检查该位置的执行能力。 |
 
-- **版本来源**为 `jeq430/git` 的 `xfile-dev` 提交 `5927b4957536bd370783218682cae81934f5e258`。安装器校验源码归档，运行 `make install` 并检查 XFile 版本。[源码提交](https://github.com/jeq430/git/commit/5927b4957536bd370783218682cae81934f5e258)
-- **切换范围**是运行安装命令的 OS 账户。原 Git 仍可通过其原有绝对路径调用。若 IDE 固定调用旧 Git，请把 IDE 的 Git 可执行文件改到下方 `command -v git` 输出的路径。安装器会沿用旧 Git 能报告的系统配置目录，并为旧 Git 私有目录中可执行的额外凭据助手建立兼容链接。通过绝对路径配置的外部工具仍需在原位置可用。Docker 内以 root 安装对容器的 root 账户生效。
-- **首次准备**。macOS 若尚未安装 Command Line Tools，需完成 Apple 的安装提示后重跑同一条命令。Debian / Ubuntu 缺少构建依赖时可能需要 sudo 或容器 root 权限。其他 Linux 发行版需具备 C 编译器、GNU make 和 Git 构建依赖。
-
-安装器会报告结果。若想核对当前终端实际用的是哪个 Git，可运行：
+安装完运行下面的检查。首行应指向 `$HOME/.local/opt/git-xfile/current/bin/git`，末行应显示 `git xfile 1.4-dev.7`。Git 自身的版本字符串随源码获取方式而变化，以实际输出为准。
 
 ```sh
 command -v git
@@ -53,20 +67,20 @@ git --version
 git xfile --version
 ```
 
-预期路径为 `$HOME/.local/opt/git-xfile/current/bin/git`（实际输出会展开家目录），最后一行应显示 `git xfile 1.4-dev.7`。源码归档构建的 `git --version` 在本次 Linux 验证中显示 `2.56.GIT`，核对 XFile 版本请看最后一行。若 shell 已将 `git` 定义为别名或函数，可用 `type -a git` 查看实际优先项。
+安装器只需运行一次，新终端会自动使用安装版。上面一行中的 `export PATH` 用于立即切换发起安装的当前终端。首次调用 XFile 自动选择状态目录和解锁方式、建立设备身份，跨设备共享按第二章显式发布。
 
-全新账户首次使用 XFile 时会自动创建设备身份；已有设备继续使用本账户原有的状态与解锁材料。
+安装器固定构建的产品源码为 `5927b4957536bd370783218682cae81934f5e258`。截至本手册基线，之后的提交只更新安装器、属性和手册，XFile 功能源码一致。[安装器实现](https://github.com/jeq430/git/blob/28e278bd324e3d0464716d3a4cc81eaade53bc00/git-xfile-install.sh)
 
-<details>
-<summary>开发者可选：从源码分支编译，运行原生测试和扩展测试</summary>
+### 5. 开发者手动编译与测试
 
-已经安装后的日常使用可直接进入第二章。需要在源码中调试时，复制下面的命令。
+需要从当前检出的源码构建时，先执行第 1 节的 clone 和 cd，再依次运行下列命令。默认使用单线程，便于资源较少的容器完成编译。
 
 ```sh
-git clone --branch xfile-dev https://github.com/jeq430/git.git git-xfile-src &&
-cd git-xfile-src &&
-git switch --detach 5927b4957536bd370783218682cae81934f5e258 &&
-make -j1 DEVELOPER=1 NO_RUST=YesPlease NO_GETTEXT=YesPlease all &&
+make -j1 DEVELOPER=1 NO_RUST=YesPlease NO_GETTEXT=YesPlease all
+```
+
+```sh
+./git --version
 ./git xfile --version
 ```
 
@@ -74,19 +88,27 @@ make -j1 DEVELOPER=1 NO_RUST=YesPlease NO_GETTEXT=YesPlease all &&
 (cd t && sh t7529-xfile.sh -i -v)
 ```
 
-在 Bash / Zsh 中运行综合测试并保存日志。需要 Python 3。退出码 0 表示脚本成功，跳过项以日志为准。
+综合测试需要 Python 3，在 Bash / Zsh 中运行并保存真实退出码。详细测试结果和待验收项见 [XFILETEST.md](XFILETEST.md)。
 
 ```sh
+export GIT_TEMPLATE_DIR="$PWD/templates"
 set -o pipefail
 sh contrib/xfile/check.sh "$PWD/git" </dev/null 2>&1 | tee /tmp/xfile-check.log
-echo $?
+xfile_test_rc=$?
+printf 'XFile test exit=%s\n' "$xfile_test_rc"
 ```
 
-</details>
+将自己编译的版本安装到当前用户时执行下面的命令，此处的安装前缀为 `$HOME/.local`。
+
+```sh
+make DEVELOPER=1 NO_RUST=YesPlease NO_GETTEXT=YesPlease prefix="$HOME/.local" install &&
+export PATH="$HOME/.local/bin:$PATH" &&
+git xfile --version
+```
 
 ## 第二章　八个真实使用场景
 
-以下假设各机已安装 dev.7。**主机 A** 为 Docker Linux 工程机，**主机 B** 为 Mac M1，**主机 C** 为另一位同事的 Linux 工作站，**主机 D** 为 Windows 上的 WSL 2 验证机。每个代码块只在标明的主机上运行。
+以下假设各机已安装 dev.7。**主机 A** 为 Linux 或 Docker Linux 工程机，**主机 B** 为 macOS 工作站，**主机 C** 为同事的 Linux 工作站，**主机 D** 为 Windows 上的 WSL 2 验证机。每个代码块只在标明的主机上运行。
 
 ### 读懂示例里的名字和路径
 
@@ -109,10 +131,25 @@ hostname
 
 首次无参数发布时，XFile 默认使用“整理后的系统主机名 + 连字符 + 设备公钥的前 12 个十六进制字符”。已有发布范围可能恢复之前保存的别名。**最终使用哪个名字，以 A 的 `Linked … via origin` 输出或 B 的菜单为准。** 场景一用默认名，场景三主动命名为 `Host-A` 和 `Host-C`。
 
-**业务仓库准备。** 先进入本机的 InkMind 项目根目录。尚无工作树时，可在各机执行下例。若你使用其他项目，将下面的 URL 和 `cd` 目录一起换成自己的。项目需允许两端凭现有 Git 凭据在后台读写相应 XFile 引用。各场景可以分别演练，准备好场景中要共享的未跟踪路径即可。
+### 准备一个所有参与设备都能写入的演练仓库
+
+公开参考项目采用 GitHub 的 `octocat/Hello-World`。先将它 fork 到自己的 GitHub 账户或团队，给参与者授予该 fork 的写权限。也可以直接选团队已有的可写仓库。[公开参考项目](https://github.com/octocat/Hello-World)
+
+**主机 A、B、C、D** 分别运行下面的代码块，粘贴自己可写的 fork URL，然后回车。所有设备填写完全相同的 URL，保留相同的协议和 `.git` 后缀。`demo_origin` 是本终端临时变量，`xfile-demo` 是本机新建的工作目录名。
 
 ```sh
-git clone git@gitlab.com:xdevice1/inkmind.git && cd inkmind
+printf '粘贴所有参与者均可写入的 GitHub 项目 URL，然后回车\n'
+IFS= read -r demo_origin
+git clone "$demo_origin" xfile-demo && cd xfile-demo
+```
+
+后续命令都在 `xfile-demo` 根目录运行。XFile 用已有 Git 凭据读取远端公告、写入请求和授权引用，接收端也需具备相应写权限。演练前先确保参与者可向此 fork 推送正常的项目提交。公开源仓库的读取权限适合浏览代码，协同演练使用刚才授权的 fork。
+
+要先试最简单流程，主机 A 可以创建一份普通测试资料，再执行场景一。业务使用时把自己的未跟踪文件放入对应目录即可。
+
+```sh
+mkdir -p xfdoc
+printf 'Example project data\n' > xfdoc/example.txt
 ```
 
 ### 场景一　主机 A 共享工程资料，主机 B 选择并领取
@@ -124,7 +161,7 @@ git xfile add xfdoc &&
 git xfile link
 ```
 
-**主机 B** 在终端选择与主机 A 发布输出一致的名称，再选择 `xfdoc`。传输结束后再复制第二个命令块。`list` 应显示 `ready`，`ls-files` 输出应为空。
+**主机 B** 完成普通 `git clone` 并进入项目后，执行下面的 `git xfile clone`，在终端选择与主机 A 发布输出一致的名称，再选择 `xfdoc`。传输结束后再复制第二个命令块。`list` 应显示 `ready`，`ls-files` 输出应为空。
 
 ```sh
 git xfile clone
@@ -146,7 +183,7 @@ git ls-files -- xfdoc
 git xfile id
 ```
 
-**主机 A** 确保这份 STEP 是独立登记的文件，且未放进已公开的父目录。复制下面两行，再粘贴 B 的完整公钥并回车。
+**主机 A** 将自己的 STEP 文件放到示例路径 `assets/cad/assembly.step`，也可替换为自己的路径。这份文件应独立登记，并位于已公开目录之外。复制下面两行，再粘贴 B 的完整公钥并回车。
 
 ```sh
 printf '请粘贴主机 B 的 64 位十六进制公钥，然后回车：'
@@ -156,7 +193,7 @@ IFS= read -r b_id
 **主机 A** 在同一终端登记文件，停止当前发布，定向上线。
 
 ```sh
-file='design/md/EVT/CAD/InkMind_Assy_EVT_A01.step'
+file='assets/cad/assembly.step'
 git xfile add --local-only -- "$file" &&
 git xfile link --stop &&
 git xfile link --name=Host-A --file="$file" --to="$b_id" &&
@@ -170,7 +207,7 @@ git xfile clone
 ```
 
 ```sh
-shasum -a 256 design/md/EVT/CAD/InkMind_Assy_EVT_A01.step
+shasum -a 256 assets/cad/assembly.step
 ```
 
 ### 场景三　主机 A、C 同时发布，主机 D 按主机或目录选取
@@ -193,19 +230,19 @@ git xfile link --name=Host-C --dir=lab-reports
 
 **主机 D** 根据需要复制以下三种方式之一。这里能直接写 `Host-A` 和 `Host-C`，因为上面两台发布机已显式设置这两个名字。多来源一起领取时，应使用互不重叠的目标路径。
 
-只取主机 A 的 `xfdoc`：
+只取主机 A 的 `xfdoc`。
 
 ```sh
 git xfile clone --host=Host-A --dir=xfdoc
 ```
 
-领取主机 C 提供给 D 的全部条目：
+领取主机 C 提供给 D 的全部条目。
 
 ```sh
 git xfile clone --host=Host-C --all
 ```
 
-领取所有在线来源提供给 D 的全部授权条目：
+领取所有在线来源提供给 D 的全部授权条目。
 
 ```sh
 git xfile clone --all
@@ -235,13 +272,13 @@ git xfile list --json
 ```sh
 origin_url=$(git config --get remote.origin.url) &&
 review_root=$(mktemp -d) &&
-git clone --quiet "$origin_url" "$review_root/inkmind" &&
-cd "$review_root/inkmind" &&
+git clone --quiet "$origin_url" "$review_root/project-review" &&
+cd "$review_root/project-review" &&
 git xfile clone --host=Host-A --dir=xfdoc --sealed-only &&
 git xfile list --json
 ```
 
-预期状态为 `sealed`，新工作树内尚无明文 `xfdoc/`。要查看文件时，保持 A 在线，在**主机 D 的同一终端**执行：
+预期状态为 `sealed`，新工作树内尚无明文 `xfdoc/`。要查看文件时，保持 A 在线，在**主机 D 的同一终端**执行。
 
 ```sh
 git xfile clone --host=Host-A --dir=xfdoc &&
@@ -315,7 +352,7 @@ git xfile clone
 | `git xfile link [选项]` | 在 Git 远端发布公告，默认在后台运行。首次裸 `link` 发布新登记的可共享目录，以后沿用已成功保存的模式或明确选定的范围。`--auto` 切回自动范围，`--dir=<路径>` 只发布一个已登记目录，`--all` 显式发布所有有效的本机目录快照。三者择一。`--name=<别名>` 自定义接收菜单中的发布名称，`--foreground` 在前台运行并显示诊断。 |
 | `git xfile link --file=<路径> --to=<设备>` | 本次仅向一个设备发布一个独立登记的文件。两个参数必须成对使用。设备填接收方的完整公钥或当前工作树已配对的可信别名。仅在发布菜单中见过一个名字，并不会自动建立可信配对。可加 `--name`、`--foreground`。收发两端均需 dev.7。 |
 | `git xfile link --stop` | 停止当前工作树的发布服务，保留登记。此参数单独使用。一个设备在同一项目同时运行一份发布，切换范围前先停止当前服务。 |
-| `git xfile clone [选项]` | 在当前工作树接收。无参数时选择发布主机及条目。`--host=<别名或IP>` 限定来源，可填公告中的数值 IP。`--dir=<路径>` 取一个目录，同名时用完整路径。`--file=<路径>` 精确匹配独立登记文件的仓库相对路径。`--all` 取所有已获授权的条目，可与 `--host` 组合。目录、文件、全部三种选择互斥。`--sealed-only` 仅保存已验证的密文，工作树暂不生成明文。 |
+| `git xfile clone [选项]` | 在当前工作树接收。无参数时选择发布主机及条目。`--host=<别名或IP>` 限定来源，可填公告中的数值 IP。`--dir=<路径>` 取一个目录，同名时用完整路径。`--file=<路径>` 精确匹配独立登记文件的仓库相对路径。`--all` 取所有已获授权的条目，可与 `--host` 组合，与 `--interactive` 及邀请参数互斥。目录、文件、全部三种选择互斥。`--sealed-only` 仅保存已验证的密文，工作树暂不生成明文。 |
 | `git xfile list [--available] [--json]` | 默认列出本工作树的条目。`published` 表示本机已登记，`ready` 表示已接收并落盘，`sealed` 表示仅有密文，`expired` 表示已到期。`--json` 输出结构化结果。`--available` 查询传统配对节点的可用条目。查看 Git-origin 上线的来源请用 `git xfile clone`。 |
 | `git xfile id` | 输出当前账户的完整设备公钥，供对方定向授权。首次使用可自动建立身份。 |
 | `git xfile del -- <路径>` / `git xfile clean` | `del` 撤销一个本地发布或移除一条接收登记。`clean` 清除当前工作树的全部发布和接收登记。两者均保留工作文件和本地忽略保护。 |
@@ -344,3 +381,5 @@ git xfile clone
 | `hub enroll --bundle=<绝对路径>`、`hub run --listen=tcp:<地址>:<端口>` | 为设备导入准入包，或启动协调器监听。已部署的两端通过受保护的 `xfile.linkBackend=coordinator` 选择该模式。 |
 
 </details>
+
+命令语法与授权范围依据当前源码核对。[内建命令实现](https://github.com/jeq430/git/blob/28e278bd324e3d0464716d3a4cc81eaade53bc00/builtin/xfile.c)
