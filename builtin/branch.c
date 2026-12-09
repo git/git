@@ -1110,6 +1110,21 @@ static bool opted_out_of_delete_merged(struct strbuf *key,
 	return true;
 }
 
+static bool kept_by_worktree(const char *branch_name,
+			     unsigned int flags)
+{
+	char *refname = xstrfmt("refs/heads/%s", branch_name);
+	const char *path = branch_checked_out(refname);
+
+	free(refname);
+	if (!path)
+		return false;
+	if (!(flags & DELETE_BRANCH_QUIET))
+		fprintf(stderr, _("Skipping '%s' (checked out in '%s')\n"),
+			branch_name, path);
+	return true;
+}
+
 static int delete_merged_branches(const struct strvec *upstreams,
 				 const char **argv, unsigned int flags)
 {
@@ -1142,8 +1157,6 @@ static int delete_merged_branches(const struct strvec *upstreams,
 
 		if (!skip_prefix(branch_refname, "refs/heads/", &branch_name))
 			BUG("filter returned non-branch ref '%s'", branch_refname);
-		if (branch_checked_out(branch_refname))
-			continue;
 
 		branch = branch_get(branch_name);
 		upstream_refname = branch_get_upstream(branch, NULL);
@@ -1173,7 +1186,8 @@ static int delete_merged_branches(const struct strvec *upstreams,
 			continue;
 		}
 
-		if (!opted_out_of_delete_merged(&key, branch_name, flags))
+		if (!opted_out_of_delete_merged(&key, branch_name, flags) &&
+		    !kept_by_worktree(branch_name, flags))
 			strset_add(&deletable_branch_names, branch_name);
 	}
 
@@ -1182,7 +1196,8 @@ static int delete_merged_branches(const struct strvec *upstreams,
 		const char *branch_name = searches[i].branch_name;
 
 		if (strmap_contains(&landed_commits, branch_name) &&
-		    !opted_out_of_delete_merged(&key, branch_name, flags))
+		    !opted_out_of_delete_merged(&key, branch_name, flags) &&
+		    !kept_by_worktree(branch_name, flags))
 			strset_add(&deletable_branch_names, branch_name);
 	}
 
