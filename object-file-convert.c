@@ -147,6 +147,47 @@ static int convert_tag_object(struct repository *repo,
 	return 0;
 }
 
+/*
+ * Does buf hold a lowercase hex string of exactly "want" digits, like
+ * an object ID? buf must end with a NUL or a byte that isn't a hex
+ * digit, so that strspn() stops there.
+ */
+static int has_hex_string(const char *buf, size_t len, size_t want)
+{
+	const char *end = buf + len;
+
+	for (const char *p = buf; p < end; p++) {
+		size_t n = strspn(p, "0123456789abcdef");
+
+		if (n == want && p + n <= end)
+			return 1;
+		p += n;
+	}
+	return 0;
+}
+
+int check_commit_header_copyable(const char *key, size_t key_len,
+				 const char *value, size_t len,
+				 const struct git_hash_algo *algo)
+{
+	/* Headers that Git knows and that hold no object IDs */
+	static const char *const known[] = {
+		"author", "committer", "encoding", "gpgsig", "gpgsig-sha256",
+	};
+
+	for (size_t i = 0; i < ARRAY_SIZE(known); i++)
+		if (strlen(known[i]) == key_len &&
+		    !memcmp(key, known[i], key_len))
+			return 0;
+
+	if (has_hex_string(key, key_len, algo->hexsz) ||
+	    has_hex_string(value, len, algo->hexsz))
+		return error(_("cannot convert commit header '%.*s': "
+			       "it looks like it holds an object ID"),
+			     (int)key_len, key);
+	return 0;
+}
+
 static int convert_commit_object(struct repository *repo,
 				 struct strbuf *out,
 				 const struct git_hash_algo *from,
@@ -225,27 +266,48 @@ static int convert_commit_object(struct repository *repo,
 			strbuf_release(&tag);
 			strbuf_release(&new_tag);
 		}
-		else if (((bufptr + 7) < tail) && !memcmp(bufptr, "author ", 7))
-			strbuf_add(out, bufptr, (eol - bufptr) + 1);
-		else if (((bufptr + 10) < tail) && !memcmp(bufptr, "committer ", 10))
-			strbuf_add(out, bufptr, (eol - bufptr) + 1);
-		else if (((bufptr + 9) < tail) && !memcmp(bufptr, "encoding ", 9))
-			strbuf_add(out, bufptr, (eol - bufptr) + 1);
-		else if (((bufptr + 6) < tail) && !memcmp(bufptr, "gpgsig", 6))
-			strbuf_add(out, bufptr, (eol - bufptr) + 1);
 		else {
-			/* Unknown line fail it might embed an oid */
-			return -1;
+			/*
+			 * Copy all other headers unchanged, unless they look
+			 * like they hold an object ID that would be left
+			 * unconverted. convert_commit_extra_headers() does the
+			 * same check when the commit is written, so both give
+			 * the same compat object or both fail.
+			 *
+			 * The check can't catch an object ID that is encoded
+			 * in some other way. Any header holding object IDs
+			 * that is added to Git needs its own case above, like
+			 * parent or mergetag, and the same conversion in
+			 * convert_commit_extra_headers().
+			 *
+			 * The cases above match a header by its key alone, as
+			 * read_commit_extra_header_lines() does, so that e.g. a
+			 * "mergetag " line with nothing after the space is
+			 * still handled as a mergetag instead of being copied.
+			 */
+			const char *key_end = memchr(bufptr, ' ', eol - bufptr);
+			const char *value, *end = eol + 1;
+
+			/* Include the continuation lines in the check */
+			while ((end < tail) && (*end == ' ')) {
+				const char *next = memchr(end, '\n', tail - end);
+				if (!next)
+					return error(_("bad %s in commit"), "continuation");
+				end = next + 1;
+			}
+
+			if (!key_end)
+				key_end = eol;
+			value = key_end < eol ? key_end + 1 : eol;
+			if (check_commit_header_copyable(bufptr, key_end - bufptr,
+							 value, end - value, from))
+				return -1;
+
+			strbuf_add(out, bufptr, end - bufptr);
+			eol = end - 1;
 		}
-		/* Consume any trailing continuation lines */
+		/* The cases above consumed or rejected any continuation lines */
 		bufptr = eol + 1;
-		while ((bufptr < tail) && (*bufptr == ' ')) {
-			eol = memchr(bufptr, '\n', tail - bufptr);
-			if (!eol)
-				return error(_("bad %s in commit"), "continuation");
-			strbuf_add(out, bufptr, (eol - bufptr) + 1);
-			bufptr = eol + 1;
-		}
 	}
 	if (bufptr < tail)
 		strbuf_add(out, bufptr, tail - bufptr);

@@ -1429,6 +1429,13 @@ static int convert_commit_extra_headers(const struct commit_extra_header *orig,
 			new->key = xstrdup("mergetag");
 			new->value = strbuf_detach(&out, &new->len);
 		} else {
+			if (check_commit_header_copyable(orig->key, strlen(orig->key),
+							 orig->value, orig->len,
+							 algo)) {
+				free(new);
+				free_commit_extra_headers(extra);
+				return -1;
+			}
 			new->key = xstrdup(orig->key);
 			new->len = orig->len;
 			new->value = xmemdupz(orig->value, orig->len);

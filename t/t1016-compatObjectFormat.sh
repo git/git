@@ -234,6 +234,59 @@ do
 		test_grep "bad parent in commit" err
 	'
 
+	test_expect_success "create a $hash commit with an unknown header" '
+		awk "{ print } /^committer / { print \"x-unknown one\"; print \" two\" }" \
+			<../${hash}_commit2 >../${hash}_unknownheader &&
+		oid=$(git hash-object -t commit -w ../${hash}_unknownheader) &&
+		eval unknownheader_${hash}_oid=$oid &&
+		git branch unknownheader $oid
+	'
+
+	test_expect_success "amend a $hash commit with an unknown header" '
+		git checkout unknownheader &&
+		git commit --amend -m "Amend a commit with an unknown header" &&
+		git cat-file commit HEAD >actual &&
+		test_grep "^x-unknown one$" actual &&
+		oid=$(git rev-parse HEAD) &&
+		eval unknownheader2_${hash}_oid=$oid
+	'
+
+	test_expect_success "reject a $hash commit with an unknown header holding an object ID" '
+		oid=$(commit2_oid $hash) &&
+		awk "{ print } /^committer / { print \"x-related $oid\" }" \
+			<../${hash}_commit2 >../${hash}_oidheader &&
+		test_must_fail git hash-object -t commit -w ../${hash}_oidheader 2>err &&
+		test_grep "cannot convert commit header .x-related.: it looks like it holds an object ID" err &&
+
+		awk "{ print } /^committer / { print \"x-related one\"; print \" $oid two\" }" \
+			<../${hash}_commit2 >../${hash}_oidcontinuation &&
+		test_must_fail git hash-object -t commit -w ../${hash}_oidcontinuation 2>err &&
+		test_grep "cannot convert commit header .x-related.: it looks like it holds an object ID" err
+	'
+
+	test_expect_success "copy a $hash commit header holding hex that is not an object ID" '
+		oid=$(commit2_oid $hash) &&
+		short=$(echo $oid | cut -c2-) &&
+		upper=$(echo $oid | tr a-f A-F) &&
+		awk "{ print } /^committer / { print \"x-short $short\"; print \"x-long ${oid}0\"; print \"x-upper $upper\" }" \
+			<../${hash}_commit2 >../${hash}_hexheader &&
+		git hash-object -t commit -w ../${hash}_hexheader
+	'
+
+	test_expect_success "refuse to amend a $hash commit with an unknown header holding an object ID" '
+		test_when_finished "rm -rf ../${hash}_plain" &&
+		git clone --no-local . ../${hash}_plain &&
+		oid=$(git -C ../${hash}_plain hash-object -t commit -w ../${hash}_oidheader) &&
+		git -C ../${hash}_plain branch oidheader $oid &&
+
+		# index-pack does not convert the objects it receives
+		git -c fetch.unpackLimit=1 fetch ../${hash}_plain oidheader:oidheader &&
+		git checkout oidheader &&
+		test_must_fail git commit --amend -m "Amend a commit with an object ID header" 2>err &&
+		test_grep "cannot convert commit header .x-related.: it looks like it holds an object ID" err &&
+		test_cmp_rev oidheader HEAD
+	'
+
 	test_expect_success 'rev-parse maps oid of object borrowed from alternate' '
 		for repo in alt borrow
 		do
@@ -344,6 +397,8 @@ compare_oids 'blob' more "$more_sha1_oid" "$more_sha256_oid"
 compare_oids 'blob' another "$another_sha1_oid" "$another_sha256_oid"
 compare_oids 'tree' tree2 "$tree2_sha1_oid" "$tree2_sha256_oid"
 compare_oids 'commit' commit2 "$commit2_sha1_oid" "$commit2_sha256_oid"
+compare_oids 'commit' unknownheader "$unknownheader_sha1_oid" "$unknownheader_sha256_oid"
+compare_oids 'commit' unknownheader2 "$unknownheader2_sha1_oid" "$unknownheader2_sha256_oid"
 compare_oids GPG2 'tag' signedtag2 "$signedtag2_sha1_oid" "$signedtag2_sha256_oid"
 compare_oids GPG2 'commit' signedcommit2 "$signedcommit2_sha1_oid" "$signedcommit2_sha256_oid"
 compare_oids GPG2 'commit' signedcommit3 "$signedcommit3_sha1_oid" "$signedcommit3_sha256_oid"
