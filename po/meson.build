@@ -1,5 +1,6 @@
 import('i18n').gettext('gitk',
   languages: [
+    'af',
     'bg',
     'ca',
     'de',
