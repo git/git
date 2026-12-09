@@ -34,6 +34,7 @@
 #include "diffcore.h"
 #include "hex.h"
 #include "revision.h"
+#include "run-command.h"
 #include "tree-walk.h"
 #include "xdiff-interface.h"
 
@@ -211,6 +212,7 @@ enum delete_branch_flags {
 	DELETE_BRANCH_NO_HEAD_FALLBACK = (1 << 3),
 	DELETE_BRANCH_DRY_RUN = (1 << 4),
 	DELETE_BRANCH_INTEGRATED = (1 << 5),
+	DELETE_BRANCH_REMOVE_WORKTREES = (1 << 6),
 };
 
 static int check_branch_commit(const char *branchname, const char *refname,
@@ -245,6 +247,37 @@ static void delete_branch_config(const char *branchname)
 	strbuf_release(&buf);
 }
 
+static struct worktree *removable_worktree(struct worktree **worktrees,
+					   const char *refname)
+{
+	for (; *worktrees; worktrees++) {
+		struct worktree *wt = *worktrees;
+
+		if (!is_main_worktree(wt) && !wt->is_current &&
+		    wt->head_ref && !strcmp(wt->head_ref, refname))
+			return wt;
+	}
+	return NULL;
+}
+
+static int remove_worktree(const struct worktree *wt, unsigned int flags)
+{
+	struct child_process cp = CHILD_PROCESS_INIT;
+	bool dry_run = flags & DELETE_BRANCH_DRY_RUN;
+
+	if (!dry_run) {
+		cp.git_cmd = 1;
+		strvec_pushl(&cp.args, "worktree", "remove", wt->path, NULL);
+		if (run_command(&cp))
+			return -1;
+	}
+	if (!(flags & DELETE_BRANCH_QUIET))
+		printf(dry_run ? _("Would remove worktree '%s'.\n") :
+				 _("Removed worktree '%s'.\n"),
+		       wt->path);
+	return 0;
+}
+
 static int delete_branches(int argc, const char **argv, int kinds,
 			   unsigned int flags, struct strmap *landed_commits)
 {
@@ -259,6 +292,7 @@ static int delete_branches(int argc, const char **argv, int kinds,
 	enum interpret_branch_kind allowed_interpret;
 	struct string_list refs_to_delete = STRING_LIST_INIT_DUP;
 	struct string_list_item *item;
+	struct worktree **worktrees = NULL;
 	int branch_name_pos;
 	const char *fmt_remotes = "refs/remotes/%s";
 	static const char *const msg_templates[2][3] = {
@@ -298,9 +332,13 @@ static int delete_branches(int argc, const char **argv, int kinds,
 	    !(flags & DELETE_BRANCH_NO_HEAD_FALLBACK))
 		head_rev = lookup_commit_reference(the_repository, &head_oid);
 
+	if (flags & DELETE_BRANCH_REMOVE_WORKTREES)
+		worktrees = get_worktrees(the_repository);
+
 	for (i = 0; i < argc; i++, strbuf_reset(&bname)) {
 		char *target = NULL;
 		int ref_flags = 0;
+		struct worktree *wt = NULL;
 
 		copy_branchname(the_repository, &bname,
 				argv[i], allowed_interpret);
@@ -317,11 +355,15 @@ static int delete_branches(int argc, const char **argv, int kinds,
 				continue;
 			}
 			if ((path = branch_checked_out(name))) {
-				error(_("cannot delete branch '%s' "
-					"used by worktree at '%s'"),
-				      bname.buf, path);
-				ret = 1;
-				continue;
+				if (worktrees)
+					wt = removable_worktree(worktrees, name);
+				if (!wt) {
+					error(_("cannot delete branch '%s' "
+						"used by worktree at '%s'"),
+					      bname.buf, path);
+					ret = 1;
+					continue;
+				}
 			}
 		}
 
@@ -367,6 +409,11 @@ static int delete_branches(int argc, const char **argv, int kinds,
 			goto next;
 		}
 
+		if (wt && remove_worktree(wt, flags)) {
+			ret = 1;
+			goto next;
+		}
+
 		item = string_list_append(&refs_to_delete, name);
 		item->util = xstrdup((ref_flags & REF_ISBROKEN) ? "broken"
 				    : (ref_flags & REF_ISSYMREF) ? target
@@ -406,6 +453,8 @@ static int delete_branches(int argc, const char **argv, int kinds,
 		free(describe_ref);
 	}
 	string_list_clear(&refs_to_delete, 0);
+	if (worktrees)
+		free_worktrees(worktrees);
 
 	free(name);
 	strbuf_release(&bname);
@@ -1110,14 +1159,16 @@ static bool opted_out_of_delete_merged(struct strbuf *key,
 	return true;
 }
 
-static bool kept_by_worktree(const char *branch_name,
-			     unsigned int flags)
+static bool kept_by_worktree(struct worktree **worktrees,
+			     const char *branch_name, unsigned int flags)
 {
 	char *refname = xstrfmt("refs/heads/%s", branch_name);
 	const char *path = branch_checked_out(refname);
+	bool removable = path && worktrees &&
+			 removable_worktree(worktrees, refname);
 
 	free(refname);
-	if (!path)
+	if (!path || removable)
 		return false;
 	if (!(flags & DELETE_BRANCH_QUIET))
 		fprintf(stderr, _("Skipping '%s' (checked out in '%s')\n"),
@@ -1138,7 +1189,11 @@ static int delete_merged_branches(const struct strvec *upstreams,
 	size_t searches_nr = 0, searches_alloc = 0;
 	struct strvec branches_to_delete = STRVEC_INIT;
 	struct strbuf key = STRBUF_INIT;
+	struct worktree **worktrees = NULL;
 	int ret = 0;
+
+	if (flags & DELETE_BRANCH_REMOVE_WORKTREES)
+		worktrees = get_worktrees(the_repository);
 
 	for (size_t i = 0; i < upstreams->nr; i++)
 		if (ref_filter_forked_add(&filter, upstreams->v[i]) < 0)
@@ -1187,7 +1242,7 @@ static int delete_merged_branches(const struct strvec *upstreams,
 		}
 
 		if (!opted_out_of_delete_merged(&key, branch_name, flags) &&
-		    !kept_by_worktree(branch_name, flags))
+		    !kept_by_worktree(worktrees, branch_name, flags))
 			strset_add(&deletable_branch_names, branch_name);
 	}
 
@@ -1197,7 +1252,7 @@ static int delete_merged_branches(const struct strvec *upstreams,
 
 		if (strmap_contains(&landed_commits, branch_name) &&
 		    !opted_out_of_delete_merged(&key, branch_name, flags) &&
-		    !kept_by_worktree(branch_name, flags))
+		    !kept_by_worktree(worktrees, branch_name, flags))
 			strset_add(&deletable_branch_names, branch_name);
 	}
 
@@ -1235,6 +1290,8 @@ static int delete_merged_branches(const struct strvec *upstreams,
 	strmap_clear(&landed_commits, 0);
 	strset_clear(&protected_branch_names);
 	strset_clear(&deletable_branch_names);
+	if (worktrees)
+		free_worktrees(worktrees);
 	ref_array_clear(&candidates);
 	ref_filter_clear(&filter);
 	return ret;
@@ -1307,6 +1364,7 @@ int cmd_branch(int argc,
 	struct strvec delete_merged = STRVEC_INIT;
 	struct strvec delete_integrated = STRVEC_INIT;
 	int dry_run = 0;
+	int remove_worktrees = 0;
 	const char *new_upstream = NULL;
 	int noncreate_actions = 0;
 	/* possible options */
@@ -1368,6 +1426,8 @@ int cmd_branch(int argc,
 			PARSE_OPT_NONEG, parse_opt_strvec),
 		OPT_BOOL(0, "dry-run", &dry_run,
 			N_("only print which branches would be deleted")),
+		OPT_BOOL(0, "remove-worktrees", &remove_worktrees,
+			N_("remove the worktrees that have the deleted branches checked out")),
 		OPT__FORCE(&force, N_("force creation, move/rename, deletion"), PARSE_OPT_NOCOMPLETE),
 		OPT_MERGED(&filter, N_("print only branches that are merged")),
 		OPT_NO_MERGED(&filter, N_("print only branches that are not merged")),
@@ -1444,6 +1504,10 @@ int cmd_branch(int argc,
 		die(_("--dry-run is not supported for this operation"));
 	}
 
+	if (remove_worktrees && !delete && !delete_merged.nr &&
+	    !delete_integrated.nr)
+		die(_("--remove-worktrees can only be used when deleting branches"));
+
 	if (recurse_submodules_explicit) {
 		if (!submodule_propagate_branches)
 			die(_("branch with --recurse-submodules can only be used if submodule.propagateBranches is enabled"));
@@ -1481,18 +1545,21 @@ int cmd_branch(int argc,
 		ret = delete_branches(argc, argv, filter.kind,
 				      (delete > 1 ? DELETE_BRANCH_FORCE : 0) |
 				      (quiet ? DELETE_BRANCH_QUIET : 0) |
-				      (dry_run ? DELETE_BRANCH_DRY_RUN : 0),
+				      (dry_run ? DELETE_BRANCH_DRY_RUN : 0) |
+				      (remove_worktrees ? DELETE_BRANCH_REMOVE_WORKTREES : 0),
 				      NULL);
 		goto out;
 	} else if (delete_merged.nr) {
 		ret = delete_merged_branches(&delete_merged, argv,
 					     (quiet ? DELETE_BRANCH_QUIET : 0) |
-					     (dry_run ? DELETE_BRANCH_DRY_RUN : 0));
+					     (dry_run ? DELETE_BRANCH_DRY_RUN : 0) |
+					     (remove_worktrees ? DELETE_BRANCH_REMOVE_WORKTREES : 0));
 		goto out;
 	} else if (delete_integrated.nr) {
 		ret = delete_merged_branches(&delete_integrated, argv,
 					     (quiet ? DELETE_BRANCH_QUIET : 0) |
 					     (dry_run ? DELETE_BRANCH_DRY_RUN : 0) |
+					     (remove_worktrees ? DELETE_BRANCH_REMOVE_WORKTREES : 0) |
 					     DELETE_BRANCH_INTEGRATED);
 		goto out;
 	} else if (show_current) {

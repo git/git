@@ -2644,6 +2644,126 @@ test_expect_success '--delete-merged names the worktree that keeps a merged bran
 	)
 '
 
+test_expect_success '--delete-merged --remove-worktrees removes clean worktrees' '
+	test_when_finished "rm -rf clean-wt dirty-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch clean &&
+	create_merged_branch dirty &&
+	create_merged_branch current &&
+	(
+		cd repo &&
+		git worktree add ../clean-wt clean &&
+		git worktree add ../dirty-wt dirty &&
+		echo work >../dirty-wt/untracked &&
+		repo=$(git rev-parse --show-toplevel) &&
+		clean_wt=$(git -C ../clean-wt rev-parse --show-toplevel) &&
+		dirty_wt=$(git -C ../dirty-wt rev-parse --show-toplevel) &&
+		clean=$(git rev-parse --short clean) &&
+		dirty=$(git rev-parse --short dirty) &&
+
+		git branch --dry-run --remove-worktrees \
+			--delete-merged origin/next >actual 2>err &&
+
+		cat >expect <<-EOF &&
+		Would remove worktree ${SQ}$clean_wt${SQ}.
+		Would remove worktree ${SQ}$dirty_wt${SQ}.
+		Would delete branch clean (was $clean).
+		Would delete branch dirty (was $dirty).
+		EOF
+		test_cmp expect actual &&
+		echo "Skipping ${SQ}current${SQ} (checked out in ${SQ}$repo${SQ})" >expect &&
+		test_cmp expect err &&
+		test_path_is_dir ../clean-wt &&
+
+		test_must_fail git branch --remove-worktrees \
+			--delete-merged origin/next >actual 2>err &&
+
+		cat >expect <<-EOF &&
+		Removed worktree ${SQ}$clean_wt${SQ}.
+		Deleted branch clean (was $clean).
+		EOF
+		test_cmp expect actual &&
+		cat >expect <<-EOF &&
+		Skipping ${SQ}current${SQ} (checked out in ${SQ}$repo${SQ})
+		fatal: ${SQ}$dirty_wt${SQ} contains modified or untracked files, use --force to delete it
+		EOF
+		test_cmp expect err &&
+		test_path_is_missing ../clean-wt &&
+		test_path_is_file ../dirty-wt/untracked &&
+		check_branches <<-\EOF
+		current
+		dirty
+		main
+		EOF
+	)
+'
+
+test_expect_success '--remove-worktrees keeps a worktree in the middle of a rebase' '
+	test_when_finished "rm -rf rebasing-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch rebasing &&
+	(
+		cd repo &&
+		git checkout --detach &&
+		git worktree add ../rebasing-wt rebasing &&
+		rebasing_wt=$(git -C ../rebasing-wt rev-parse --show-toplevel) &&
+		test_must_fail git -C ../rebasing-wt rebase --exec false HEAD~1 &&
+
+		git branch --remove-worktrees --delete-merged origin/next >actual 2>&1 &&
+
+		echo "Skipping ${SQ}rebasing${SQ} (checked out in ${SQ}$rebasing_wt${SQ})" >expect &&
+		test_cmp expect actual &&
+		test_path_is_dir ../rebasing-wt &&
+		check_branches <<-\EOF
+		main
+		rebasing
+		EOF
+	)
+'
+
+test_expect_success 'branch -d --remove-worktrees keeps the worktree of an unmerged branch' '
+	test_when_finished "rm -rf merged-wt unmerged-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch merged &&
+	(
+		cd repo &&
+		git checkout -b unmerged --track origin/next &&
+		git commit --allow-empty -m "unmerged work" &&
+		git checkout --detach origin/next &&
+		git worktree add ../merged-wt merged &&
+		git worktree add ../unmerged-wt unmerged &&
+		merged_wt=$(git -C ../merged-wt rev-parse --show-toplevel) &&
+		merged=$(git rev-parse --short merged) &&
+
+		test_must_fail git branch -d --remove-worktrees \
+			merged unmerged >actual 2>err &&
+
+		cat >expect <<-EOF &&
+		Removed worktree ${SQ}$merged_wt${SQ}.
+		Deleted branch merged (was $merged).
+		EOF
+		test_cmp expect actual &&
+		cat >expect <<-EOF &&
+		error: the branch ${SQ}unmerged${SQ} is not fully merged
+		hint: If you are sure you want to delete it, run ${SQ}git branch -D unmerged${SQ}
+		hint: Disable this message with "git config set --global advice.forceDeleteBranch false"
+		EOF
+		test_cmp expect err &&
+		test_path_is_missing ../merged-wt &&
+		test_path_is_dir ../unmerged-wt &&
+		check_branches <<-\EOF
+		main
+		unmerged
+		EOF
+	)
+'
+
+test_expect_success '--remove-worktrees requires deleting branches' '
+	test_must_fail git -C forked branch --remove-worktrees 2>err &&
+	echo "fatal: --remove-worktrees can only be used when deleting branches" >expect &&
+	test_cmp expect err
+'
+
 test_expect_success "branch -d still deletes a deleteMerged=false branch" '
 	setup_repo_for_delete_merged &&
 	create_merged_branch kept &&

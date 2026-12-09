@@ -23,10 +23,10 @@ git branch (--set-upstream-to=<upstream>|-u <upstream>) [<branch-name>]
 git branch --unset-upstream [<branch-name>]
 git branch (-m|-M) [<old-branch>] <new-branch>
 git branch (-c|-C) [<old-branch>] <new-branch>
-git branch (-d|-D) [-r] [--dry-run] <branch-name>...
+git branch (-d|-D) [-r] [--dry-run] [--remove-worktrees] <branch-name>...
 git branch --edit-description [<branch-name>]
-git branch [--dry-run] (--delete-merged <pattern>)... [<branch-pattern>...]
-git branch [--dry-run] (--delete-integrated <pattern>)... [<branch-pattern>...]
+git branch [--dry-run] [--remove-worktrees] (--delete-merged <pattern>)... [<branch-pattern>...]
+git branch [--dry-run] [--remove-worktrees] (--delete-integrated <pattern>)... [<branch-pattern>...]
 
 DESCRIPTION
 -----------
@@ -219,7 +219,7 @@ A branch is not deleted when:
 +
 --
 * its configured upstream ref no longer exists,
-* it is checked out in any worktree,
+* it is checked out in a worktree that `--remove-worktrees` does not remove,
 * pushing it to the remote configured by
   `branch.<name>.remote` would update its upstream, so it cannot be
   distinguished from a branch that just looks fully merged right
@@ -259,6 +259,21 @@ remove it anyway.
 	sanity-checking a wide pattern like `'origin/*'` before
 	committing to the deletion.  Other operations, such as creating
 	or renaming a branch, do not support it.
+
+`--remove-worktrees`::
+	With `-d`, `-D`, `--delete-merged` or `--delete-integrated`,
+	remove the linked worktree that has a branch checked out, then
+	delete the branch. The worktree is removed the same way as
+	with `git worktree remove`, so a worktree with modified or
+	untracked files, a locked worktree and a worktree with
+	submodules are kept, and so is their branch. Files that are
+	ignored by Git, such as build output, are deleted with the
+	worktree. The main worktree, the worktree the command runs in
+	and a worktree in the middle of a rebase or bisect are never
+	removed.
++
+With `--dry-run`, the worktrees that would be removed are listed
+without checking whether `git worktree remove` would refuse them.
 
 `-v`::
 `-vv`::
