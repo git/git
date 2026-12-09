@@ -171,7 +171,8 @@ static int convert_commit_object(struct repository *repo,
 		{
 			if (((bufptr + tree_entry_len) != eol) ||
 			    parse_oid_hex_algop(bufptr + 5, &oid, &p, from) ||
-			    (p != eol))
+			    (p != eol) ||
+			    ((eol + 1 < tail) && (eol[1] == ' ')))
 				return error(_("bad %s in commit"), "tree");
 
 			if (repo_oid_to_algop(repo, &oid, to, &mapped_oid))
@@ -183,7 +184,8 @@ static int convert_commit_object(struct repository *repo,
 		{
 			if (((bufptr + parent_entry_len) != eol) ||
 			    parse_oid_hex_algop(bufptr + 7, &oid, &p, from) ||
-			    (p != eol))
+			    (p != eol) ||
+			    ((eol + 1 < tail) && (eol[1] == ' ')))
 				return error(_("bad %s in commit"), "parent");
 
 			if (repo_oid_to_algop(repo, &oid, to, &mapped_oid))

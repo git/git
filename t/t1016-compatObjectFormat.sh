@@ -188,6 +188,27 @@ do
 		eval signedtag4_${hash}_oid=$(git hash-object -t tag -w ../${hash}_signedtag4)
 	'
 
+	test_expect_success "reject fetching a $hash commit with a continuation line after tree or parent" '
+		test_when_finished "rm -rf ../${hash}_plain" &&
+		git clone --no-local . ../${hash}_plain &&
+		oid=$(commit2_oid $hash) &&
+		git cat-file commit $oid >../${hash}_commit2 &&
+		for header in tree parent
+		do
+			awk "{ print } /^$header / { print \" $oid\" }" \
+				<../${hash}_commit2 >../${hash}_continuation &&
+			bad=$(git -C ../${hash}_plain hash-object --literally \
+				-t commit -w ../${hash}_continuation) &&
+			git -C ../${hash}_plain branch -f continuation $bad &&
+
+			# unpack-objects converts the objects it receives,
+			# unlike index-pack
+			test_must_fail git -c fetch.unpackLimit=100 \
+				fetch ../${hash}_plain continuation 2>err &&
+			test_grep "bad $header in commit" err || return 1
+		done
+	'
+
 	test_expect_success 'rev-parse maps oid of object borrowed from alternate' '
 		for repo in alt borrow
 		do
