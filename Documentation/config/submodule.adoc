@@ -1,11 +1,16 @@
 submodule.<name>.url::
 	The URL for a submodule. This variable is copied from the .gitmodules
-	file to the git config via 'git submodule init'. The user can change
-	the configured URL before obtaining the submodule via 'git submodule
+	file to the git config via 'git submodule init'. 'git submodule add'
+	also sets this variable in the git config. The user can change the
+	configured URL before obtaining the submodule via 'git submodule
 	update'. If neither submodule.<name>.active nor submodule.active are
 	set, the presence of this variable is used as a fallback to indicate
 	whether the submodule is of interest to git commands.
 	See linkgit:git-submodule[1] and linkgit:gitmodules[5] for details.
+	When `extensions.worktreeConfig` is enabled, 'git submodule add',
+	'git submodule init' and 'git submodule sync' store this setting in
+	the current worktree's config (`config.worktree`). See
+	linkgit:git-config[1] for details.
 
 submodule.<name>.update::
 	The method by which a submodule is updated by 'git submodule update',
@@ -16,6 +21,9 @@ submodule.<name>.update::
 	and `pull.rebase` are more specific. It is populated by
 	`git submodule init` from the linkgit:gitmodules[5] file.
 	See description of 'update' command in linkgit:git-submodule[1].
+	When `extensions.worktreeConfig` is enabled, 'git submodule init'
+	stores this setting in the current worktree's config
+	(`config.worktree`). See linkgit:git-config[1] for details.
 
 submodule.<name>.branch::
 	The remote branch name for a submodule, used by `git submodule
@@ -52,13 +60,18 @@ submodule.<name>.active::
 	commands.  This config option takes precedence over the
 	submodule.active config option. See linkgit:gitsubmodules[7] for
 	details.
+	When `extensions.worktreeConfig` is enabled, 'git submodule init' stores
+	this setting in the current worktree's config (`config.worktree`). See
+	linkgit:git-config[1] for details.
 
 submodule.<name>.gitdir::
 	This sets the gitdir path for submodule <name>. This configuration is
 	respected when `extensions.submodulePathConfig` is enabled, otherwise it
 	has no effect. When enabled, this config becomes the single source of
 	truth for submodule gitdir paths and Git will error if it is missing.
-	See linkgit:git-config[1] for details.
+	When `extensions.worktreeConfig` is enabled, 'git submodule init' stores
+	this setting in the current worktree's config (`config.worktree`). See
+	linkgit:git-config[1] for details.
 
 submodule.active::
 	A repeated field which contains a pathspec used to match against a
