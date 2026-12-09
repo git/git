@@ -23,7 +23,8 @@ def origin_dns(git, base):
     env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'XFILE_'))}
     env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / '.config'), GIT_CONFIG_NOSYSTEM='1',
                GIT_CONFIG_GLOBAL=str(home / '.gitconfig'), XFILE_UNLOCK_BACKEND='file',
-               GIT_SSH_VARIANT='ssh', XF_TEST_GIT=git, XF_TEST_ORIGIN=str(origin))
+               GIT_SSH_VARIANT='ssh', XFILE_INVITE_INTERFACE='none',
+               XF_TEST_GIT=git, XF_TEST_ORIGIN=str(origin))
 
     def run(*args, expected=0):
         result = subprocess.run([git, *map(str, args)], cwd=base, env=env, timeout=40,
@@ -39,7 +40,7 @@ def origin_dns(git, base):
     counter = base / 'attempts'
     helper.write_text("""#!/bin/sh
 case "$XF_TEST_CASE:$*" in
-    push:*git-upload-pack*)
+    push:*git-upload-pack*|empty:*git-upload-pack*)
         printf r >> "$XF_TEST_COUNT"
         exec "$XF_TEST_GIT" upload-pack "$XF_TEST_ORIGIN"
         ;;
@@ -76,6 +77,36 @@ exit 255
         if label == 'transient':
             # The repeated query successfully listed the intentionally empty origin.
             assert b'run git xfile link' in output, output
+
+    def failed_probe(label, message, expected, diagnostic, attempts):
+        """The normal command must retain the origin failure, including in a TTY."""
+        for interactive in (True, False):
+            counter.write_bytes(b'')
+            env.update(XF_TEST_CASE=label, XF_TEST_MESSAGE=message)
+            if interactive:
+                with contextlib.closing(Terminal([git, '-C', repo, 'xfile', 'clone'], env)) as terminal:
+                    output = terminal.expect(rb'(?s).*?xfile: [^\r\n]*\(exit [0-9]+\)',
+                                             timeout=40).group(0)
+                    terminal.finish(expected=expected)
+            else:
+                output = run('-C', repo, 'xfile', 'clone', expected=expected)
+            assert diagnostic in output, (label, interactive, output)
+            assert b'No matching XFile invitation' not in output, (label, interactive, output)
+            assert b'canary.invalid' not in output and b'secret-canary-token' not in output
+            assert counter.read_bytes() == attempts, (label, interactive, output)
+            assert not list(home.rglob('identity')), (label, interactive)
+
+    failed_probe('auth', 'canary.invalid: Permission denied (publickey).\n'
+                 'https://user:secret-canary-token@canary.invalid/project',
+                 5, b'cannot read XFile publisher records from origin', b'x')
+    failed_probe('empty', '', 5, b'origin has no XFile publisher records', b'r')
+    run('-C', repo, 'config', 'remote.origin.pushurl', 'ssh://canary.invalid/other')
+    try:
+        failed_probe('preflight', '', 4, b'Git origin preflight', b'')
+    finally:
+        run('-C', repo, 'config', '--unset', 'remote.origin.pushurl')
+    print('PASS bare clone retains origin authentication, empty-list and preflight diagnostics in TTY and noninteractive use')
+
     directory = repo / 'xfdoc'
     directory.mkdir()
     (directory / 'part.step').write_text('fixture')

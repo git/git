@@ -1,10 +1,23 @@
 #!/bin/sh
-# Install the pinned Git XFile dev.7 release for the invoking account.
+# Install the pinned dev.7 release or a committed local checkout for this account.
 set -eu
 umask 022
 
+source_mode=0
+case $#:${1-} in
+	0:) ;;
+	1:--from-source) source_mode=1 ;;
+	1:-h|1:--help)
+		printf '%s\n' 'Usage: /bin/sh git-xfile-install.sh [--from-source]' \
+			'Without options, install the pinned dev.7 release.' \
+			'--from-source builds the committed HEAD containing this script; tracked changes must be committed first.'
+		exit 0 ;;
+	*) echo 'Usage: /bin/sh git-xfile-install.sh [--from-source]' >&2; exit 2 ;;
+esac
+
 commit=5927b4957536bd370783218682cae81934f5e258
 checksum=77876c92a25339d37ec96e35dd09f9858f289af7f98261e01f4f509ad4599013
+release_prefix=dev7-5927b495
 expected='git xfile 1.4-dev.7'
 base=${HOME:?HOME is required}/.local/opt/git-xfile
 current=$base/current
@@ -20,6 +33,46 @@ case $platform in
 	Darwin|Linux) ;;
 	*) echo 'Use macOS, Linux, or the Windows .cmd launcher with WSL 2.' >&2; exit 2 ;;
 esac
+
+# A patch applied with git am is a new committed source version. Keep its
+# archive separate from the download path, and never include generated or
+# untracked files. Resolve paths before changing into the build directory.
+source_command() (
+	unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_EXEC_PATH \
+		GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE
+	GIT_NO_REPLACE_OBJECTS=1
+	export GIT_NO_REPLACE_OBJECTS
+	"$source_git" -C "$source_root" "$@"
+)
+if [ "$source_mode" -eq 1 ]; then
+	source_git=$(command -v git) || { echo '--from-source requires an existing Git command.' >&2; exit 2; }
+	case $source_git in
+		/*) ;;
+		*) source_git=$(pwd -P)/$source_git ;;
+	esac
+	case $0 in
+		/*) script_path=$0 ;;
+		*) script_path=$(pwd -P)/$0 ;;
+	esac
+	source_root=$(CDPATH= cd -P "$(dirname "$script_path")" && pwd -P)
+	if ! source_root=$(source_command rev-parse --show-toplevel 2>/dev/null) ||
+	   ! commit=$(source_command rev-parse --verify 'HEAD^{commit}' 2>/dev/null) ||
+	   ! source_command cat-file -e "$commit:Makefile" 2>/dev/null ||
+	   ! source_command cat-file -e "$commit:builtin/xfile.c" 2>/dev/null; then
+		echo '--from-source must run from the script in a committed Git XFile source checkout.' >&2
+		exit 2
+	fi
+	if ! source_status=$(source_command status --porcelain --untracked-files=no --ignore-submodules=none); then
+		echo 'Cannot check the source checkout; no installation was changed.' >&2
+		exit 2
+	fi
+	if [ -n "$source_status" ]; then
+		echo '--from-source requires a clean tracked worktree and index. Commit or save your changes, then retry. No files were changed.' >&2
+		exit 2
+	fi
+	release_prefix=dev7-source-$commit
+	printf 'Building committed local source %s; untracked files are excluded.\n' "$commit"
+fi
 
 # Git's build executes generated programs. Keep scratch on the installation
 # filesystem so a read-only or noexec system temp directory is harmless.
@@ -157,19 +210,26 @@ elif ! linux_tools_ready; then
 	linux_tools_ready || { echo 'The C toolchain or required libraries are still unavailable.' >&2; exit 1; }
 fi
 
-url="https://codeload.github.com/jeq430/git/tar.gz/$commit"
-curl -fLsS --retry 2 --connect-timeout 20 "$url" -o "$scratch/source.tar.gz"
-if command -v sha256sum >/dev/null 2>&1; then
-	got=$(sha256sum < "$scratch/source.tar.gz")
+if [ "$source_mode" -eq 1 ]; then
+	source_command archive --format=tar --output="$scratch/source.tar" "$commit"
+	src=$scratch/source
+	mkdir "$src"
+	tar -xf "$scratch/source.tar" -C "$src"
 else
-	got=$(shasum -a 256 < "$scratch/source.tar.gz")
+	url="https://codeload.github.com/jeq430/git/tar.gz/$commit"
+	curl -fLsS --retry 2 --connect-timeout 20 "$url" -o "$scratch/source.tar.gz"
+	if command -v sha256sum >/dev/null 2>&1; then
+		got=$(sha256sum < "$scratch/source.tar.gz")
+	else
+		got=$(shasum -a 256 < "$scratch/source.tar.gz")
+	fi
+	[ "${got%% *}" = "$checksum" ] || { echo 'Source archive SHA-256 does not match the tested dev.7 archive.' >&2; exit 1; }
+	tar -xzf "$scratch/source.tar.gz" -C "$scratch"
+	src=$scratch/git-$commit
 fi
-[ "${got%% *}" = "$checksum" ] || { echo 'Source archive SHA-256 does not match the tested dev.7 archive.' >&2; exit 1; }
-tar -xzf "$scratch/source.tar.gz" -C "$scratch"
-src=$scratch/git-$commit
 [ -f "$src/Makefile" ] || { echo 'Unexpected source layout.' >&2; exit 1; }
 
-release=$(mktemp -d "$base/releases/dev7-5927b495.XXXXXXXX")
+release=$(mktemp -d "$base/releases/$release_prefix.XXXXXXXX")
 set -- "prefix=$release" DEVELOPER=1 NO_RUST=YesPlease NO_GETTEXT=YesPlease "GIT_BUILT_FROM_COMMIT=$commit"
 # Retain a distribution-specific system configuration directory when the
 # original Git can report it. Account configuration and project files stay put.

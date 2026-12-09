@@ -51,7 +51,7 @@ then
 else
 	echo "SKIP native STUN fixture: run make all in the source checkout to build t/helper/test-tool"
 fi
-for t in pick_directories invitations link git_rendezvous automatic_link directed_file bulletin_security publisher_reconnect auto_init e2e publish_lock namespace routes peer_resume offline_cache delegate peer_profiles lan_discovery
+for t in pick_directories invitations link git_rendezvous publisher_startup automatic_link directed_file bulletin_security publisher_reconnect auto_init e2e publish_lock namespace routes peer_resume offline_cache delegate peer_profiles lan_discovery
 do
 	python3 "$here/tests/$t.py" "$candidate"
 done

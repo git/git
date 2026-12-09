@@ -16,6 +16,7 @@ struct publisher {
 	FILE *granted;
 	pid_t direct, reverse[XP_MAX_PEERS];
 	unsigned char peers[XP_MAX_PEERS][32];
+	unsigned char secret[32];
 };
 static volatile sig_atomic_t stopping;
 
@@ -87,13 +88,32 @@ static void reap_worker(pid_t *pid, int terminate)
 	pid_t result;
 	if (*pid <= 0)
 		return;
-	if (terminate)
-		kill(*pid, SIGTERM);
 	do {
-		result = waitpid(*pid, NULL, terminate ? 0 : WNOHANG);
+		result = waitpid(*pid, NULL, WNOHANG);
 	} while (result < 0 && errno == EINTR);
-	if (result != 0)
+	if (result != 0) {
 		*pid = 0;
+		return;
+	}
+	if (!terminate)
+		return;
+	kill(*pid, SIGTERM);
+	/* A newly forked worker can still inherit the supervisor's TERM
+	 * handler. Give it a short grace period, then guarantee its removal. */
+	for (unsigned int i = 0; i < 50; i++) {
+		do {
+			result = waitpid(*pid, NULL, WNOHANG);
+		} while (result < 0 && errno == EINTR);
+		if (result != 0) {
+			*pid = 0;
+			return;
+		}
+		sleep_millisec(10);
+	}
+	kill(*pid, SIGKILL);
+	while (waitpid(*pid, NULL, 0) < 0 && errno == EINTR)
+		;
+	*pid = 0;
 }
 
 static void reverse_worker(const struct xg_route *route, const unsigned char peer[32],
@@ -130,10 +150,13 @@ static void reverse_worker(const struct xg_route *route, const unsigned char pee
 		return;
 	pid = fork();
 	if (pid == 0) {
+		int rc;
 		worker_init(p);
 		close(p->listener);
-		_exit(xn_reverse_serve(p->ctx, &p->cfg, p->items, p->nr, route, peer,
-				       challenge, (uint64_t)time(NULL) + 180));
+		rc = xn_reverse_serve(p->ctx, &p->cfg, p->items, p->nr, route, peer,
+				      challenge, (uint64_t)time(NULL) + 180, p->secret);
+		xf_wipe(p->secret, sizeof(p->secret));
+		_exit(rc);
 	}
 	if (pid > 0) {
 		p->reverse[slot] = pid;
@@ -143,15 +166,49 @@ static void reverse_worker(const struct xg_route *route, const unsigned char pee
 
 static int start_direct(struct publisher *p, int ack)
 {
+	int ready[2], rc = 7;
+	int64_t deadline;
+	if (pipe(ready))
+		return 7;
+	if (fcntl(ready[0], F_SETFD, FD_CLOEXEC) || fcntl(ready[1], F_SETFD, FD_CLOEXEC)) {
+		close(ready[0]);
+		close(ready[1]);
+		return 7;
+	}
 	p->direct = fork();
 	if (p->direct == 0) {
+		close(ready[0]);
 		if (ack >= 0)
 			close(ack);
 		worker_init(p);
-		_exit(xn_serve(p->ctx, &p->cfg, p->items, p->nr, p->listener,
-			       allowed_key, p));
+		rc = xn_serve(p->ctx, &p->cfg, p->items, p->nr, p->listener,
+			      p->secret, ready[1], allowed_key, p);
+		xf_wipe(p->secret, sizeof(p->secret));
+		_exit(rc);
 	}
-	return p->direct < 0 ? 7 : 0;
+	close(ready[1]);
+	deadline = xp_monotonic_ms() + 10000;
+	while (p->direct > 0 && !stopping) {
+		struct pollfd pollfd = { .fd = ready[0], .events = POLLIN };
+		int64_t now = xp_monotonic_ms();
+		int available;
+		char state;
+		if (now < 0 || now >= deadline)
+			break;
+		available = poll(&pollfd, 1, (int)(deadline - now));
+		if (available < 0 && errno == EINTR)
+			continue;
+		if (available > 0 && (pollfd.revents & POLLIN) &&
+		    read_in_full(ready[0], &state, 1) == 1 && state == 'R')
+			rc = 0;
+		break;
+	}
+	close(ready[0]);
+	if (rc) {
+		error("XFile data worker failed to initialize; publication was not activated");
+		reap_worker(&p->direct, 1);
+	}
+	return rc;
 }
 
 static void stop_workers(struct publisher *p)
@@ -249,6 +306,7 @@ static int serve(struct publisher *p, struct xb_owner *owner, int state_fd, int 
 			if (!p->direct) {
 				if (xb_lease_expired(p->issued))
 					continue;
+				error("XFile data worker exited; withdrawing this publication");
 				rc = 7;
 				break;
 			}
@@ -296,8 +354,16 @@ int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	struct xg_route route;
 	int rc;
 	p.state_fd = state_fd;
-	if (pipe(p.life))
+	/* Unlock in the original process. macOS Security/CoreFoundation APIs
+	 * must not be called from the forked supervisor or its data workers. */
+	if (xp_load_secret(p.secret)) {
+		xf_wipe(p.secret, sizeof(p.secret));
+		return 4;
+	}
+	if (pipe(p.life)) {
+		xf_wipe(p.secret, sizeof(p.secret));
 		return 7;
+	}
 	p.granted = tmpfile();
 	if (!p.granted || fcntl(fileno(p.granted), F_SETFD, FD_CLOEXEC) ||
 	    fcntl(p.life[1], F_SETFD, FD_CLOEXEC) || fcntl(p.life[0], F_SETFD, FD_CLOEXEC)) {
@@ -336,7 +402,9 @@ int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 				if (setsid() < 0 || !freopen("/dev/null", "r", stdin) ||
 				    !freopen("/dev/null", "w", stdout) || !freopen("/dev/null", "w", stderr))
 					_exit(7);
-				_exit(serve(&p, owner, state_fd, ack[1], on_ready, data));
+				rc = serve(&p, owner, state_fd, ack[1], on_ready, data);
+				xf_wipe(p.secret, sizeof(p.secret));
+				_exit(rc);
 			}
 			close(ack[1]);
 			if (child < 0) {
@@ -351,6 +419,7 @@ int xg_publish_service(const struct xv_ctx *ctx, const struct xh_config *cfg,
 					while (waitpid(child, NULL, 0) < 0 && errno == EINTR)
 						;
 					xb_stop(owner);
+					error("XFile publisher did not become ready; retry git xfile link --foreground for diagnostics");
 				} else {
 					xb_forget(owner);
 				}
@@ -370,6 +439,7 @@ done:
 	if (p.life[1] >= 0)
 		close(p.life[1]);
 	xf_wipe(&p.cfg, sizeof(p.cfg));
+	xf_wipe(p.secret, sizeof(p.secret));
 	return rc;
 #else
 	return error("XFile Git rendezvous requires POSIX threads");

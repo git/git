@@ -751,7 +751,7 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 		     const struct xv_item *offers, size_t count, int listener,
 		     int (*allowed)(void *, const unsigned char[32]), void *allow_arg,
 		     const struct xg_route *route, const unsigned char challenge[16],
-		     uint64_t until)
+		     uint64_t until, const unsigned char secret[32], int ready_fd)
 {
 	unsigned char sk[32], pk[32];
 	struct xp_profile p = { .link = cfg };
@@ -763,10 +763,32 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 #endif
 	};
 	int prefer_wan = 0, claimed = 0, rc = 0;
-	if (!cfg->git_routes || (count && !offers) || count > XV_PAIR_MAX || xp_load_secret(sk))
+	if (!cfg->git_routes || (count && !offers) || count > XV_PAIR_MAX || !secret)
 		return 4;
+	/* These workers run after fork. In particular, calling the macOS
+	 * Keychain here can abort before the first connection is accepted. */
+	memcpy(sk, secret, sizeof(sk));
 	memcpy(p.workspace, cfg->workspace, sizeof(p.workspace));
 	xf_public(pk, sk);
+	if (ready_fd >= 0) {
+		int accepting = 0;
+		socklen_t len = sizeof(accepting);
+		ssize_t written;
+		if (route || getsockopt(listener, SOL_SOCKET, SO_ACCEPTCONN, &accepting, &len) ||
+		    !accepting) {
+			close(ready_fd);
+			xf_wipe(sk, sizeof(sk));
+			return 7;
+		}
+		do {
+			written = write(ready_fd, "R", 1);
+		} while (written < 0 && errno == EINTR);
+		close(ready_fd);
+		if (written != 1) {
+			xf_wipe(sk, sizeof(sk));
+			return 7;
+		}
+	}
 	for (;;) {
 		int fd;
 		if (route) {
@@ -844,20 +866,22 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 
 int xn_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	     const struct xv_item *offers, size_t count, int listener,
+	     const unsigned char secret[32], int ready_fd,
 	     int (*allowed)(void *, const unsigned char[32]), void *arg)
 {
-	return git_serve(ctx, cfg, offers, count, listener, allowed, arg, NULL, NULL, 0);
+	return git_serve(ctx, cfg, offers, count, listener, allowed, arg, NULL, NULL, 0,
+			 secret, ready_fd);
 }
 
 int xn_reverse_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 		     const struct xv_item *offers, size_t count, const struct xg_route *route,
 		     const unsigned char recipient[32], const unsigned char challenge[16],
-		     uint64_t until)
+		     uint64_t until, const unsigned char secret[32])
 {
 	unsigned char peer[32];
 	memcpy(peer, recipient, sizeof(peer));
 	return git_serve(ctx, cfg, offers, count, -1, reverse_recipient, peer,
-			 route, challenge, until);
+			 route, challenge, until, secret, -1);
 }
 
 int xp_service(const struct xv_ctx *ctx, int argc, const char **argv)

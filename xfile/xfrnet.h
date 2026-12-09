@@ -15,11 +15,15 @@ int xn_open(struct xg_route *route, const char *stun);
 int xn_listen_like(struct xg_route *route, const struct xg_route *observation);
 int xn_socket_options(int);
 int xn_dial(const char *address, uint16_t port);
+/* The launcher unlocks the identity before forking. A worker must not call
+ * an OS key store after fork; ready_fd acknowledges its initialized listener. */
 int xn_serve(const struct xv_ctx *, const struct xh_config *, const struct xv_item *,
-	     size_t, int listener, int (*allowed)(void *, const unsigned char[32]), void *);
+	     size_t, int listener, const unsigned char secret[32], int ready_fd,
+	     int (*allowed)(void *, const unsigned char[32]), void *);
 int xn_reverse_serve(const struct xv_ctx *, const struct xh_config *, const struct xv_item *,
 		     size_t, const struct xg_route *, const unsigned char recipient[32],
-		     const unsigned char challenge[16], uint64_t until_epoch);
+		     const unsigned char challenge[16], uint64_t until_epoch,
+		     const unsigned char secret[32]);
 int xn_reverse_offer(int fd, const unsigned char token[32], const unsigned char publisher[32],
 		     const unsigned char recipient[32], const unsigned char challenge[16],
 		     int64_t deadline);

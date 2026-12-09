@@ -173,6 +173,17 @@ def scenario(git, base):
         assert json.loads(cli('B', '-C', target, 'xfile', 'list', '--json'))[0]['state'] == 'ready'
         assert not cli('B', '-C', target, 'ls-files', '--', 'xfdoc')
         cli('B', '-C', target, 'check-ignore', 'xfdoc/part.step')
+
+        # A traditional paired source need not publish Git-origin offers.
+        # A TTY directory selection must still reach that existing source.
+        assert not cli('B', '-C', target, 'ls-remote', 'origin', 'refs/xfile/v6/offers/*')
+        received.unlink()
+        received.parent.rmdir()
+        with term('B', [git, '-C', target, 'xfile', 'clone', '--dir=xfdoc']) as receiver:
+            receiver.finish()
+        assert received.read_bytes() == (source / 'xfdoc/part.step').read_bytes()
+        assert not cli('B', '-C', target, 'ls-files', '--', 'xfdoc')
+        print('PASS paired TTY clone --dir with no Git-origin offers: restored file and Git isolation')
     print('PASS ordinary git clone: two concurrent invitations, source selection, mutual verification, scoped grant, SHA-256 and Git isolation')
 
     third, fourth = base / 'third', base / 'fourth'

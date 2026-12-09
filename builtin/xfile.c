@@ -683,8 +683,18 @@ out:
 
 /* Probe without opening the vault, allocating an identity, or importing a
  * profile. Plain git clone gets this far only in an interactive terminal. */
+struct origin_discovery {
+	int queried, result;
+};
+
+static void report_discovery_error(void)
+{
+	error("cannot read XFile publisher records from origin; check this checkout's origin configuration, network and noninteractive Git credentials");
+}
+
 static int select_source(const struct options *o, const unsigned char origin[32],
-			 int paired, char endpoint[XP_ENDPOINT], char advertised[XP_ALIAS], int *proceed)
+			 int paired, const struct origin_discovery *discovery,
+			 char endpoint[XP_ENDPOINT], char advertised[XP_ALIAS], int *proceed)
 {
 	struct xi_candidate hosts[XI_MAX];
 	size_t i, displayed = 0, index[XI_MAX], found;
@@ -708,6 +718,14 @@ static int select_source(const struct options *o, const unsigned char origin[32]
 	if (!displayed) {
 		*proceed = paired;
 		if (!paired && !o->after_clone) {
+			if (discovery->queried) {
+				if (discovery->result) {
+					report_discovery_error();
+					return discovery->result;
+				}
+				error("origin has no XFile publisher records and no local invitation was found; run git xfile link on the publishing device for this same origin and keep it online");
+				return 5;
+			}
 			fputs("No matching XFile invitation. Start git xfile invite on the publisher, or use --connect.\n", stderr);
 			return 5;
 		}
@@ -1075,6 +1093,7 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 	char endpoint[XP_ENDPOINT] = { 0 };
 	unsigned char origin[32];
 	struct pairing pair = { .repo = repo, .ctx = &ctx };
+	struct origin_discovery discovery = { 0 };
 	struct xh_config hub = { 0 }, git_cfg = { .git_routes = 1 };
 	const struct xh_config *active;
 	int coordinator = 0, enrolled = 0;
@@ -1140,16 +1159,21 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 			size_t nr = 0;
 			struct xg_ref records[XP_MAX_PEERS];
 			int bound = !local_record(repo, "xfile-git-binding", 0, NULL, stored);
+			int paired = !xp_check_root(git_cfg.git_root);
 			/* A user opening the interactive picker may be upgrading a
 			 * paired checkout. Its old profile must not hide Git offers.
 			 * Keep offline, noninteractive paired retrieval on its original path. */
-			if (o.all || bound || can_prompt() || xp_check_root(git_cfg.git_root)) {
+			if (o.all || bound || can_prompt() || !paired) {
 				rc = xg_list(&r, "refs/xfile/v6/offers/", records, ARRAY_SIZE(records), &nr);
-				if (rc && (o.file || o.all || bound))
+				discovery.queried = 1;
+				discovery.result = rc;
+				if (rc && ((o.dir && !paired) || o.file || o.all || bound || !can_prompt())) {
+					report_discovery_error();
 					goto out;
+				}
 				git_link = !rc && nr;
-				if (!git_link && (o.file || o.all || bound)) {
-					error("no XFile publisher on origin; run git xfile link on the source");
+				if (!git_link && ((o.dir && !paired) || o.file || o.all || bound || !can_prompt())) {
+					error("origin has no XFile publisher records; run git xfile link on the source and keep it online");
 					rc = 5;
 					goto out;
 				}
@@ -1204,7 +1228,7 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 			proceed = 1;
 			rc = 0;
 		} else if (!rc)
-			rc = select_source(&o, origin, paired, endpoint, pair.advertised, &proceed);
+			rc = select_source(&o, origin, paired, &discovery, endpoint, pair.advertised, &proceed);
 		if (rc || !proceed)
 			return report_result(rc);
 	}
