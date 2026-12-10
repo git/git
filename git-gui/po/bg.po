@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: git-gui master\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-06-02 19:13+0200\n"
+"POT-Creation-Date: 2026-06-23 19:48+0200\n"
 "PO-Revision-Date: 2026-06-14 22:57+0200\n"
 "Last-Translator: Alexander Shopov <ash@kambanaria.org>\n"
 "Language-Team: Bulgarian <dict@fsa-bg.org>\n"
@@ -328,10 +328,10 @@ msgid "Current Branch:"
 msgstr "Текущ клон:"
 
 msgid "Unstaged Changes"
-msgstr "Промени извън индекса"
+msgstr "Промѐни извън индекса"
 
 msgid "Staged Changes (Will Commit)"
-msgstr "Промени в индекса (за подаване)"
+msgstr "Промѐни в индекса (за подаване)"
 
 msgid "Stage Changed"
 msgstr "Добавяне към индекса"
@@ -412,7 +412,7 @@ msgid "Visualize Current Branch History In The Submodule"
 msgstr "Визуализация на историята на текущия клон в историята за подмодула"
 
 msgid "Visualize All Branch History In The Submodule"
-msgstr "Визуализация на историята на всички клони в историята за подмодула"
+msgstr "Визуализация на историята на всички кло̀ни в историята за подмодула"
 
 msgid "Start git gui In The Submodule"
 msgstr "Стартиране на „git gui“ за подмодула"
@@ -614,7 +614,7 @@ msgid "Delete Local Branch"
 msgstr "Изтриване на локален клон"
 
 msgid "Local Branches"
-msgstr "Локални клони"
+msgstr "Локални кло̀ни"
 
 msgid "Delete Only If Merged Into"
 msgstr "Изтриване, само ако промѐните са слети и другаде"
@@ -624,14 +624,14 @@ msgstr "Винаги (без проверка за сливане)"
 
 #, tcl-format
 msgid "The following branches are not completely merged into %s:"
-msgstr "Не всички промѐни в клоните са слети в „%s“:"
+msgstr "Не всички промѐни в кло̀ните са слети в „%s“:"
 
 msgid ""
 "Recovering deleted branches is difficult.\n"
 "\n"
 "Delete the selected branches?"
 msgstr ""
-"Възстановяването на изтрити клони може да е трудно.\n"
+"Възстановяването на изтрити кло̀ни може да е трудно.\n"
 "\n"
 "Сигурни ли сте, че искате да триете?"
 
@@ -644,7 +644,7 @@ msgid ""
 "Failed to delete branches:\n"
 "%s"
 msgstr ""
-"Неуспешно триене на клони:\n"
+"Неуспешно триене на кло̀ни:\n"
 "%s"
 
 #, tcl-format
@@ -1719,7 +1719,7 @@ msgid "Commit Message Text Width"
 msgstr "Широчина на текста на съобщението при подаване"
 
 msgid "New Branch Name Template"
-msgstr "Шаблон за името на новите клони"
+msgstr "Шаблон за името на новите кло̀ни"
 
 msgid "Default File Contents Encoding"
 msgstr "Кодиране на файловете"
@@ -1834,7 +1834,7 @@ msgid "Arbitrary Location:"
 msgstr "Произволно местоположение:"
 
 msgid "Branches"
-msgstr "Клони"
+msgstr "Кло̀ни"
 
 msgid "Delete Only If"
 msgstr "Изтриване, само ако"
@@ -1851,7 +1851,7 @@ msgid ""
 "\n"
 " - %s"
 msgstr ""
-"Следните клони не са слети напълно в „%s“:\n"
+"Следните кло̀ни не са слети напълно в „%s“:\n"
 "\n"
 " ● %s"
 
@@ -1868,7 +1868,7 @@ msgstr "Изберете поне един клон за изтриване."
 
 #, tcl-format
 msgid "Deleting branches from %s"
-msgstr "Изтриване на клони от „%s“"
+msgstr "Изтриване на кло̀ни от „%s“"
 
 msgid "No repository selected."
 msgstr "Не е избрано хранилище."
@@ -2104,11 +2104,11 @@ msgstr "Доставяне на промѐните от „%s“"
 
 #, tcl-format
 msgid "remote prune %s"
-msgstr "окастряне на следящите клони към „%s“"
+msgstr "окастряне на следящите кло̀ни към „%s“"
 
 #, tcl-format
 msgid "Pruning tracking branches deleted from %s"
-msgstr "Окастряне на следящите клони на изтритите клони от „%s“"
+msgstr "Окастряне на следящите кло̀ни на изтритите кло̀ни от „%s“"
 
 msgid "fetch all remotes"
 msgstr "доставяне от всички отдалечени"
@@ -2121,7 +2121,7 @@ msgstr "окастряне на следящите изтрити"
 
 msgid "Pruning tracking branches deleted from all remotes"
 msgstr ""
-"Окастряне на следящите клони на изтритите клони от всички отдалечени "
+"Окастряне на следящите кло̀ни на изтритите кло̀ни от всички отдалечени "
 "хранилища"
 
 #, tcl-format
@@ -2137,10 +2137,10 @@ msgid "Pushing %s %s to %s"
 msgstr "Изтласкване на %s „%s“ към „%s“"
 
 msgid "Push Branches"
-msgstr "Клони за изтласкване"
+msgstr "Кло̀ни за изтласкване"
 
 msgid "Source Branches"
-msgstr "Клони-източници"
+msgstr "Кло̀ни-източници"
 
 msgid "Destination Repository"
 msgstr "Целево хранилище"
