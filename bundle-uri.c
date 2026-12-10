@@ -412,9 +412,10 @@ static int unbundle_from_file(struct repository *r, const char *file)
 		.flags = VERIFY_BUNDLE_QUIET,
 	};
 
-	/* NEEDSWORK: we currently ignore configured `fsck_msg_types`. */
-	if (fetch_pack_fsck_objects(r, &fsck_msg_types))
+	if (fetch_pack_fsck_objects(r, &fsck_msg_types)) {
 		opts.flags |= VERIFY_BUNDLE_FSCK;
+		opts.fsck_msg_types = fsck_msg_types.buf;
+	}
 
 	bundle_fd = read_bundle_header(file, &header);
 	if (bundle_fd < 0) {
