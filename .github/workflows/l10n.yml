@@ -1,6 +1,17 @@
 name: git-l10n
 
+# Use pull_request_target to post localization check reports on PRs from
+# forks. The check job only reads the PR's Git objects in a bare repository,
+# without checking out a working tree or executing code from the PR.
+# Only the comment job has pull-requests: write permission.
+#
+# GitHub's default Actions event policy can block pull_request_target for
+# public repositories. If blocked, allow the event in the policy that
+# applies to this repository to enable PR checks and report comments.
+# https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target
 on: [push, pull_request_target]
+
+permissions: {}
 
 defaults:
   run:
@@ -13,13 +24,15 @@ concurrency:
 
 jobs:
   git-po-helper:
+    name: Check localization commits
     if: >-
       endsWith(github.repository, '/git-po') ||
       contains(github.head_ref, 'l10n') ||
       contains(github.ref, 'l10n')
     runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
+    outputs:
+      report-artifact-id: ${{ steps.upload-report.outputs.artifact-id }}
+      report-artifact-name: ${{ steps.check-commits.outputs.report-artifact-name }}
     steps:
       - name: Setup base and head objects
         id: setup-tips
@@ -132,15 +145,41 @@ jobs:
               fi
             } >"$RUNNER_TEMP/l10n-comment.md"
             echo 'report=true' >>"$GITHUB_OUTPUT"
+            printf 'report-artifact-name=l10n-report-%s-%s\n' \
+              "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >>"$GITHUB_OUTPUT"
           fi
           exit "$exit_code"
-      - name: Create PR comment for this check attempt
-        uses: mshick/add-pr-comment@v3
+      - name: Upload PR check report
+        id: upload-report
+        uses: actions/upload-artifact@v7
         if: >-
           !cancelled() &&
           github.event_name == 'pull_request_target' &&
           steps.check-commits.outputs.report == 'true'
         with:
+          name: ${{ steps.check-commits.outputs.report-artifact-name }}
+          path: ${{ runner.temp }}/l10n-comment.md
+          if-no-files-found: error
+
+  comment:
+    name: Post localization report
+    needs: git-po-helper
+    if: >-
+      !cancelled() &&
+      github.event_name == 'pull_request_target' &&
+      needs.git-po-helper.outputs.report-artifact-id != ''
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write # Publish the report on the pull request.
+    steps:
+      - name: Download PR check report
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.git-po-helper.outputs.report-artifact-id }}
+          path: ${{ runner.temp }}/l10n-report
+      - name: Create PR comment for this check attempt
+        uses: mshick/add-pr-comment@v3
+        with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           message-id: l10n-${{ github.run_id }}-${{ github.run_attempt }}
-          message-path: ${{ runner.temp }}/l10n-comment.md
+          message-path: ${{ runner.temp }}/l10n-report/l10n-comment.md
