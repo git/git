@@ -175,9 +175,25 @@ test_expect_success 'remove worktree with untracked file' '
 	test_must_fail git worktree remove destination
 '
 
+test_expect_success 'remove --dry-run refuses worktree with untracked file' '
+	test_must_fail git worktree remove --dry-run destination 2>err &&
+	echo "fatal: ${SQ}destination${SQ} contains modified or untracked files, use --force to delete it" >expect &&
+	test_cmp expect err &&
+	test_path_is_dir destination
+'
+
 test_expect_success 'force remove worktree with untracked file' '
 	git worktree remove --force destination &&
 	test_path_is_missing destination
+'
+
+test_expect_success 'remove --dry-run keeps a clean worktree' '
+	git worktree add --detach dry &&
+	test_when_finished "git worktree remove dry" &&
+	git worktree remove --dry-run dry >out 2>&1 &&
+	test_must_be_empty out &&
+	test_path_is_dir dry &&
+	test_path_is_dir .git/worktrees/dry
 '
 
 test_expect_success 'remove missing worktree' '

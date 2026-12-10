@@ -41,7 +41,7 @@
 #define BUILTIN_WORKTREE_PRUNE_USAGE \
 	N_("git worktree prune [-n] [-v] [--expire <expire>]")
 #define BUILTIN_WORKTREE_REMOVE_USAGE \
-	N_("git worktree remove [-f] <worktree>")
+	N_("git worktree remove [-f] [-n] <worktree>")
 #define BUILTIN_WORKTREE_REPAIR_USAGE \
 	N_("git worktree repair [<path>...]")
 #define BUILTIN_WORKTREE_UNLOCK_USAGE \
@@ -1428,10 +1428,13 @@ static int remove_worktree(int ac, const char **av, const char *prefix,
 			   struct repository *repo UNUSED)
 {
 	int force = 0;
+	int dry_run = 0;
 	struct option options[] = {
 		OPT__FORCE(&force,
 			 N_("force removal even if worktree is dirty or locked"),
 			 PARSE_OPT_NOCOMPLETE),
+		OPT__DRY_RUN(&dry_run,
+			     N_("only check whether the worktree can be removed")),
 		OPT_END()
 	};
 	struct worktree **worktrees, *wt;
@@ -1462,18 +1465,19 @@ static int remove_worktree(int ac, const char **av, const char *prefix,
 		    errmsg.buf);
 	strbuf_release(&errmsg);
 
-	if (file_exists(wt->path)) {
-		if (!force)
-			check_clean_worktree(wt, av[0]);
+	if (file_exists(wt->path) && !force)
+		check_clean_worktree(wt, av[0]);
 
-		ret |= delete_git_work_tree(wt);
+	if (!dry_run) {
+		if (file_exists(wt->path))
+			ret |= delete_git_work_tree(wt);
+		/*
+		 * continue on even if ret is non-zero, there's no going back
+		 * from here.
+		 */
+		ret |= delete_git_dir(wt->id);
+		delete_worktrees_dir_if_empty();
 	}
-	/*
-	 * continue on even if ret is non-zero, there's no going back
-	 * from here.
-	 */
-	ret |= delete_git_dir(wt->id);
-	delete_worktrees_dir_if_empty();
 
 	free_worktrees(worktrees);
 	return ret;

@@ -15,7 +15,7 @@ git worktree list [-v | --porcelain [-z]]
 git worktree lock [--reason <string>] <worktree>
 git worktree move <worktree> <new-path>
 git worktree prune [-n] [-v] [--expire <expire>]
-git worktree remove [-f] <worktree>
+git worktree remove [-f] [-n] <worktree>
 git worktree repair [<path>...]
 git worktree unlock <worktree>
 
@@ -250,7 +250,8 @@ mismatch, even if the links are correct.
 `-n`::
 `--dry-run`::
 	With `prune`, do not remove anything; just report what it would
-	remove.
+	remove. With `remove`, report an error if the worktree cannot be
+	removed, but do not remove it.
 
 `--orphan`::
 	With `add`, make the new worktree and index empty, associating
