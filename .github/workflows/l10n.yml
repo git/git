@@ -26,9 +26,10 @@ jobs:
   git-po-helper:
     name: Check localization commits
     if: >-
-      endsWith(github.repository, '/git-po') ||
-      contains(github.head_ref, 'l10n') ||
-      contains(github.ref, 'l10n')
+      !(github.event_name == 'push' && github.event.deleted) &&
+      (endsWith(github.repository, '/git-po') ||
+       contains(github.head_ref, 'l10n') ||
+       contains(github.ref, 'l10n'))
     runs-on: ubuntu-latest
     outputs:
       report-artifact-id: ${{ steps.upload-report.outputs.artifact-id }}
