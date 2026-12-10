@@ -181,8 +181,29 @@ jobs:
           artifact-ids: ${{ needs.git-po-helper.outputs.report-artifact-id }}
           path: ${{ runner.temp }}/l10n-report
       - name: Create PR comment for this check attempt
-        uses: mshick/add-pr-comment@v3
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          message-id: l10n-${{ github.run_id }}-${{ github.run_attempt }}
-          message-path: ${{ runner.temp }}/l10n-report/l10n-comment.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPORT_ARTIFACT_NAME: ${{ needs.git-po-helper.outputs.report-artifact-name }}
+        run: |
+          report="$RUNNER_TEMP/l10n-report/l10n-comment.md"
+          # GitHub limits PR comments to 65,536 characters.
+          if test "$(LC_ALL=C.UTF-8 wc -m <"$report")" -gt 65536
+          then
+            preview="$RUNNER_TEMP/l10n-comment-preview.md"
+            {
+              # Read characters rather than bytes to keep UTF-8 intact.
+              perl -e '
+                open my $report, "<:encoding(UTF-8)", $ARGV[0] or die "$ARGV[0]: $!";
+                binmode STDOUT, ":encoding(UTF-8)" or die "stdout: $!";
+                defined read($report, my $preview, 60_000) or die "$ARGV[0]: $!";
+                print $preview;
+              ' "$report"
+              printf '\n\n</details>\n\n'
+              printf 'Diagnostics truncated. The full report is in the \140%s\140 artifact on the workflow run.\n' \
+                "$REPORT_ARTIFACT_NAME"
+            } >"$preview"
+            report="$preview"
+          fi
+          gh pr comment "$PR_NUMBER" --body-file "$report"
