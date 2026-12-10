@@ -92,29 +92,17 @@ static int rename_entry_cmp(const void *cmp_data UNUSED,
 	return e1->cookie != e2->cookie;
 }
 
-/*
- * Register an inotify watch, add watch descriptor to path mapping
- * and the reverse mapping.
- */
-static int add_watch(const char *path, struct fsm_listen_data *data)
-{
-	const char *interned = strintern(path);
-	struct watch_entry *w1, *w2;
+/* All events but reads and opens, and only for directories. */
+#define WATCH_MASK \
+	((IN_ALL_EVENTS | IN_ONLYDIR) ^ IN_ACCESS ^ IN_CLOSE ^ IN_OPEN)
 
-	/* add the inotify watch, don't allow watches to be modified */
-	int wd = inotify_add_watch(data->fd_inotify, interned,
-				   (IN_ALL_EVENTS | IN_ONLYDIR | IN_MASK_CREATE)
-				    ^ IN_ACCESS ^ IN_CLOSE ^ IN_OPEN);
-	if (wd < 0) {
-		if (errno == ENOENT || errno == ENOTDIR)
-			return 0; /* directory was deleted or is not a directory */
-		if (errno == EEXIST)
-			return 0; /* watch already exists, no action needed */
-		if (errno == ENOSPC)
-			return error(_("inotify watch limit reached; "
-				       "increase fs.inotify.max_user_watches"));
-		return error_errno(_("inotify_add_watch('%s') failed"), interned);
-	}
+/*
+ * Add watch descriptor to path mapping and the reverse mapping.
+ */
+static void record_watch(int wd, const char *interned,
+			 struct fsm_listen_data *data)
+{
+	struct watch_entry *w1, *w2;
 
 	/* add watch descriptor -> directory mapping */
 	CALLOC_ARRAY(w1, 1);
@@ -129,7 +117,81 @@ static int add_watch(const char *path, struct fsm_listen_data *data)
 	w2->dir = interned;
 	hashmap_entry_init(&w2->ent, strhash(w2->dir));
 	hashmap_add(&data->revwatches, &w2->ent);
+}
 
+/*
+ * The directory is already watched, for example because it is below a
+ * directory that was renamed: a watch follows the directory, not its
+ * path, so we still know it by the path it had before the rename.
+ * Record its new path.
+ */
+static int update_watch_path(const char *interned,
+			     struct fsm_listen_data *data)
+{
+	struct watch_entry k, *w1, *w2;
+
+	/*
+	 * Without IN_MASK_CREATE, this returns the existing watch. It also
+	 * replaces the event mask of that watch, which is harmless, as it
+	 * is the same WATCH_MASK.
+	 */
+	int wd = inotify_add_watch(data->fd_inotify, interned, WATCH_MASK);
+	if (wd < 0) {
+		if (errno == ENOENT || errno == ENOTDIR)
+			return 0; /* deleted, or not a directory */
+		return error_errno(_("inotify_add_watch('%s') failed"),
+				   interned);
+	}
+
+	k.wd = wd;
+	hashmap_entry_init(&k.ent, memhash(&k.wd, sizeof(int)));
+	w1 = hashmap_get_entry(&data->watches, &k, ent, NULL);
+	if (!w1) {
+		/* the old watch went away in the meantime */
+		record_watch(wd, interned, data);
+		return 0;
+	}
+	if (w1->dir == interned)
+		return 0; /* already known under this path */
+
+	k.dir = w1->dir;
+	hashmap_entry_init(&k.ent, strhash(k.dir));
+	w2 = hashmap_remove_entry(&data->revwatches, &k, ent, &wd);
+	if (!w2)
+		BUG("no reverse watch for '%s'", w1->dir);
+
+	trace_printf_key(&trace_fsmonitor, "watch for '%s' is now '%s'",
+			 w1->dir, interned);
+	w1->dir = interned;
+	w2->dir = interned;
+	hashmap_entry_init(&w2->ent, strhash(w2->dir));
+	hashmap_add(&data->revwatches, &w2->ent);
+	return 0;
+}
+
+/*
+ * Register an inotify watch, add watch descriptor to path mapping
+ * and the reverse mapping.
+ */
+static int add_watch(const char *path, struct fsm_listen_data *data)
+{
+	const char *interned = strintern(path);
+
+	/* add the inotify watch, don't allow watches to be modified */
+	int wd = inotify_add_watch(data->fd_inotify, interned,
+				   WATCH_MASK | IN_MASK_CREATE);
+	if (wd < 0) {
+		if (errno == ENOENT || errno == ENOTDIR)
+			return 0; /* directory was deleted or is not a directory */
+		if (errno == EEXIST)
+			return update_watch_path(interned, data);
+		if (errno == ENOSPC)
+			return error(_("inotify watch limit reached; "
+				       "increase fs.inotify.max_user_watches"));
+		return error_errno(_("inotify_add_watch('%s') failed"), interned);
+	}
+
+	record_watch(wd, interned, data);
 	return 0;
 }
 
