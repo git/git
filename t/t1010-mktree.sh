@@ -117,4 +117,21 @@ test_expect_success PIPE 'mktree --batch survives a concurrent repack retiring a
 	)
 '
 
+test_expect_success 'mktree syncs the tree' '
+	test_when_finished "rm -f input before.txt after.txt" &&
+	blob=$(echo sync | git hash-object -w --stdin) &&
+	printf "100644 blob %s\tbefore\n" "$blob" >input &&
+	GIT_TRACE2_EVENT="$(pwd)/before.txt" \
+	GIT_TEST_FSYNC=true \
+		git -c core.fsync=none -c core.fsyncMethod=fsync \
+		mktree <input &&
+	printf "100644 blob %s\tafter\n" "$blob" >input &&
+	GIT_TRACE2_EVENT="$(pwd)/after.txt" \
+	GIT_TEST_FSYNC=true \
+		git -c core.fsync=loose-object -c core.fsyncMethod=fsync \
+		mktree <input &&
+	test_grep ! hardware-flush before.txt &&
+	test_grep "\"name\":\"hardware-flush\",\"count\":[1-9][0-9]*}" after.txt
+'
+
 test_done
