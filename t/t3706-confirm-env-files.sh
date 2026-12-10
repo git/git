@@ -71,7 +71,7 @@ test_expect_success 'initial commit examines a staged tree regardless of its ori
 		test_grep ! private-value err &&
 		test_must_fail git rev-parse --verify HEAD &&
 		tree=$(git write-tree) &&
-		test_must_fail git commit-tree -m root "$tree" &&
+		git commit-tree -m root "$tree" &&
 		approve commit -m root &&
 		git add .env &&
 		test_must_fail git commit --amend --no-edit
@@ -110,9 +110,7 @@ test_expect_success 'commit checks a tree loaded directly into the index' '
 		git read-tree "$tree" &&
 		test_must_fail git commit -m imported 2>err &&
 		test_grep "Are you sure you want to commit" err &&
-		test_must_fail git rev-parse --verify HEAD:.env &&
-		test_must_fail git commit-tree -p HEAD -m imported "$tree" &&
-		git commit-tree -p HEAD -m identical HEAD^{tree}
+		test_must_fail git rev-parse --verify HEAD:.env
 	)
 '
 

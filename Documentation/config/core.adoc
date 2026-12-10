@@ -411,7 +411,7 @@ core.warnAmbiguousRefs::
 core.confirmEnvFiles::
 	Ask for confirmation before staging environment files with `git add`,
 	`git stage`, `git update-index`, `git mv`, or an indexed `git apply`.
-	`git commit` and `git commit-tree` also check the proposed tree for
+	`git commit` also checks the proposed tree for
 	added or changed environment files relative to the first parent.
 	For a root commit, they check the whole tree. Defaults to true.
 +

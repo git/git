@@ -6,7 +6,6 @@
 #define USE_THE_REPOSITORY_VARIABLE
 #include "builtin.h"
 #include "config.h"
-#include "env-file.h"
 #include "environment.h"
 #include "gettext.h"
 #include "hex.h"
@@ -145,7 +144,6 @@ int cmd_commit_tree(int argc,
 			die_errno(_("git commit-tree: failed to read"));
 	}
 
-	confirm_env_commit(the_repository, &tree_oid, parents ? parents->item : NULL);
 	if (commit_tree(buffer.buf, buffer.len, &tree_oid, parents, &commit_oid,
 			NULL, sign_commit)) {
 		ret = 1;
