@@ -1056,7 +1056,8 @@ static int get_pack(struct fetch_pack_args *args,
 			 * checks both broken objects and links, but we only
 			 * want to check for broken objects.
 			 */
-			strvec_push(&cmd.args, "--fsck-objects");
+			strvec_pushf(&cmd.args, "--fsck-objects%s",
+				     fsck_msg_types.buf);
 		else
 			strvec_pushf(&cmd.args, "--strict%s",
 				     fsck_msg_types.buf);
