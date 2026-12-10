@@ -1965,12 +1965,12 @@ int fetch_pack_fsck_config(const char *var, const char *value,
 }
 
 static int fetch_pack_config_cb(const char *var, const char *value,
-				const struct config_context *ctx, void *cb)
+				const struct config_context *ctx UNUSED,
+				void *cb UNUSED)
 {
 	int ret = fetch_pack_fsck_config(var, value, &fsck_msg_types);
 	if (ret > 0)
-		return git_default_config(var, value, ctx, cb);
-
+		return 0;
 	return ret;
 }
 
@@ -1984,8 +1984,6 @@ static void fetch_pack_setup(void)
 	repo_config_get_int(the_repository, "fetch.unpacklimit", &fetch_unpack_limit);
 	repo_config_get_int(the_repository, "transfer.unpacklimit", &transfer_unpack_limit);
 	repo_config_get_bool(the_repository, "repack.usedeltabaseoffset", &prefer_ofs_delta);
-	repo_config_get_bool(the_repository, "fetch.fsckobjects", &fetch_fsck_objects);
-	repo_config_get_bool(the_repository, "transfer.fsckobjects", &transfer_fsck_objects);
 	if (!uri_protocols.nr) {
 		char *str;
 
@@ -1995,7 +1993,7 @@ static void fetch_pack_setup(void)
 		}
 	}
 
-	repo_config(the_repository, fetch_pack_config_cb, NULL);
+	repo_config(the_repository, git_default_config, NULL);
 
 	if (0 <= fetch_unpack_limit)
 		unpack_limit = fetch_unpack_limit;
@@ -2136,7 +2134,12 @@ static const struct object_id *iterate_ref_map(void *cb_data)
 
 int fetch_pack_fsck_objects(void)
 {
-	fetch_pack_setup();
+	strbuf_reset(&fsck_msg_types);
+
+	repo_config_get_bool(the_repository, "fetch.fsckobjects", &fetch_fsck_objects);
+	repo_config_get_bool(the_repository, "transfer.fsckobjects", &transfer_fsck_objects);
+	repo_config(the_repository, fetch_pack_config_cb, NULL);
+
 	if (fetch_fsck_objects >= 0)
 		return fetch_fsck_objects;
 	if (transfer_fsck_objects >= 0)
