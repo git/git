@@ -1974,8 +1974,13 @@ static int fetch_pack_config_cb(const char *var, const char *value,
 	return ret;
 }
 
-static void fetch_pack_config(void)
+static void fetch_pack_setup(void)
 {
+	static int did_setup;
+
+	if (did_setup)
+		return;
+
 	repo_config_get_int(the_repository, "fetch.unpacklimit", &fetch_unpack_limit);
 	repo_config_get_int(the_repository, "transfer.unpacklimit", &transfer_unpack_limit);
 	repo_config_get_bool(the_repository, "repack.usedeltabaseoffset", &prefer_ofs_delta);
@@ -1991,14 +1996,7 @@ static void fetch_pack_config(void)
 	}
 
 	repo_config(the_repository, fetch_pack_config_cb, NULL);
-}
 
-static void fetch_pack_setup(void)
-{
-	static int did_setup;
-	if (did_setup)
-		return;
-	fetch_pack_config();
 	if (0 <= fetch_unpack_limit)
 		unpack_limit = fetch_unpack_limit;
 	else if (0 <= transfer_unpack_limit)
