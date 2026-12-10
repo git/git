@@ -906,6 +906,7 @@ sub merge_cooking {
 		push @{$sd->{$new_topics}}, $_;
 		$td->{$_}{'desc'} = $current->{$_}{'desc'};
 		$td->{$_}{'src'} = $current->{$_}{'src'};
+		$td->{$_}{'text'} = " Needs review."
 	}
 
 	if (!$incremental) {
