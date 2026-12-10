@@ -2,6 +2,10 @@ name: git-l10n
 
 on: [push, pull_request_target]
 
+defaults:
+  run:
+    shell: bash
+
 # Cancel superseded runs for the same PR or push ref.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
@@ -19,38 +23,54 @@ jobs:
     steps:
       - name: Setup base and head objects
         id: setup-tips
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.event.after }}
         run: |
-          if test "${{ github.event_name }}" = "pull_request_target"
+          if test "$GITHUB_EVENT_NAME" = "pull_request_target"
           then
-            base=${{ github.event.pull_request.base.sha }}
-            head=${{ github.event.pull_request.head.sha }}
+            base="$PR_BASE"
+            head="$PR_HEAD"
           else
-            base=${{ github.event.before }}
-            head=${{ github.event.after }}
+            base="$PUSH_BASE"
+            head="$PUSH_HEAD"
           fi
-          echo base=$base >>$GITHUB_OUTPUT
-          echo head=$head >>$GITHUB_OUTPUT
+          for oid in "$base" "$head"
+          do
+            case "$oid" in
+            ''|*[!0123456789abcdefABCDEF]*)
+              printf '%s\n' 'Expected full Git object IDs for base and head' >&2
+              exit 1
+              ;;
+            esac
+            if test "${#oid}" -ne 40 && test "${#oid}" -ne 64
+            then
+              printf '%s\n' 'Expected full Git object IDs for base and head' >&2
+              exit 1
+            fi
+          done
+          printf 'base=%s\nhead=%s\n' "$base" "$head" >>"$GITHUB_OUTPUT"
       - name: Run partial clone
+        env:
+          BASE: ${{ steps.setup-tips.outputs.base }}
+          HEAD_OID: ${{ steps.setup-tips.outputs.head }}
         run: |
           git -c init.defaultBranch=master init --bare .
           git remote add \
             --mirror=fetch \
             origin \
-            https://github.com/${{ github.repository }}
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           # Fetch tips that may be unreachable from github.ref:
           # - For a forced push, "$base" may be unreachable.
           # - For a "pull_request_target" event, "$head" may be unreachable.
-          args=
-          for commit in \
-            ${{ steps.setup-tips.outputs.base }} \
-            ${{ steps.setup-tips.outputs.head }}
+          set --
+          for commit in "$BASE" "$HEAD_OID"
           do
-            case $commit in
-            *[^0]*)
-              args="$args $commit"
-              ;;
-            *)
-              # Should not fetch ZERO-OID.
+            case "$commit" in
+            *[!0]*)
+              set -- "$@" "$commit"
               ;;
             esac
           done
@@ -59,9 +79,7 @@ jobs:
             --no-tags \
             --no-write-fetch-head \
             --filter=blob:none \
-            origin \
-            ${{ github.ref }} \
-            $args
+            -- origin "$GITHUB_REF" "$@"
       - uses: actions/setup-go@v6
         with:
           go-version: '>=1.16'
@@ -74,11 +92,14 @@ jobs:
           sudo apt-get install -q -y gettext
       - name: Run git-po-helper
         id: check-commits
+        env:
+          BASE: ${{ steps.setup-tips.outputs.base }}
+          HEAD_OID: ${{ steps.setup-tips.outputs.head }}
         run: |
           exit_code=0
           git-po-helper check-commits \
-            --github-action-event="${{ github.event_name }}" -- \
-            ${{ steps.setup-tips.outputs.base }}..${{ steps.setup-tips.outputs.head }} \
+            --github-action-event="$GITHUB_EVENT_NAME" -- \
+            "$BASE..$HEAD_OID" \
             >git-po-helper.out 2>&1 || exit_code=$?
           cat git-po-helper.out
           if test "$GITHUB_EVENT_NAME" = pull_request_target
@@ -96,10 +117,9 @@ jobs:
               details=
             fi
 
-            head='${{ steps.setup-tips.outputs.head }}'
             {
               printf '**%s**\n\n' "$result"
-              printf 'Commit \140%.12s\140 · ' "$head"
+              printf 'Commit \140%.12s\140 · ' "$HEAD_OID"
               printf '[Workflow #%s · Attempt %s](%s/%s/actions/runs/%s/attempts/%s)\n' \
                 "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SERVER_URL" \
                 "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
