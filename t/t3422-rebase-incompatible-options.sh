@@ -125,7 +125,22 @@ test_rebase_am_only () {
 }
 
 # Check options which imply --apply
-test_rebase_am_only --whitespace=fix
+test_expect_success '--whitespace=fix works with --merge' '
+	git checkout B^0 &&
+	git rebase --whitespace=fix --merge A &&
+	test_seq 1 9 >expect &&
+	echo "q qfoo();" >>expect &&
+	test_cmp expect foo
+'
+
+test_expect_success '--whitespace=fix works with --interactive' '
+	git checkout B^0 &&
+	GIT_SEQUENCE_EDITOR=: git rebase --whitespace=fix --interactive A &&
+	test_seq 1 9 >expect &&
+	echo "q qfoo();" >>expect &&
+	test_cmp expect foo
+'
+
 test_rebase_am_only -C4
 # Also check an explicit --apply
 test_rebase_am_only --apply

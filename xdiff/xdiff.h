@@ -73,6 +73,25 @@ typedef struct s_mmfile {
 	size_t size;
 } mmfile_t;
 
+/*
+ * Optional per-line transformation applied while preparing records for
+ * hashing and matching (see xdl_prepare_ctx()).
+ *
+ * The callback receives the original line (line, len), whether the line
+ * ends at the end of the buffer currently being prepared (is_eof), and
+ * must store a freshly allocated transformed copy of the line in
+ * *transformed_out and its length in *transformed_len_out.  The buffer
+ * must be free()-able (e.g. allocated with malloc() or xdl_malloc()) and
+ * is stored in the record's .match_ptr, to be released with free() by
+ * xdl_free_ctx().  On a return value < 0 the buffer must not be leaked.
+ *
+ * Note that when a diff falls back to a sub-range of the input (see
+ * xdl_fall_back_diff()), is_eof refers to the end of that sub-range, not
+ * of the whole file; callers that need the true end of their input should
+ * track it in line_transform_data.
+ */
+typedef int (*xdl_line_transform_fn)(const char *, long, int, char **, long *, void *);
+
 typedef struct s_xpparam {
 	unsigned long flags;
 
@@ -83,6 +102,8 @@ typedef struct s_xpparam {
 	/* See Documentation/diff-options.adoc. */
 	char **anchors;
 	size_t anchors_nr;
+	xdl_line_transform_fn line_transform;
+	void *line_transform_data;
 } xpparam_t;
 
 typedef struct s_xdemitcb {

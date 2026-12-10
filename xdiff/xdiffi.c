@@ -790,7 +790,8 @@ static int group_slide_up(xdfile_t *xdf, struct xdlgroup *g)
  * This also helps in finding joinable change groups and reducing the diff
  * size.
  */
-int xdl_change_compact(xdfile_t *xdf, xdfile_t *xdfo, long flags) {
+int xdl_change_compact(xdfile_t *xdf, xdfile_t *xdfo, xpparam_t const *xpp) {
+	long flags = xpp->flags;
 	struct xdlgroup g, go;
 	struct xdlgroup g_orig;
 	long earliest_end, end_matching_other;
@@ -941,16 +942,18 @@ int xdl_change_compact(xdfile_t *xdf, xdfile_t *xdfo, long flags) {
 				XDF_DIFF_ALG(flags) == XDF_HISTOGRAM_DIFF &&
 				(g.start != g_orig.start ||
 				 g.end != g_orig.end)) {
-			xpparam_t xpp;
 			xdfenv_t xe;
+			xpparam_t xpp_fallback;
 
-			memset(&xpp, 0, sizeof(xpp));
-			xpp.flags = flags & ~XDF_DIFF_ALGORITHM_MASK;
+			memset(&xpp_fallback, 0, sizeof(xpp_fallback));
+			xpp_fallback.flags = flags & ~XDF_DIFF_ALGORITHM_MASK;
+			xpp_fallback.line_transform = xpp->line_transform;
+			xpp_fallback.line_transform_data = xpp->line_transform_data;
 
 			xe.xdf1 = *xdf;
 			xe.xdf2 = *xdfo;
 
-			if (xdl_fall_back_diff(&xe, &xpp,
+			if (xdl_fall_back_diff(&xe, &xpp_fallback,
 					       g.start + 1, g.end - g.start,
 					       go.start + 1, go.end - go.start)) {
 				return -1;
@@ -1095,8 +1098,8 @@ int xdl_diff(mmfile_t *mf1, mmfile_t *mf2, xpparam_t const *xpp,
 
 		return -1;
 	}
-	if (xdl_change_compact(&xe.xdf1, &xe.xdf2, xpp->flags) < 0 ||
-	    xdl_change_compact(&xe.xdf2, &xe.xdf1, xpp->flags) < 0 ||
+	if (xdl_change_compact(&xe.xdf1, &xe.xdf2, xpp) < 0 ||
+	    xdl_change_compact(&xe.xdf2, &xe.xdf1, xpp) < 0 ||
 	    xdl_build_script(&xe, &xscr) < 0) {
 
 		xdl_free_env(&xe);

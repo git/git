@@ -94,15 +94,14 @@ static int xdl_cleanup_merge(xdmerge_t *c)
 }
 
 static int xdl_merge_cmp_lines(xdfenv_t *xe1, int i1, xdfenv_t *xe2, int i2,
-		int line_count, long flags)
+		int line_count, xpparam_t const *xpp)
 {
 	int i;
 	xrecord_t *rec1 = xe1->xdf2.recs + i1;
 	xrecord_t *rec2 = xe2->xdf2.recs + i2;
 
 	for (i = 0; i < line_count; i++) {
-		int result = xdl_recmatch((const char *)rec1[i].ptr, (long)rec1[i].size,
-			(const char *)rec2[i].ptr, (long)rec2[i].size, flags);
+		int result = xdl_recmatch_records(&rec1[i], &rec2[i], xpp);
 		if (!result)
 			return -1;
 	}
@@ -323,10 +322,9 @@ static size_t xdl_fill_merge_buffer(xdfenv_t *xe1, const char *name1,
 	return size;
 }
 
-static int recmatch(xrecord_t *rec1, xrecord_t *rec2, unsigned long flags)
+static int recmatch(xrecord_t *rec1, xrecord_t *rec2, xpparam_t const *xpp)
 {
-	return xdl_recmatch((const char *)rec1->ptr, (long)rec1->size,
-			    (const char *)rec2->ptr, (long)rec2->size, flags);
+	return xdl_recmatch_records(rec1, rec2, xpp);
 }
 
 /*
@@ -342,7 +340,7 @@ static void xdl_refine_zdiff3_conflicts(xdfenv_t *xe1, xdfenv_t *xe2, xdmerge_t 
 			continue;
 
 		while(m->chg1 && m->chg2 &&
-		      recmatch(&rec1[m->i1], &rec2[m->i2], xpp->flags)) {
+		      recmatch(&rec1[m->i1], &rec2[m->i2], xpp)) {
 			m->chg1--;
 			m->chg2--;
 			m->i1++;
@@ -350,7 +348,7 @@ static void xdl_refine_zdiff3_conflicts(xdfenv_t *xe1, xdfenv_t *xe2, xdmerge_t 
 		}
 		while (m->chg1 && m->chg2 &&
 		       recmatch(&rec1[m->i1 + m->chg1 - 1],
-				&rec2[m->i2 + m->chg2 - 1], xpp->flags)) {
+				&rec2[m->i2 + m->chg2 - 1], xpp)) {
 			m->chg1--;
 			m->chg2--;
 		}
@@ -390,8 +388,8 @@ static int xdl_refine_conflicts(xdfenv_t *xe1, xdfenv_t *xe2, xdmerge_t *m,
 			+ xe2->xdf2.recs[m->i2 + m->chg2 - 1].size - t2.ptr;
 		if (xdl_do_diff(&t1, &t2, xpp, &xe) < 0)
 			return -1;
-		if (xdl_change_compact(&xe.xdf1, &xe.xdf2, xpp->flags) < 0 ||
-		    xdl_change_compact(&xe.xdf2, &xe.xdf1, xpp->flags) < 0 ||
+		if (xdl_change_compact(&xe.xdf1, &xe.xdf2, xpp) < 0 ||
+		    xdl_change_compact(&xe.xdf2, &xe.xdf1, xpp) < 0 ||
 		    xdl_build_script(&xe, &xscr) < 0) {
 			xdl_free_env(&xe);
 			return -1;
@@ -581,7 +579,7 @@ static int xdl_do_merge(xdfenv_t *xe1, xdchange_t *xscr1,
 				xscr1->chg2 != xscr2->chg2 ||
 				xdl_merge_cmp_lines(xe1, xscr1->i2,
 					xe2, xscr2->i2,
-					xscr1->chg2, xpp->flags)) {
+					xscr1->chg2, xpp)) {
 			/* conflict */
 			int off = xscr1->i1 - xscr2->i1;
 			int ffo = off + xscr1->chg1 - xscr2->chg1;
@@ -703,24 +701,30 @@ int xdl_merge(mmfile_t *orig, mmfile_t *mf1, mmfile_t *mf2,
 	if (xdl_do_diff(orig, mf2, xpp, &xe2) < 0)
 		goto free_xe1; /* avoid double free of xe2 */
 
-	if (xdl_change_compact(&xe1.xdf1, &xe1.xdf2, xpp->flags) < 0 ||
-	    xdl_change_compact(&xe1.xdf2, &xe1.xdf1, xpp->flags) < 0 ||
+	if (xdl_change_compact(&xe1.xdf1, &xe1.xdf2, xpp) < 0 ||
+	    xdl_change_compact(&xe1.xdf2, &xe1.xdf1, xpp) < 0 ||
 	    xdl_build_script(&xe1, &xscr1) < 0)
 		goto out;
 
-	if (xdl_change_compact(&xe2.xdf1, &xe2.xdf2, xpp->flags) < 0 ||
-	    xdl_change_compact(&xe2.xdf2, &xe2.xdf1, xpp->flags) < 0 ||
+	if (xdl_change_compact(&xe2.xdf1, &xe2.xdf2, xpp) < 0 ||
+	    xdl_change_compact(&xe2.xdf2, &xe2.xdf1, xpp) < 0 ||
 	    xdl_build_script(&xe2, &xscr2) < 0)
 		goto out;
 
-	if (!xscr1) {
+	/*
+	 * With a line transform, an empty edit script only means that the
+	 * two sides match after transformation; side 1 may still differ from
+	 * the base in the original bytes (e.g. by whitespace fixes), so the
+	 * byte-for-byte shortcuts below must not be taken.
+	 */
+	if (!xscr1 && !xpp->line_transform) {
 		result->ptr = xdl_malloc(mf2->size);
 		if (!result->ptr)
 			goto out;
 		status = 0;
 		memcpy(result->ptr, mf2->ptr, mf2->size);
 		result->size = mf2->size;
-	} else if (!xscr2) {
+	} else if (!xscr2 && !xpp->line_transform) {
 		result->ptr = xdl_malloc(mf1->size);
 		if (!result->ptr)
 			goto out;

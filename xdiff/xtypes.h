@@ -42,6 +42,8 @@ typedef struct s_xrecord {
 	uint8_t const *ptr;
 	size_t size;
 	size_t minimal_perfect_hash;
+	char *match_ptr;
+	size_t match_size;
 } xrecord_t;
 
 typedef struct s_xdfile {

@@ -85,7 +85,12 @@ tree::
     It can contain files or other trees (which are subdirectories).
     It lists, for each item in the tree:
 +
-1. The *filename*, for example `hello.py`
+1. The *filename*, for example `hello.py`. The tree format itself imposes
+   no fixed limit on the filename length, but such names are not portable
+   across all systems: the `largePathname` check of linkgit:git-fsck[1]
+   warns about names longer than 4096 bytes by default, and operating
+   systems impose lower limits (POSIX `NAME_MAX` is 255 bytes on Linux,
+   and Windows limits full paths to 260 characters by default).
 2. The *file type*, which must be one of these five types:
   - *regular file*
   - *executable file*

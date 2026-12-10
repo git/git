@@ -466,9 +466,9 @@ merge backend;;
 	other side had no changes that conflicted.
 
 --whitespace=<option>::
-	This flag is passed to the `git apply` program
-	(see linkgit:git-apply[1]) that applies the patch.
-	Implies `--apply`.
+	In the apply backend, this flag is passed to the `git apply` program
+	(see linkgit:git-apply[1]) that applies the patch and implies `--apply`.
+	The merge backend supports only `fix`.
 +
 See also <<INCOMPATIBLE_OPTIONS,INCOMPATIBLE OPTIONS>> below.
 
