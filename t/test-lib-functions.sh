@@ -2006,6 +2006,20 @@ test_trace2_data () {
 	grep -e '"category":"'"$1"'","key":"'"$2"'","value":"'"$3"'"'
 }
 
+# Check that the given trace2 counter was included with the given
+# count as part of the trace2-format trace on stdin.
+#
+#	test_trace2_counter <category> <name> <count>
+#
+# For example, to check that "git update-ref" did one hardware flush:
+#
+#	GIT_TRACE2_EVENT="$(pwd)/trace2.txt" GIT_TEST_FSYNC=true \
+#		git -c core.fsync=reference update-ref ... &&
+#	test_trace2_counter fsync hardware-flush 1 <trace2.txt
+test_trace2_counter () {
+	grep -e '"category":"'"$1"'","name":"'"$2"'","count":'"$3"'}'
+}
+
 # Check that the given trace2 data event has the expected value and
 # appears exactly once.  Produces a diagnostic on failure.
 #

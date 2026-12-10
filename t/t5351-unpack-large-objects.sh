@@ -48,21 +48,6 @@ test_expect_success 'unpack big object in stream' '
 	test_dir_is_empty dest.git/objects/pack
 '
 
-check_fsync_events () {
-	local trace="$1" &&
-	shift &&
-
-	cat >expect &&
-	sed -n \
-		-e '/^{"event":"counter",.*"category":"fsync",/ {
-			s/.*"category":"fsync",//;
-			s/}$//;
-			p;
-		}' \
-		<"$trace" >actual &&
-	test_cmp expect actual
-}
-
 BATCH_CONFIGURATION='-c core.fsync=loose-object -c core.fsyncmethod=batch'
 
 test_expect_success 'unpack big object in stream (core.fsyncmethod=batch)' '
@@ -76,10 +61,8 @@ test_expect_success 'unpack big object in stream (core.fsyncmethod=batch)' '
 	else
 		flush_count=1
 	fi &&
-	check_fsync_events trace2.txt <<-EOF &&
-	"name":"writeout-only","count":6
-	"name":"hardware-flush","count":$flush_count
-	EOF
+	test_trace2_counter fsync writeout-only 6 <trace2.txt &&
+	test_trace2_counter fsync hardware-flush $flush_count <trace2.txt &&
 
 	test_dir_is_empty dest.git/objects/pack &&
 	git -C dest.git cat-file --batch-check="%(objectname)" <obj-list >current &&
