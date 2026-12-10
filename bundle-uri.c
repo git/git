@@ -134,6 +134,15 @@ void print_bundle_list(FILE *fp, struct bundle_list *list)
 	for_all_bundles_in_list(list, summarize_bundle, fp);
 }
 
+static int drop_bundle(struct bundle_list *list,
+		       struct remote_bundle_info *bundle)
+{
+	hashmap_remove(&list->bundles, &bundle->ent, NULL);
+	clear_remote_bundle_info(bundle, NULL);
+	free(bundle);
+	return -1;
+}
+
 /**
  * Given a key-value pair, update the state of the given bundle list.
  * Returns 0 if the key-value pair is understood. Returns -1 if the key
@@ -214,11 +223,21 @@ static int bundle_list_update(const char *key, const char *value,
 	strbuf_release(&id);
 
 	if (!strcmp(subkey, "uri")) {
-		if (!value)
-			return config_error_nonbool(key);
+		struct strbuf err = STRBUF_INIT;
+
+		if (!value) {
+			config_error_nonbool(key);
+			return drop_bundle(list, bundle);
+		}
 		if (bundle->uri)
 			return -1;
-		bundle->uri = relative_url(list->baseURI, value, NULL);
+		bundle->uri = relative_url_gently(list->baseURI, value, NULL,
+						  &err);
+		if (!bundle->uri) {
+			error("%s", err.buf);
+			strbuf_release(&err);
+			return drop_bundle(list, bundle);
+		}
 		return 0;
 	}
 
