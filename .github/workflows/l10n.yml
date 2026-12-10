@@ -31,6 +31,7 @@ jobs:
        contains(github.head_ref, 'l10n') ||
        contains(github.ref, 'l10n'))
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       report-artifact-id: ${{ steps.upload-report.outputs.artifact-id }}
       report-artifact-name: ${{ steps.check-commits.outputs.report-artifact-name }}
@@ -170,6 +171,7 @@ jobs:
       github.event_name == 'pull_request_target' &&
       needs.git-po-helper.outputs.report-artifact-id != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pull-requests: write # Publish the report on the pull request.
     steps:
