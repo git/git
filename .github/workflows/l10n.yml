@@ -80,42 +80,47 @@ jobs:
             --github-action-event="${{ github.event_name }}" -- \
             ${{ steps.setup-tips.outputs.base }}..${{ steps.setup-tips.outputs.head }} \
             >git-po-helper.out 2>&1 || exit_code=$?
-          if test $exit_code -ne 0 || grep -q WARNING git-po-helper.out
-          then
-            # Remove ANSI colors which are proper for console logs but not
-            # proper for PR comment.
-            echo "COMMENT_BODY<<EOF" >>$GITHUB_ENV
-            perl -pe 's/\e\[[0-9;]*m//g; s/\bEOF$//g' git-po-helper.out >>$GITHUB_ENV
-            echo "EOF" >>$GITHUB_ENV
-          fi
           cat git-po-helper.out
-          exit $exit_code
-      - name: Create comment in pull request for report
+          if test "$GITHUB_EVENT_NAME" = pull_request_target
+          then
+            if test "$exit_code" -ne 0
+            then
+              result='❌ L10n check failed'
+              details='View errors and warnings'
+            elif grep -q WARNING git-po-helper.out
+            then
+              result='⚠️ L10n check passed with warnings'
+              details='View warnings'
+            else
+              result='✅ L10n check passed'
+              details=
+            fi
+
+            head='${{ steps.setup-tips.outputs.head }}'
+            {
+              printf '**%s**\n\n' "$result"
+              printf 'Commit \140%.12s\140 · ' "$head"
+              printf '[Workflow #%s · Attempt %s](%s/%s/actions/runs/%s/attempts/%s)\n' \
+                "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SERVER_URL" \
+                "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+              if test -n "$details"
+              then
+                printf '\n<details>\n<summary>%s</summary>\n\n' "$details"
+                # Strip ANSI colors and render diagnostics as a Markdown code block.
+                perl -pe 's/\e\[[0-9;]*m//g; s/\r//g; s/^/    /' git-po-helper.out
+                printf '\n\n</details>\n'
+              fi
+            } >"$RUNNER_TEMP/l10n-comment.md"
+            echo 'report=true' >>"$GITHUB_OUTPUT"
+          fi
+          exit "$exit_code"
+      - name: Create PR comment for this check attempt
         uses: mshick/add-pr-comment@v3
         if: >-
-          always() &&
+          !cancelled() &&
           github.event_name == 'pull_request_target' &&
-          env.COMMENT_BODY != ''
+          steps.check-commits.outputs.report == 'true'
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-          message: >
-            ${{ steps.check-commits.outcome == 'failure' && 'Errors and warnings' || 'Warnings' }}
-            found by [git-po-helper](https://github.com/git-l10n/git-po-helper#readme) in workflow
-            [#${{ github.run_number }}](${{ env.GITHUB_SERVER_URL }}/${{ github.repository }}/actions/runs/${{ github.run_id }}):
-
-            ```
-
-            ${{ env.COMMENT_BODY }}
-
-            ```
-      - name: Mark existing PR report as passed
-        uses: mshick/add-pr-comment@v3
-        if: >-
-          github.event_name == 'pull_request_target' &&
-          steps.check-commits.outcome == 'success' &&
-          env.COMMENT_BODY == ''
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          message: >-
-            ✅ git-po-helper checks passed for `${{ steps.setup-tips.outputs.head }}`.
-            [View run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
+          message-id: l10n-${{ github.run_id }}-${{ github.run_attempt }}
+          message-path: ${{ runner.temp }}/l10n-comment.md
