@@ -177,9 +177,7 @@ static int fetch_refs_from_bundle(struct transport *transport,
 				  int nr_heads UNUSED,
 				  struct ref **to_fetch UNUSED)
 {
-	struct unbundle_opts opts = {
-		.flags = fetch_pack_fsck_objects() ? VERIFY_BUNDLE_FSCK : 0,
-	};
+	struct unbundle_opts opts = { 0 };
 	struct bundle_transport_data *data = transport->data;
 	struct strvec extra_index_pack_args = STRVEC_INIT;
 	struct strbuf msg_types = STRBUF_INIT;
@@ -191,8 +189,10 @@ static int fetch_refs_from_bundle(struct transport *transport,
 	if (!data->get_refs_from_bundle_called)
 		get_refs_from_bundle_inner(transport);
 
-	repo_config(the_repository, fetch_pack_fsck_config, &msg_types);
-	opts.fsck_msg_types = msg_types.buf;
+	if (fetch_pack_fsck_objects(the_repository, &msg_types)) {
+		opts.flags |= VERIFY_BUNDLE_FSCK;
+		opts.fsck_msg_types = msg_types.buf;
+	}
 
 	ret = unbundle(the_repository, &data->header, data->fd,
 		       &extra_index_pack_args, &opts);

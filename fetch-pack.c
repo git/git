@@ -45,13 +45,10 @@ static int prefer_ofs_delta = 1;
 static int no_done;
 static int deepen_since_ok;
 static int deepen_not_ok;
-static int fetch_fsck_objects = -1;
-static int transfer_fsck_objects = -1;
 static int agent_supported;
 static int server_supports_filtering;
 static struct shallow_lock shallow_lock;
 static const char *alternate_shallow_file;
-static struct strbuf fsck_msg_types = STRBUF_INIT;
 static struct string_list uri_protocols = STRING_LIST_INIT_DUP;
 
 /* Remember to update object flag allocation in object.h */
@@ -969,7 +966,8 @@ static int get_pack(struct fetch_pack_args *args,
 	struct pack_header header;
 	int pass_header = 0;
 	struct child_process cmd = CHILD_PROCESS_INIT;
-	int fsck_objects = 0;
+	struct strbuf fsck_msg_types = STRBUF_INIT;
+	bool fsck_objects;
 	int ret;
 
 	memset(&demux, 0, sizeof(demux));
@@ -1004,7 +1002,7 @@ static int get_pack(struct fetch_pack_args *args,
 		strvec_push(&cmd.args, alternate_shallow_file);
 	}
 
-	fsck_objects = fetch_pack_fsck_objects();
+	fsck_objects = fetch_pack_fsck_objects(the_repository, &fsck_msg_types);
 
 	if (do_keep || args->from_promisor || index_pack_args || fsck_objects) {
 		if (pack_lockfiles || fsck_objects)
@@ -1112,6 +1110,7 @@ static int get_pack(struct fetch_pack_args *args,
 	if (do_keep && pack_lockfiles && pack_lockfiles->nr && args->from_promisor)
 		create_promisor_file(pack_lockfiles->items[0].string, sought, nr_sought);
 
+	strbuf_release(&fsck_msg_types);
 	return 0;
 }
 
@@ -1933,8 +1932,8 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 	return ref;
 }
 
-int fetch_pack_fsck_config(const char *var, const char *value,
-			   const struct config_context *ctx UNUSED, void *cb)
+static int fetch_pack_fsck_config(const char *var, const char *value,
+				  const struct config_context *ctx UNUSED, void *cb)
 {
 	struct strbuf *msg_types = cb;
 	const char *msg_id;
@@ -2123,13 +2122,15 @@ static const struct object_id *iterate_ref_map(void *cb_data)
 	return &ref->old_oid;
 }
 
-int fetch_pack_fsck_objects(void)
+bool fetch_pack_fsck_objects(struct repository *repo,
+			     struct strbuf *msg_types)
 {
-	strbuf_reset(&fsck_msg_types);
+	int fetch_fsck_objects = -1;
+	int transfer_fsck_objects = -1;
 
-	repo_config_get_bool(the_repository, "fetch.fsckobjects", &fetch_fsck_objects);
-	repo_config_get_bool(the_repository, "transfer.fsckobjects", &transfer_fsck_objects);
-	repo_config(the_repository, fetch_pack_fsck_config, &fsck_msg_types);
+	repo_config_get_bool(repo, "fetch.fsckobjects", &fetch_fsck_objects);
+	repo_config_get_bool(repo, "transfer.fsckobjects", &transfer_fsck_objects);
+	repo_config(repo, fetch_pack_fsck_config, msg_types);
 
 	if (fetch_fsck_objects >= 0)
 		return fetch_fsck_objects;
