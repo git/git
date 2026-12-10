@@ -435,6 +435,9 @@ char *git_terminal_prompt(const char *prompt, int echo)
 		return NULL;
 
 	output_fh = fopen(OUTPUT_PATH, "w" FORCE_TEXT);
+	/* A sandbox may allow the inherited tty but deny a new write handle. */
+	if (!output_fh && echo && isatty(STDERR_FILENO))
+		output_fh = stderr;
 	if (!output_fh) {
 		fclose(input_fh);
 		return NULL;
@@ -457,7 +460,8 @@ char *git_terminal_prompt(const char *prompt, int echo)
 
 	restore_term();
 	fclose(input_fh);
-	fclose(output_fh);
+	if (output_fh != stderr)
+		fclose(output_fh);
 
 	if (r == EOF)
 		return NULL;

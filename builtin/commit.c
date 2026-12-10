@@ -16,6 +16,7 @@
 #include "color.h"
 #include "dir.h"
 #include "editor.h"
+#include "env-file.h"
 #include "environment.h"
 #include "diff.h"
 #include "commit.h"
@@ -408,6 +409,8 @@ static const char *prepare_index(const char **argv, const char *prefix,
 		old_index_env = xstrdup_or_null(getenv(INDEX_ENVIRONMENT));
 		setenv(INDEX_ENVIRONMENT, the_repository->index_file, 1);
 
+		/* Edits go into a temporary index. Confirm the final commit once. */
+		interactive_opts.defer_env_confirmation = true;
 		if (interactive_add(the_repository, argv, prefix, patch_interactive, &interactive_opts) != 0)
 			die(_("interactive add failed"));
 
@@ -1933,6 +1936,8 @@ int cmd_commit(int argc,
 		append_merge_tag_headers(parents, &tail);
 	}
 
+	confirm_env_commit(the_repository, &the_repository->index->cache_tree->oid,
+			   parents ? parents->item : NULL);
 	if (commit_tree_extended(sb.buf, sb.len, &the_repository->index->cache_tree->oid,
 				 parents, &oid, author_ident.buf, NULL,
 				 sign_commit, extra)) {

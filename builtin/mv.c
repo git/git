@@ -11,6 +11,7 @@
 #include "abspath.h"
 #include "advice.h"
 #include "config.h"
+#include "env-file.h"
 #include "environment.h"
 #include "gettext.h"
 #include "name-hash.h"
@@ -570,6 +571,16 @@ remove_entry:
 			ret = 1;
 			goto out;
 		}
+	}
+
+	if (!show_only) {
+		struct strbuf paths = STRBUF_INIT;
+		for (i = 0; i < argc; i++)
+			if (!(modes[i] & (WORKING_DIRECTORY | SKIP_WORKTREE_DIR)) &&
+			    !submodule_gitfiles[i] && is_env_file(destinations.v[i]))
+				append_env_file(&paths, destinations.v[i]);
+		confirm_env_staging(the_repository, &paths);
+		strbuf_release(&paths);
 	}
 
 	for (i = 0; i < argc; i++) {

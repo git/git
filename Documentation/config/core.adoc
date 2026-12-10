@@ -408,6 +408,27 @@ core.warnAmbiguousRefs::
 	If true, Git will warn you if the ref name you passed it is ambiguous
 	and might match multiple refs in the repository. True by default.
 
+core.confirmEnvFiles::
+	Ask for confirmation before staging environment files with `git add`,
+	`git stage`, `git update-index`, `git mv`, or an indexed `git apply`.
+	`git commit` and `git commit-tree` also check the proposed tree for
+	added or changed environment files relative to the first parent.
+	For a root commit, they check the whole tree. Defaults to true.
++
+The check matches the final component of a path against `.env`, `.env.*`,
+and `*.env`, ignoring case. This includes template names such as
+`.env.example`. The prompt lists filenames and accepts `y` or `yes`
+(case-insensitive) from the terminal. Pressing Enter declines. A command
+that needs confirmation fails if the terminal is unavailable or
+`GIT_TERMINAL_PROMPT` is false. For an intentional non-interactive
+operation, use a command-scoped setting, for example
+`git -c core.confirmEnvFiles=false add -- .env`.
++
+A bulk add asks once before writing its index. Interactive commands can
+stage one selection at a time. Declining stops the current selection.
+The commit check uses the tree that Git will record, including changes
+made by a pre-commit hook. Deletions and unchanged files are omitted.
+
 core.compression::
 	An integer -1..9, indicating a default compression level.
 	-1 is the zlib default. 0 means no compression,

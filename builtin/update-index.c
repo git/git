@@ -9,6 +9,7 @@
 
 #include "builtin.h"
 #include "config.h"
+#include "env-file.h"
 #include "environment.h"
 #include "gettext.h"
 #include "hash.h"
@@ -1220,6 +1221,9 @@ int cmd_update_index(int argc,
 		strbuf_release(&unquoted);
 		strbuf_release(&buf);
 	}
+
+	if (newfd >= 0)
+		confirm_env_index(r->index);
 
 	/*
 	 * By now we have added all of the new objects

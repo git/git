@@ -7,6 +7,7 @@
 #include "builtin.h"
 #include "advice.h"
 #include "config.h"
+#include "env-file.h"
 #include "environment.h"
 #include "lockfile.h"
 #include "editor.h"
@@ -685,6 +686,8 @@ int cmd_add(int argc,
 
 	if (chmod_arg && pathspec.nr)
 		exit_status |= chmod_pathspec(repo, &pathspec, chmod_arg[0], show_only);
+	if (!show_only)
+		confirm_env_index(repo->index);
 	odb_transaction_commit_and_finalize_or_die(transaction);
 
 finish:

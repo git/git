@@ -452,6 +452,9 @@ CONFIGURATION
 
 include::includes/cmd-config-section-all.adoc[]
 
+See `core.confirmEnvFiles` in linkgit:git-config[1] for the confirmation
+shown when staging an environment file.
+
 :git-add: 1
 include::config/add.adoc[]
 

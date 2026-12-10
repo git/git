@@ -11,6 +11,7 @@ struct interactive_options {
 	int context;
 	int interhunkcontext;
 	int auto_advance;
+	bool defer_env_confirmation;
 };
 
 #define INTERACTIVE_OPTIONS_INIT { \
@@ -38,6 +39,7 @@ struct interactive_config {
 	char *interactive_diff_filter, *interactive_diff_algorithm;
 	int context, interhunkcontext;
 	int auto_advance;
+	bool defer_env_confirmation;
 };
 
 void interactive_config_init(struct interactive_config *cfg,

@@ -4,6 +4,7 @@
 #include "add-interactive.h"
 #include "color.h"
 #include "diffcore.h"
+#include "env-file.h"
 #include "gettext.h"
 #include "hash.h"
 #include "hex.h"
@@ -670,6 +671,8 @@ static int run_update(struct add_i_state *s, const struct pathspec *ps,
 		}
 	}
 
+	if (!res && !s->cfg.defer_env_confirmation)
+		confirm_env_index(s->r->index);
 	if (!res && write_locked_index(s->r->index, &index_lock, COMMIT_LOCK) < 0)
 		res = error(_("could not write index"));
 
@@ -861,6 +864,8 @@ static int run_add_untracked(struct add_i_state *s, const struct pathspec *ps,
 		}
 	}
 
+	if (!res && !s->cfg.defer_env_confirmation)
+		confirm_env_index(s->r->index);
 	if (!res &&
 	    write_locked_index(s->r->index, &index_lock, COMMIT_LOCK) < 0)
 		res = error(_("could not write index"));
@@ -921,6 +926,7 @@ static int run_patch(struct add_i_state *s, const struct pathspec *ps,
 			.context = s->cfg.context,
 			.interhunkcontext = s->cfg.interhunkcontext,
 			.auto_advance = s->cfg.auto_advance,
+			.defer_env_confirmation = s->cfg.defer_env_confirmation,
 		};
 		struct strvec args = STRVEC_INIT;
 		struct pathspec ps_selected = { 0 };

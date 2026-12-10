@@ -19,6 +19,7 @@
 #include "delta.h"
 #include "diff.h"
 #include "dir.h"
+#include "env-file.h"
 #include "environment.h"
 #include "gettext.h"
 #include "hex.h"
@@ -4860,6 +4861,17 @@ static int write_out_results(struct apply_state *state, struct patch *list)
 	int errs = 0;
 	struct patch *l;
 	struct string_list cpath = STRING_LIST_INIT_DUP;
+
+	/* Ask before either phase can change the worktree. */
+	if (state->check_index) {
+		struct strbuf paths = STRBUF_INIT;
+		for (l = list; l; l = l->next)
+			if (!l->rejected && l->is_delete <= 0 && l->new_name &&
+			    !S_ISGITLINK(l->new_mode) && is_env_file(l->new_name))
+				append_env_file(&paths, l->new_name);
+		confirm_env_staging(state->repo, &paths);
+		strbuf_release(&paths);
+	}
 
 	for (phase = 0; phase < 2; phase++) {
 		l = list;

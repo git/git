@@ -367,6 +367,7 @@ libgit_sources = [
   'dir.c',
   'editor.c',
   'entry.c',
+  'env-file.c',
   'environment.c',
   'ewah/bitmap.c',
   'ewah/ewah_bitmap.c',

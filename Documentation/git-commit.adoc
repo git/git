@@ -562,6 +562,9 @@ The editor used to edit the commit log message will be chosen from the
 `VISUAL` environment variable, or the `EDITOR` environment variable (in that
 order).  See linkgit:git-var[1] for details.
 
+Git asks for confirmation when the proposed commit adds or changes an
+environment file. See `core.confirmEnvFiles` in linkgit:git-config[1].
+
 include::includes/cmd-config-section-rest.adoc[]
 
 include::config/commit.adoc[]

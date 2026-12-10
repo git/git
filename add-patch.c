@@ -269,6 +269,7 @@ struct add_p_state {
 	const char *index_file;
 	struct interactive_config cfg;
 	struct strbuf answer, buf;
+	int apply_failed;
 
 	/* parsed diff */
 	struct strbuf plain, colored;
@@ -331,6 +332,7 @@ void interactive_config_init(struct interactive_config *cfg,
 	cfg->context = -1;
 	cfg->interhunkcontext = -1;
 	cfg->auto_advance = opts->auto_advance;
+	cfg->defer_env_confirmation = opts->defer_env_confirmation;
 
 	cfg->use_color_interactive = check_color_config(r, "color.interactive");
 
@@ -1455,15 +1457,14 @@ static int apply_for_checkout(struct add_p_state *s, struct strbuf *diff,
 	if (applies_worktree && applies_index) {
 		setup_child_process(s, &apply_index,
 				    "apply", "--cached", reverse, NULL);
-		pipe_command(&apply_index, diff->buf, diff->len,
-			     NULL, 0, NULL, 0);
+		if (pipe_command(&apply_index, diff->buf, diff->len,
+				 NULL, 0, NULL, 0))
+			return -1;
 
 		setup_child_process(s, &apply_worktree,
 				    "apply", reverse, NULL);
-		pipe_command(&apply_worktree, diff->buf, diff->len,
-			     NULL, 0, NULL, 0);
-
-		return 1;
+		return pipe_command(&apply_worktree, diff->buf, diff->len,
+				    NULL, 0, NULL, 0);
 	}
 
 	if (!applies_index) {
@@ -1565,14 +1566,16 @@ static void apply_patch(struct add_p_state *s, struct file_diff *file_diff)
 
 		discard_index(s->index);
 		if (s->mode->apply_for_checkout)
-			apply_for_checkout(s, &s->buf,
-					s->mode->is_reverse);
+			s->apply_failed = apply_for_checkout(s, &s->buf,
+							 s->mode->is_reverse);
 		else {
+			if (s->cfg.defer_env_confirmation)
+				strvec_pushl(&cp.args, "-c", "core.confirmEnvFiles=false", NULL);
 			setup_child_process(s, &cp, "apply", NULL);
 			strvec_pushv(&cp.args, s->mode->apply_args);
 			if (pipe_command(&cp, s->buf.buf, s->buf.len,
 					NULL, 0, NULL, 0))
-				error(_("'git apply' failed"));
+				s->apply_failed = error(_("'git apply' failed"));
 		}
 		if (read_index_from(s->index, s->index_file, s->r->gitdir) >= 0 &&
 		    s->index == s->r->index) {
@@ -2021,13 +2024,19 @@ static int run_add_p_common(struct add_p_state *state,
 			i++;
 			continue;
 		}
-		if ((i = patch_update_file(state, i, flags)) == state->file_diff_nr)
+		i = patch_update_file(state, i, flags);
+		if (state->apply_failed)
+			return -1;
+		if (i == state->file_diff_nr)
 			break;
 	}
 
 	if (!state->cfg.auto_advance)
-		for (i = 0; i < state->file_diff_nr; i++)
+		for (i = 0; i < state->file_diff_nr; i++) {
 			apply_patch(state, state->file_diff + i);
+			if (state->apply_failed)
+				return -1;
+		}
 
 	if (state->file_diff_nr == 0)
 		err(state, _("No changes."));
