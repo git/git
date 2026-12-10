@@ -9,7 +9,9 @@ begin_group "Install dependencies"
 
 P4WHENCE=https://cdist2.perforce.com/perforce/r23.2
 LFSWHENCE=https://github.com/github/git-lfs/releases/download/v$LINUX_GIT_LFS_VERSION
-JGITWHENCE=https://repo1.maven.org/maven2/org/eclipse/jgit/org.eclipse.jgit.pgm/6.8.0.202311291450-r/org.eclipse.jgit.pgm-6.8.0.202311291450-r.sh
+JGITPATH=maven2/org/eclipse/jgit/org.eclipse.jgit.pgm/6.8.0.202311291450-r/org.eclipse.jgit.pgm-6.8.0.202311291450-r.sh
+JGITMIRROR=https://maven-central.storage-download.googleapis.com/$JGITPATH
+JGITWHENCE=https://repo1.maven.org/$JGITPATH
 CARGO_MSRV_VERSION=0.18.4
 CARGO_MSRV_WHENCE=https://github.com/foresterre/cargo-msrv/releases/download/v$CARGO_MSRV_VERSION/cargo-msrv-x86_64-unknown-linux-musl-v$CARGO_MSRV_VERSION.tgz
 
@@ -107,6 +109,8 @@ ubuntu-*|i386/ubuntu-*|debian-*)
 		rm "git-lfs-linux-amd64-$LINUX_GIT_LFS_VERSION.tar.gz" ||
 		rm -f "$CUSTOM_PATH/git-lfs"
 
+		wget --quiet "$JGITMIRROR" \
+			--output-document="$CUSTOM_PATH/jgit" ||
 		wget --quiet "$JGITWHENCE" --output-document="$CUSTOM_PATH/jgit" &&
 		chmod a+x "$CUSTOM_PATH/jgit" ||
 		rm -f "$CUSTOM_PATH/jgit"
