@@ -92,6 +92,7 @@ int enumerate_promisor_blobs(struct repository *repo,
 		.typep = &type,
 	};
 	struct oidset all_promisor_blobs = OIDSET_INIT;
+	struct oidset *target;
 	enum odb_for_each_object_flags flags =
 		ODB_FOR_EACH_OBJECT_PROMISOR_ONLY |
 		ODB_FOR_EACH_OBJECT_PACK_ORDER |
@@ -105,8 +106,8 @@ int enumerate_promisor_blobs(struct repository *repo,
 
 	/*
 	 * The caller (cmd_repack) is responsible for validating that a
-	 * blob:limit filter and a promisor remote are present before
-	 * calling this function.
+	 * supported filter (blob:none or blob:limit=<n>) and a promisor
+	 * remote are present before calling this function.
 	 *
 	 * Walk only promisor objects in pack order, requesting object type
 	 * directly from each pack entry to avoid per-object type lookups
@@ -121,9 +122,11 @@ int enumerate_promisor_blobs(struct repository *repo,
 	 * contains promisor blobs. Direct enumeration via
 	 * ODB_FOR_EACH_OBJECT_PROMISOR_ONLY is the correct approach.
 	 */
+	target = (filter->choice == LOFC_BLOB_NONE)
+		? to_drop : &all_promisor_blobs;
+
 	ret = odb_for_each_object(repo->objects, &req,
-				  collect_promisor_blob, &all_promisor_blobs,
-				  flags);
+				  collect_promisor_blob, target, flags);
 	if (ret) {
 		if (ret < 0)
 			ret = error(_("failed to enumerate promisor objects"));
@@ -131,13 +134,15 @@ int enumerate_promisor_blobs(struct repository *repo,
 	}
 
 	/*
-	 * Apply the filter to find which blobs exceed the threshold.
-	 * The caller owns to_drop and is responsible for clearing it.
+	 * For blob:none, every promisor blob is a drop candidate and was
+	 * inserted directly into to_drop above. For blob:limit=<n>, apply the
+	 * size filter to find which blobs exceed the threshold. The caller
+	 * owns to_drop and is responsible for clearing it.
 	 */
-	ret = list_objects_filter__filter_oidset(repo,
-		filter,
-		&all_promisor_blobs,
-		to_drop);
+	if (filter->choice != LOFC_BLOB_NONE)
+		ret = list_objects_filter__filter_oidset(repo, filter,
+							 &all_promisor_blobs,
+							 to_drop);
 
 cleanup:
 	oidset_clear(&all_promisor_blobs);

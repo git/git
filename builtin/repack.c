@@ -321,11 +321,14 @@ int cmd_repack(int argc,
 			die(_("--drop-filtered requires -a"));
 
 		/*
-		 * Only blob:limit=<n> is supported for now. Reject other
-		 * filter choices early, before walking the object database.
+		 * Only blob:none and blob:limit=<n> are supported for now.
+		 * Reject other filter choices early, before walking the object
+		 * database.
 		 */
-		if (po_args.filter_options.choice != LOFC_BLOB_LIMIT)
-			die(_("--drop-filtered only supports --filter=blob:limit=<n> for now"));
+		if (po_args.filter_options.choice != LOFC_BLOB_LIMIT &&
+		    po_args.filter_options.choice != LOFC_BLOB_NONE)
+			die(_("--drop-filtered only supports --filter=blob:none "
+			      "and --filter=blob:limit=<n> for now"));
 
 		/*
 		 * Without a promisor remote there is nowhere to re-fetch the

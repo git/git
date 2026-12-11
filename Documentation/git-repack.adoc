@@ -192,10 +192,10 @@ depth is 4095.
 	on demand when they are next needed. Reachable locally created
 	non-promisor objects are preserved.
 +
-Only large blobs are supported for now, so `--filter=blob:limit=<n>`
-is currently the only accepted filter. Because dropped objects must be
-recoverable, this option requires a promisor remote to be configured
-and refuses to run otherwise.
+Only `--filter=blob:none` and `--filter=blob:limit=<n>` are supported
+for now. Because dropped objects must be recoverable, this option
+requires a promisor remote to be configured and refuses to run
+otherwise.
 +
 This option requires `-a`, and implies `-d`: the objects are dropped by
 rebuilding the promisor pack without them and then removing the now

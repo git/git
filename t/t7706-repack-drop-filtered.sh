@@ -848,4 +848,77 @@ test_expect_success '--drop-filtered fails with exit code 1 on corrupt promisor 
 	test_grep "failed to enumerate promisor objects" err
 '
 
+test_expect_success '--drop-filtered rejects unsupported filter specs' '
+	test_must_fail git -C plain.git repack --drop-filtered \
+		--filter=tree:0 --dry-run -a 2>err &&
+	test_grep "only supports --filter=blob:none and --filter=blob:limit=<n>" err
+'
+
+test_expect_success '--drop-filtered --filter=blob:none drops historical blobs and allows lazy re-fetch' '
+	test_when_finished "rm -rf srv partial" &&
+	test_create_repo srv &&
+	git -C srv config uploadpack.allowfilter true &&
+	git -C srv config uploadpack.allowanysha1inwant true &&
+
+	echo "old small content" >srv/file-small.txt &&
+	test-tool genrandom old-big 4096 >srv/file-big.bin &&
+	git -C srv add file-small.txt file-big.bin &&
+	git -C srv commit -m "first" &&
+	OLD_SMALL=$(git -C srv rev-parse HEAD:file-small.txt) &&
+	OLD_BIG=$(git -C srv rev-parse HEAD:file-big.bin) &&
+	OLD_COMMIT=$(git -C srv rev-parse HEAD) &&
+
+	echo "new small content" >srv/file-small.txt &&
+	test-tool genrandom new-big 4096 >srv/file-big.bin &&
+	git -C srv add file-small.txt file-big.bin &&
+	git -C srv commit -m "second" &&
+	NEW_SMALL=$(git -C srv rev-parse HEAD:file-small.txt) &&
+	NEW_BIG=$(git -C srv rev-parse HEAD:file-big.bin) &&
+
+	git clone --filter=blob:none "file://$(pwd)/srv" partial &&
+
+	# Hydrate historical blobs into local promisor packs.
+	git -C partial checkout HEAD~1 &&
+	git -C partial checkout - &&
+
+	# Add a locally committed packed blob, then remove it from HEAD/index
+	# so it is reachable only via HEAD~1 (not --indexed-objects).
+	test-tool genrandom local-only 2048 >partial/local.bin &&
+	git -C partial add local.bin &&
+	git -C partial commit -m "local commit" &&
+	LOCAL_BLOB=$(git -C partial rev-parse HEAD:local.bin) &&
+	git -C partial rm local.bin &&
+	git -C partial commit -m "remove local blob" &&
+	git -C partial repack -a -d &&
+
+	git -C partial repack --drop-filtered --filter=blob:none \
+		--dry-run -a >out &&
+	test_grep "$OLD_SMALL" out &&
+	test_grep "$OLD_BIG" out &&
+	test_grep ! "$NEW_SMALL" out &&
+	test_grep ! "$NEW_BIG" out &&
+	test_grep ! "$LOCAL_BLOB" out &&
+	test_grep ! "$OLD_COMMIT" out &&
+
+	git -C partial repack --drop-filtered --filter=blob:none -a &&
+
+	git -C partial cat-file --batch-all-objects --batch-check="%(objectname)" >present &&
+	test_grep ! "$OLD_SMALL" present &&
+	test_grep ! "$OLD_BIG" present &&
+	test_grep "$NEW_SMALL" present &&
+	test_grep "$NEW_BIG" present &&
+	test_grep "$LOCAL_BLOB" present &&
+	test_grep "$OLD_COMMIT" present &&
+	git -C partial fsck &&
+
+	# Dropped promisor blobs are lazily re-fetched cleanly on demand.
+	git -C partial cat-file -p "$OLD_COMMIT:file-small.txt" >refetched &&
+	echo "old small content" >expect &&
+	test_cmp expect refetched &&
+	git -C partial cat-file -p "$OLD_COMMIT:file-big.bin" >refetched-big &&
+	test-tool genrandom old-big 4096 >expect-big &&
+	test_cmp expect-big refetched-big &&
+	git -C partial fsck
+'
+
 test_done
