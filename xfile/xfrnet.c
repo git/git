@@ -180,7 +180,7 @@ int xn_open(struct xg_route *route, const char *stun)
 		return -1;
 	local_address(route->lan);
 	if (!route->lan[0])
-		strcpy(route->lan, "127.0.0.1");
+		memcpy(route->lan, "127.0.0.1", sizeof("127.0.0.1"));
 	discover(route, stun);
 	return fd;
 }

@@ -13,7 +13,7 @@ struct property {
 	uint32_t first, last;
 	uint8_t value;
 };
-#include "xfunicode-data.h"
+#include "xfunicode-data.inc"
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 /* A filesystem component is at most 255 original UTF-8 bytes. Unicode 15.1

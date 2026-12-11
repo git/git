@@ -1314,6 +1314,8 @@ int cmd_xfile_service(int argc, const char **argv, const char *prefix, struct re
 		return argc < 2 ? 2 : 0;
 	}
 #ifdef _WIN32
+	(void)prefix;
+	(void)repo;
 	return error("native Windows XFile device services are unavailable; use the XFile-enabled Linux Git in the same WSL 2 distribution as the working tree");
 #else
 	if (!strcmp(argv[1], "hub")) {

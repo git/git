@@ -1,12 +1,4 @@
-#ifndef _GNU_SOURCE
-# define _GNU_SOURCE
-#endif
-#ifndef _POSIX_C_SOURCE
-# define _POSIX_C_SOURCE 200809L
-#endif
-#ifndef _XOPEN_SOURCE
-# define _XOPEN_SOURCE 700
-#endif
+#include "posix-dir.h"
 #include "xfpeer_int.h"
 #include "xflink-transport.h"
 #include "xfrnet.h"
@@ -1506,7 +1498,7 @@ static int pick_directories(const struct xv_ctx *ctx, const struct xp_profile *p
 	for (size_t i = 0; i < set->n; i++)
 		if (set->v[i].node == p->nodes + selected_host && set->v[i].kind == 'd')
 			dirs[n++] = set->v + i;
-	qsort(dirs, n, sizeof(*dirs), path_order);
+	QSORT(dirs, n, path_order);
 	fprintf(stderr, "Directories from %s:\n", p->nodes[selected_host].alias);
 	for (size_t i = 0; i < n; i++) {
 		fprintf(stderr, "%zu  ", i + 1);
@@ -1875,7 +1867,7 @@ static int link_select(struct xp_profile *p, const struct offers *offers, const 
 		    matches(o, dir, file) && (!exact || !strcmp(o->path, dir)))
 			dirs[n++] = o;
 	}
-	qsort(dirs, n, sizeof(*dirs), link_path_order);
+	QSORT(dirs, n, link_path_order);
 	if (!dir && !file && !all) {
 		int any_file = dirs[0]->kind == 'f';
 		fprintf(stderr, "%s from %s:\n", any_file ? "Files" : "Directories",
@@ -1997,7 +1989,7 @@ static int resolve_selection(struct link_selection *picked, struct offers *live)
 			return 6;
 	if (!live->n)
 		return 5;
-	qsort(live->v, live->n, sizeof(*live->v), source_path_cmp);
+	QSORT(live->v, live->n, source_path_cmp);
 	for (size_t i = 1; i < live->n; i++)
 		if (!source_path_cmp(&live->v[i - 1], &live->v[i]))
 			return 6;

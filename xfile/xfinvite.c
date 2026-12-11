@@ -91,7 +91,7 @@ out:
 static int introduction_keys(int fd, int client, int compare, const unsigned char token[16],
 			     unsigned char keys[64], int64_t deadline)
 {
-	unsigned char magic[4] = "XI4C";
+	unsigned char magic[4] = { 'X', 'I', '4', 'C' };
 	if (compare)
 		magic[3] = 'S';
 	/* Server dispatch already consumed the four-byte preface. */

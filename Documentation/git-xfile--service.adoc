@@ -45,14 +45,6 @@ lines containing alias, 64-digit public key and endpoint. Both sides must
 agree on workspace. Endpoints include tcp:HOST:PORT, tcp:[IPV6]:PORT,
 and unix:/absolute/path. A listener is enabled only by explicit command.
 
-SEE ALSO
---------
-linkgit:git-xfile[1]
-
-GIT
----
-Part of the linkgit:git[1] suite
-
 SERVING AND RECOVERY
 --------------------
 The relay command takes a TCP listening endpoint. All three participants
@@ -67,7 +59,7 @@ expired or unreferenced vault objects. The current receiver requires its
 vault and checkout to be on the same filesystem for atomic replacement.
 
 LOCAL AUDIT AND KEY BACKENDS
----------------------------
+----------------------------
 On Linux and macOS XFile normally keeps state in
 `$HOME/.local/state/git-xfile`. For first use, if that location is absent
 and its parent cannot safely host a new directory (for example, a
@@ -101,3 +93,11 @@ The JSON output contains the local path, version, sequence, operation and
 public recipient/delegate keys. Treat its output as private project data.
 Only enrollment and materialization changes on this installation are
 covered. An authorized observer cannot use it to erase copies on a peer.
+
+SEE ALSO
+--------
+linkgit:git-xfile[1]
+
+GIT
+---
+Part of the linkgit:git[1] suite

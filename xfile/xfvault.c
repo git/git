@@ -1,12 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /* Per-worktree encrypted item store. All record and object names are random
  * identifiers. Private metadata is authenticated under the caller's wrap key. */
-#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
-# define _DARWIN_C_SOURCE 1
-#endif
-#ifndef _GNU_SOURCE
-# define _GNU_SOURCE
-#endif
+#include "posix-dir.h"
 #include "xfvault.h"
 #include "xfcrypto.h"
 #include "xfunicode.h"
@@ -1157,7 +1152,7 @@ static int child_names(int fd, struct names *names)
 	}
 	closedir(d);
 	if (!rc && names->n > 1) {
-		qsort(names->v, names->n, sizeof(*names->v), compare_name);
+		QSORT(names->v, names->n, compare_name);
 		for (i = 1; i < names->n; i++)
 			if (!xfu_cmp_path(names->v[i - 1], names->v[i])) {
 				rc = 3;
@@ -1345,7 +1340,7 @@ static int key_cmp(const void *a, const void *b)
 static size_t canonical_keys(unsigned char a[][32], size_t n)
 {
 	size_t i, w = 0;
-	qsort(a, n, 32, key_cmp);
+	QSORT(a, n, key_cmp);
 	for (i = 0; i < n; i++) {
 		if (!w || memcmp(a[i], a[w - 1], 32)) {
 			if (w != i)
@@ -1756,7 +1751,7 @@ static int member_cmp(const void *a, const void *b)
 static int check_tree(struct member *m, size_t n)
 {
 	size_t i;
-	qsort(m, n, sizeof(*m), member_cmp);
+	QSORT(m, n, member_cmp);
 	for (i = 0; i < n; i++) {
 		char parent[XV_PATH], *slash;
 		struct member key, *match;
@@ -2440,8 +2435,7 @@ int xv_gc(const struct xv_ctx *c)
 	rc = records(&l, ref_record, &refs);
 	if (rc)
 		goto out;
-	if (refs.n)
-		qsort(refs.v, refs.n, 16, id_cmp);
+	QSORT(refs.v, refs.n, id_cmp);
 	rc = records(&l, expire_blob, &refs);
 	if (rc)
 		goto out;

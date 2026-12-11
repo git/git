@@ -379,7 +379,7 @@ int xp_range_fetch(struct xr_receive *r, int *discard)
 		.bitmap_lock = PTHREAD_MUTEX_INITIALIZER
 #endif
 	};
-	struct lane lanes[LANES] = { { 0 } };
+	struct lane lanes[LANES] = { { .t = NULL } };
 	int rc, cache = -1;
 	unsigned i, n = 1;
 	char mapname[90];

@@ -1,12 +1,4 @@
-#ifndef _GNU_SOURCE
-# define _GNU_SOURCE
-#endif
-#ifndef _POSIX_C_SOURCE
-# define _POSIX_C_SOURCE 200809L
-#endif
-#ifndef _XOPEN_SOURCE
-# define _XOPEN_SOURCE 700
-#endif
+#include "posix-dir.h"
 #include "xfpair-store.h"
 #include "xfkeychain.h"
 #include <dirent.h>
@@ -1050,10 +1042,8 @@ static int pair_read(int dir, const char *root, struct xp_profile *out, char **r
 	rc = private_fd(fd, 0) ? read_profile(fd, out, raw) : 4;
 	close(fd);
 	if (!rc && strcmp(root, out->root)) {
-		if (raw) {
-			free(*raw);
-			*raw = NULL;
-		}
+		if (raw)
+			FREE_AND_NULL(*raw);
 		rc = legacy ? 5 : 4;
 	}
 	return rc;
@@ -1147,7 +1137,8 @@ static int upgrade_receive_route(int dir, const char *root, char *raw,
 		if (len == 5 + alias_len + 1 + 64 + 1 + old_len &&
 		    !memcmp(line, "peer ", 5) && !memcmp(line + 5, alias, alias_len) &&
 		    line[5 + alias_len] == ' ') {
-			size_t cap = strlen(raw) - old_len + strlen(endpoint) + 1;
+			size_t endpoint_len = strlen(endpoint);
+			size_t cap = strlen(raw) - old_len + endpoint_len + 1;
 			char *updated;
 			int rc = 7;
 			route = line + len - old_len;
@@ -1159,8 +1150,9 @@ static int upgrade_receive_route(int dir, const char *root, char *raw,
 			if (updated) {
 				size_t head = (size_t)(route - raw);
 				memcpy(updated, raw, head);
-				strcpy(updated + head, endpoint);
-				strcpy(updated + head + strlen(endpoint), route + old_len);
+				memcpy(updated + head, endpoint, endpoint_len);
+				memcpy(updated + head + endpoint_len, route + old_len,
+				       cap - head - endpoint_len);
 				profile_name(root, name);
 				rc = write_private_at(dir, name, updated, cap - 1, 1);
 				free(updated);

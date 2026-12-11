@@ -189,17 +189,8 @@ SECURITY AND AVAILABILITY
 Keep the wrapping key, local device state and working copy on devices you
 trust. Revocation controls new reads. A device that already obtained a
 plaintext copy or version key can retain it. If the only remaining source is
-offline, pending items cannot be fetched. This development build is for
-isolated acceptance testing. Consult the release acceptance report for
-implementation limits, tested platforms and protocol review status.
-
-SEE ALSO
---------
-linkgit:git-xfile--service[1], linkgit:gitignore[5]
-
-GIT
----
-Part of the linkgit:git[1] suite
+offline, pending items cannot be fetched. Native device services require
+a supported POSIX build, such as Linux or macOS.
 
 AFTER GIT CLONE
 ---------------
@@ -234,5 +225,12 @@ multiplex-capable relays use the same per-item authorization.
 
 Paths are valid UTF-8 with portable name, length and canonical caseless
 collision checks. The Unicode 15.1 data used by those checks is compiled
-into the executable. See the release report for supported platforms and
-real network measurements.
+into the executable.
+
+SEE ALSO
+--------
+linkgit:git-xfile--service[1], linkgit:gitignore[5]
+
+GIT
+---
+Part of the linkgit:git[1] suite

@@ -211,13 +211,20 @@ static int init_exec(struct scratch *s)
 	{
 		static const char *const names[] = { "file", "https", "ssh" };
 		const char *restriction = getenv("GIT_ALLOW_PROTOCOL");
-		strcpy(s->protocols, "GIT_ALLOW_PROTOCOL=");
+		static const char prefix[] = "GIT_ALLOW_PROTOCOL=";
+		size_t len = sizeof(prefix) - 1;
+
+		memcpy(s->protocols, prefix, sizeof(prefix));
 		for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+			size_t name_len = strlen(names[i]);
 			if (!allowed_protocol(restriction, names[i]))
 				continue;
-			if (s->protocols[strlen(s->protocols) - 1] != '=')
-				strcat(s->protocols, ":");
-			strcat(s->protocols, names[i]);
+			if (len + name_len + 1 >= sizeof(s->protocols))
+				return 7;
+			if (len != sizeof(prefix) - 1)
+				s->protocols[len++] = ':';
+			memcpy(s->protocols + len, names[i], name_len + 1);
+			len += name_len;
 		}
 		s->env[used++] = s->protocols;
 	}
@@ -281,11 +288,15 @@ static int starts_with(const char *text, const char *prefix)
 
 static int dns_failure(struct transport_error *err)
 {
-	char *line, *rest;
+	char *line, *next;
 
 	err->text[err->used] = 0;
-	for (line = strtok_r(err->text, "\n", &rest); line; line = strtok_r(NULL, "\n", &rest)) {
+	for (line = err->text; line; line = next) {
 		const char *detail;
+
+		next = strchr(line, '\n');
+		if (next)
+			*next++ = 0;
 		if (starts_with(line, "ssh: Could not resolve hostname "))
 			return 1;
 		if (!starts_with(line, "fatal: unable to access '"))
@@ -524,7 +535,7 @@ static int prepare(struct scratch *s, const struct xg_remote *r)
 	if (snprintf(buf, sizeof(buf), "%s/git-xfile-mail-XXXXXX", tmp) >= (int)sizeof(s->path) ||
 	    !mkdtemp(buf))
 		return 7;
-	strcpy(s->path, buf);
+	memcpy(s->path, buf, strlen(buf) + 1);
 	init[4] = s->hashlen == 64 ? "--object-format=sha256" : "--object-format=sha1";
 	rc = command(s, s->path, init, NULL, 0, buf, sizeof(buf), &n);
 	if (!rc) {
@@ -583,8 +594,8 @@ int xg_list(const struct xg_remote *r, const char *prefix, struct xg_ref *refs,
 		if (!oid_ok(oid) || !ref_ok(name, 0) || strncmp(name, prefix, len) ||
 		    (prefix[len - 1] != '/' && strcmp(name, prefix)))
 			goto finish;
-		strcpy(refs[used].oid, oid);
-		strcpy(refs[used++].name, name);
+		memcpy(refs[used].oid, oid, s.hashlen + 1);
+		memcpy(refs[used++].name, name, (size_t)(eol - name) + 1);
 		i = (size_t)(eol + 1 - buf);
 	}
 	*nr = used;
@@ -720,7 +731,7 @@ int xg_put(const struct xg_remote *r, const char *name, const void *content, siz
 	if (!result_oid || !ref_ok(name, 0) || (*old && !oid_ok(old)) ||
 	    (!content && len) || len > XG_RECORD_MAX)
 		return 2;
-	strcpy(expected, old);
+	memcpy(expected, old, strlen(old) + 1);
 	*result_oid = 0;
 	rc = prepare(&s, r);
 	if (rc)
@@ -739,7 +750,7 @@ int xg_put(const struct xg_remote *r, const char *name, const void *content, siz
 	oid[s.hashlen] = 0;
 	rc = push(&s, r, name, oid, expected);
 	if (!rc)
-		strcpy(result_oid, oid);
+		memcpy(result_oid, oid, s.hashlen + 1);
 finish:
 	cleanup(&s);
 	return rc;

@@ -597,8 +597,10 @@ int xf_seal(const unsigned char key[32], const unsigned char nonce[12],
 	    const void *ad, size_t adlen, const void *plain, size_t len,
 	    void *cipher, unsigned char tag[16])
 {
-	if ((uint64_t)len > UINT64_C(64) * UINT32_MAX)
+#if SIZE_MAX > UINT64_C(64) * UINT32_MAX
+	if (len > UINT64_C(64) * UINT32_MAX)
 		return -1;
+#endif
 	chacha_encrypt(key, nonce, plain, len, cipher);
 	aead_tag(key, nonce, ad, adlen, cipher, len, tag);
 	return 0;
@@ -610,8 +612,10 @@ int xf_open(const unsigned char key[32], const unsigned char nonce[12],
 {
 	unsigned char expected[16];
 	unsigned i, diff = 0;
-	if ((uint64_t)len > UINT64_C(64) * UINT32_MAX)
+#if SIZE_MAX > UINT64_C(64) * UINT32_MAX
+	if (len > UINT64_C(64) * UINT32_MAX)
 		return -1;
+#endif
 	aead_tag(key, nonce, ad, adlen, cipher, len, expected);
 	for (i = 0; i < 16; i++)
 		diff |= tag[i] ^ expected[i];

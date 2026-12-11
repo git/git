@@ -2,7 +2,9 @@
 /* A permit exists only in the authenticated deputy process. It is scoped
  * to one recipient/session identity tuple and contains neither key material
  * nor a portable bearer credential. Restarting the process forgets it. */
+#ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
+#endif
 #include "xfgrant.h"
 #include <string.h>
 #include <time.h>

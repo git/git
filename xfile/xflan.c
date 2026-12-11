@@ -403,7 +403,7 @@ static void probe_digest(const unsigned char origin[32], const struct local_prob
 void xi_probe_reply(int fd, const unsigned char origin[32], const char *alias,
 		    int64_t deadline)
 {
-	struct local_probe q = { .tag = "XI4Q" };
+	struct local_probe q = { .tag = { 'X', 'I', '4', 'Q' } };
 	unsigned char proof[32], expected[32];
 	if (xf_random(q.server, sizeof(q.server)) ||
 	    xp_pair_io(fd, q.server, sizeof(q.server), 1, deadline) ||
@@ -484,8 +484,9 @@ static int probe_port(void)
 
 static size_t probe_loopback(const unsigned char origin[32], struct xi_candidate *out)
 {
-	struct local_probe q = { .tag = "XI4Q" };
-	unsigned char magic[4] = "XI4P", proof[32], expected[32];
+	struct local_probe q = { .tag = { 'X', 'I', '4', 'Q' } };
+	unsigned char magic[4] = { 'X', 'I', '4', 'P' };
+	unsigned char proof[32], expected[32];
 	int port = probe_port(), fd;
 	int64_t deadline = xp_monotonic_ms();
 	size_t count = 0;
