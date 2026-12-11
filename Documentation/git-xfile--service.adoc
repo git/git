@@ -9,6 +9,9 @@ SYNOPSIS
 --------
 [synopsis]
 git xfile--service identity init
+git xfile--service hub init --origin=<url> --endpoint=tcp:<host>:<port> --bundle=<file>
+git xfile--service hub enroll --bundle=<file>
+git xfile--service hub run --listen=tcp:<address>:<port>
 git xfile--service identity show
 git xfile--service keychain import
 git xfile--service audit [--json]

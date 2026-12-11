@@ -14,8 +14,6 @@
 #include "xfile/protect.h"
 
 static const char xfile_quick_help[] =
-	"usage: git xfile <command> [<args>]\n"
-	"\n"
 	"Share working files directly between devices in the same Git project.\n"
 	"\n"
 	"  On the publisher:\n"
@@ -38,14 +36,15 @@ static const char xfile_usage[] =
 	"   or: git xfile id\n"
 	"   or: git xfile del -- <path>\n"
 	"   or: git xfile clean\n"
-	"   or: git xfile invite (--dir=<path> | --all) [--name=<alias>] [--interface=<IPv4-or-none>] [--port=<port>] [--data-port=<port>] [--code]\n"
 	"   or: git xfile link [--dir=<path> | --all | --auto] [--name=<alias>] [--foreground] | --stop\n"
 	"   or: git xfile link --file=<path> --to=<device-id-or-paired-alias> [--name=<alias>] [--foreground]\n"
-	"   or: git xfile clone [--host=<alias>] [--all | --dir=<path>]\n"
+	"   or: git xfile clone [--host=<name-or-address>] [--dir=<path> | --all] [--sealed-only]\n"
 	"   or: git xfile list [--available] [--json]\n"
-	"   or: git xfile clone [--host=<name-or-address>] [--dir=<name> | --file=<path>] [--sealed-only]\n"
+	"   or: git xfile invite (--dir=<path> | --all) [--name=<alias>] [--interface=<IPv4-or-none>] [--port=<port>] [--data-port=<port>] [--code]\n"
 	"   or: git xfile clone [--interactive] [--connect=tcp:<IPv4>:<port>] [--name=<alias>] [--interface=<IPv4-or-none>] [--code]\n"
-	"\n"
+	"   or: git xfile clone [--host=<name-or-address>] [--dir=<name> | --file=<path>] [--sealed-only]";
+
+static const char xfile_link_help[] =
 	"link --auto uses automatically shareable directories after a saved selection.\n"
 	"link --all explicitly grants access to all current local directory snapshots, including private ones.";
 
@@ -1106,6 +1105,8 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		return 0;
 	}
 	if (argc <= 1 || (argc == 2 && !strcmp(argv[1], "-h"))) {
+		if (argc == 2)
+			printf("%s\n\n", xfile_usage);
 		puts(xfile_quick_help);
 		return argc <= 1 ? 2 : 0;
 	}
@@ -1114,7 +1115,7 @@ int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository
 		return cmd_xfile_service(3, identity, prefix, repo);
 	}
 	if (argc == 2 && !strcmp(argv[1], "--help-all")) {
-		puts(xfile_usage);
+		printf("%s\n\n%s\n", xfile_usage, xfile_link_help);
 		return 0;
 	}
 #ifdef _WIN32
