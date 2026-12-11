@@ -279,6 +279,27 @@ void prefetch_cache_entries(const struct index_state *istate,
 struct lock_file;
 int do_read_index(struct index_state *istate, const char *path,
 		  int must_exist); /* for testting only! */
+
+/* Flags for `read_index_from_ext()`. */
+enum read_index_flags {
+	/*
+	 * Load the index for read-only inspection without converting its
+	 * sparsity (neither expanding a sparse index nor collapsing a full
+	 * index) and without modifying on-disk or repository state (no
+	 * shared-index freshening, untracked-cache, split-index, or fsmonitor
+	 * tweaks). Any split-index base is still merged. An index loaded with
+	 * this flag must not be written back to disk.
+	 */
+	READ_INDEX_READ_ONLY = (1 << 0),
+};
+
+/*
+ * Load the index from `path` (resolving any split-index base relative to
+ * `gitdir`) into `istate`. Pass 0 for default `read_index_from()` behavior,
+ * or `READ_INDEX_READ_ONLY` for side-effect-free inspection.
+ */
+int read_index_from_ext(struct index_state *istate, const char *path,
+			const char *gitdir, enum read_index_flags flags);
 int read_index_from(struct index_state *, const char *path,
 		    const char *gitdir);
 int is_index_unborn(struct index_state *);
