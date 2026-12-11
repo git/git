@@ -226,18 +226,367 @@ test_expect_success '--drop-filtered refuses when a merge is in progress' '
 	test_grep "in progress" err
 '
 
-test_expect_success '--drop-filtered refuses to drop an index-referenced blob' '
+test_expect_success '--drop-filtered preserves index-referenced blobs' '
 	# Create a large blob, add it to the index and make it a promisor object
-	# so the index references it and enumeration picks it up.
+	# alongside an unreferenced large promisor blob.
 	test-tool genrandom idx 4096 >repo/tracked-big.bin &&
 	git -C repo add tracked-big.bin &&
-	OID=$(git -C repo rev-parse :tracked-big.bin) &&
-	printf "%s\n" "$OID" | pack_as_from_promisor >/dev/null &&
-	delete_object repo "$OID" &&
+	IDX_OID=$(git -C repo rev-parse :tracked-big.bin) &&
+	printf "%s\n" "$IDX_OID" | pack_as_from_promisor >/dev/null &&
+	delete_object repo "$IDX_OID" &&
+	UNREF_OID=$(promisor_blob unref-idx 4096) &&
 
-	test_must_fail git -C repo -c repack.writeBitmaps=false \
-		repack --drop-filtered --filter=blob:limit=1k --dry-run -a 2>err &&
-	test_grep "referenced by the current index" err
+	git -C repo repack --drop-filtered --filter=blob:limit=1k \
+		--dry-run -a >out &&
+	test_grep ! "$IDX_OID" out &&
+	test_grep "$UNREF_OID" out &&
+
+	git -C repo repack --drop-filtered --filter=blob:limit=1k -a &&
+	git -C repo cat-file --batch-all-objects --batch-check="%(objectname)" >present &&
+	test_grep "$IDX_OID" present &&
+	test_grep ! "$UNREF_OID" present
+'
+
+test_expect_success '--drop-filtered preserves HEAD blobs even when replaced in index' '
+	test_when_finished "rm -rf head-repo" &&
+	test_create_repo head-repo &&
+	test_commit -C head-repo base &&
+	git -C head-repo config core.repositoryformatversion 1 &&
+	git -C head-repo config extensions.partialclone origin &&
+	git -C head-repo config remote.origin.promisor true &&
+	git -C head-repo config remote.origin.url "." &&
+
+	test-tool genrandom head-blob 4096 >head-repo/head-big.bin &&
+	git -C head-repo add head-big.bin &&
+	git -C head-repo commit -m "add head-big" &&
+	HEAD_OID=$(git -C head-repo rev-parse HEAD:head-big.bin) &&
+	HASH=$(printf "%s\n" "$HEAD_OID" |
+		git -C head-repo pack-objects .git/objects/pack/pack) &&
+	>"head-repo/.git/objects/pack/pack-$HASH.promisor" &&
+	delete_object head-repo "$HEAD_OID" &&
+
+	# Replace the file in the index so HEAD_OID is only in HEAD, not the index.
+	echo small >head-repo/head-big.bin &&
+	git -C head-repo add head-big.bin &&
+
+	test-tool genrandom old-blob 4096 >old-blob &&
+	OLD_OID=$(git -C head-repo hash-object -w --stdin <old-blob) &&
+	OLD_HASH=$(printf "%s\n" "$OLD_OID" |
+		git -C head-repo pack-objects .git/objects/pack/pack) &&
+	>"head-repo/.git/objects/pack/pack-$OLD_HASH.promisor" &&
+	delete_object head-repo "$OLD_OID" &&
+
+	git -C head-repo repack --drop-filtered --filter=blob:limit=1k \
+		--dry-run -a >out &&
+	test_grep ! "$HEAD_OID" out &&
+	test_grep "$OLD_OID" out &&
+
+	git -C head-repo repack --drop-filtered --filter=blob:limit=1k -a &&
+	git -C head-repo cat-file --batch-all-objects --batch-check="%(objectname)" >present &&
+	test_grep "$HEAD_OID" present &&
+	test_grep ! "$OLD_OID" present
+'
+
+test_expect_success '--drop-filtered handles linked worktrees and bare repos' '
+	test_when_finished "rm -rf wt-src wt-bare.git wt-linked wt-sparse" &&
+	test_create_repo wt-src &&
+	test_commit -C wt-src base &&
+	mkdir -p wt-src/in-cone wt-src/out-of-cone &&
+	test-tool genrandom wt-head 4096 >wt-src/wt-head.bin &&
+	test-tool genrandom wt-sparse-in 4096 >wt-src/in-cone/keep.bin &&
+	test-tool genrandom wt-sparse-out 4096 >wt-src/out-of-cone/drop.bin &&
+	git -C wt-src add wt-head.bin in-cone/keep.bin out-of-cone/drop.bin &&
+	git -C wt-src commit -m "add wt-head and sparse dirs" &&
+	WT_HEAD_OID=$(git -C wt-src rev-parse HEAD:wt-head.bin) &&
+	WT_SPARSE_IN=$(git -C wt-src rev-parse HEAD:in-cone/keep.bin) &&
+	WT_SPARSE_OUT=$(git -C wt-src rev-parse HEAD:out-of-cone/drop.bin) &&
+
+	git clone --bare wt-src wt-bare.git &&
+	git -C wt-bare.git repack -a -d &&
+	git -C wt-bare.git config core.repositoryformatversion 1 &&
+	git -C wt-bare.git config extensions.partialclone origin &&
+	git -C wt-bare.git config remote.origin.promisor true &&
+	git -C wt-bare.git config remote.origin.url "." &&
+
+	# Mark the existing bare pack as promisor so HEAD blobs are promisor blobs.
+	for p in wt-bare.git/objects/pack/pack-*.pack
+	do
+		>"${p%.pack}.promisor" || return 1
+	done &&
+
+	git -C wt-bare.git worktree add ../wt-linked HEAD &&
+
+	# Stage another large promisor blob in the linked worktree index.
+	test-tool genrandom wt-idx 4096 >wt-linked/wt-idx.bin &&
+	git -C wt-linked add wt-idx.bin &&
+	WT_IDX_OID=$(git -C wt-linked rev-parse :wt-idx.bin) &&
+	HASH=$(printf "%s\n" "$WT_IDX_OID" |
+		git -C wt-bare.git pack-objects objects/pack/pack) &&
+	>"wt-bare.git/objects/pack/pack-$HASH.promisor" &&
+	rm "wt-bare.git/objects/$(test_oid_to_path "$WT_IDX_OID")" &&
+
+	# Add an unreferenced promisor blob that should be dropped.
+	test-tool genrandom wt-unref 4096 >wt-unref &&
+	WT_UNREF_OID=$(git -C wt-bare.git hash-object -w --stdin <wt-unref) &&
+	UNREF_HASH=$(printf "%s\n" "$WT_UNREF_OID" |
+		git -C wt-bare.git pack-objects objects/pack/pack) &&
+	>"wt-bare.git/objects/pack/pack-$UNREF_HASH.promisor" &&
+	rm "wt-bare.git/objects/$(test_oid_to_path "$WT_UNREF_OID")" &&
+
+	git -C wt-bare.git repack --drop-filtered --filter=blob:limit=1k \
+		--dry-run -a >out &&
+	test_grep ! "$WT_HEAD_OID" out &&
+	test_grep ! "$WT_IDX_OID" out &&
+	test_grep "$WT_UNREF_OID" out &&
+
+	git -C wt-bare.git repack --drop-filtered --filter=blob:limit=1k -a &&
+	git -C wt-bare.git cat-file --batch-all-objects --batch-check="%(objectname)" >present &&
+	test_grep "$WT_HEAD_OID" present &&
+	test_grep "$WT_IDX_OID" present &&
+	test_grep ! "$WT_UNREF_OID" present &&
+
+	# Linked worktree with a sparse index and staged edits must not expand
+	# or write loose tree objects during --dry-run worktree inspection.
+	(
+		sane_unset GIT_TEST_SPLIT_INDEX &&
+		git -C wt-bare.git worktree add ../wt-sparse HEAD &&
+		git -C wt-sparse sparse-checkout init --cone --sparse-index &&
+		git -C wt-sparse sparse-checkout set in-cone &&
+		git -C wt-sparse ls-files --sparse >sparse-entries &&
+		test_grep "^out-of-cone/$" sparse-entries &&
+		echo edited >wt-sparse/in-cone/staged.txt &&
+		git -C wt-sparse add in-cone/staged.txt &&
+		git -C wt-bare.git worktree remove --force ../wt-linked &&
+
+		git -C wt-bare.git count-objects >count.before &&
+		GIT_TRACE2_EVENT="$(pwd)/trace2-bare.txt" \
+			GIT_TRACE2_EVENT_NESTING=10 \
+			git -C wt-bare.git repack --drop-filtered \
+			--filter=blob:limit=1k --dry-run -a >out &&
+		git -C wt-bare.git count-objects >count.after &&
+		test_cmp count.before count.after &&
+		test_region ! index ensure_full_index trace2-bare.txt &&
+		test_grep ! "$WT_SPARSE_IN" out &&
+		test_grep "$WT_SPARSE_OUT" out
+	) &&
+
+	# Refuse when a linked worktree has a rebase or cherry-pick in progress.
+	git -C wt-bare.git worktree remove --force ../wt-sparse &&
+	git -C wt-bare.git worktree add ../wt-linked HEAD &&
+	git -C wt-linked checkout -b conflict-a &&
+	echo one >wt-linked/conflict.txt &&
+	git -C wt-linked add conflict.txt &&
+	git -C wt-linked commit -m one &&
+	git -C wt-linked checkout -b conflict-b HEAD~1 &&
+	echo two >wt-linked/conflict.txt &&
+	git -C wt-linked add conflict.txt &&
+	git -C wt-linked commit -m two &&
+
+	test_must_fail git -C wt-linked rebase conflict-a &&
+	test_must_fail git -C wt-bare.git repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run -a 2>err &&
+	test_grep "in progress" err &&
+	git -C wt-linked rebase --abort &&
+
+	test_must_fail git -C wt-linked cherry-pick conflict-a &&
+	test_must_fail git -C wt-bare.git repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run -a 2>err &&
+	test_grep "in progress" err &&
+	git -C wt-linked cherry-pick --abort
+'
+
+test_expect_success '--drop-filtered skips mode-160000 submodule gitlinks in HEAD' '
+	test_when_finished "rm -rf gitlink-repo" &&
+	test_create_repo gitlink-repo &&
+	test_commit -C gitlink-repo base &&
+	git -C gitlink-repo config core.repositoryformatversion 1 &&
+	git -C gitlink-repo config extensions.partialclone origin &&
+	git -C gitlink-repo config remote.origin.promisor true &&
+	git -C gitlink-repo config remote.origin.url "." &&
+
+	test-tool genrandom gl-keep 4096 >gitlink-repo/keep.bin &&
+	git -C gitlink-repo add keep.bin &&
+	FAKE_SUB=$(test_oid deadbeef) &&
+	git -C gitlink-repo update-index --add --cacheinfo "160000,$FAKE_SUB,sub" &&
+	git -C gitlink-repo commit -m "add keep and gitlink" &&
+	KEEP_OID=$(git -C gitlink-repo rev-parse HEAD:keep.bin) &&
+	HASH=$(printf "%s\n" "$KEEP_OID" |
+		git -C gitlink-repo pack-objects .git/objects/pack/pack) &&
+	>"gitlink-repo/.git/objects/pack/pack-$HASH.promisor" &&
+	delete_object gitlink-repo "$KEEP_OID" &&
+
+	test-tool genrandom gl-drop 4096 >gl-drop &&
+	DROP_OID=$(git -C gitlink-repo hash-object -w --stdin <gl-drop) &&
+	DROP_HASH=$(printf "%s\n" "$DROP_OID" |
+		git -C gitlink-repo pack-objects .git/objects/pack/pack) &&
+	>"gitlink-repo/.git/objects/pack/pack-$DROP_HASH.promisor" &&
+	delete_object gitlink-repo "$DROP_OID" &&
+
+	git -C gitlink-repo repack --drop-filtered --filter=blob:limit=1k \
+		--dry-run -a >out &&
+	test_grep ! "$KEEP_OID" out &&
+	test_grep "$DROP_OID" out &&
+
+	git -C gitlink-repo repack --drop-filtered --filter=blob:limit=1k -a &&
+	git -C gitlink-repo cat-file --batch-all-objects --batch-check="%(objectname)" >present &&
+	test_grep "$KEEP_OID" present &&
+	test_grep ! "$DROP_OID" present
+'
+
+test_expect_success '--drop-filtered drops sparse-excluded blobs in cone and non-cone mode' '
+	test_when_finished "rm -rf sparse-cone sparse-noncone" &&
+	(
+		sane_unset GIT_TEST_SPLIT_INDEX &&
+		for mode in cone noncone
+		do
+			dir="sparse-$mode" &&
+			test_create_repo "$dir" &&
+			mkdir -p "$dir/in-cone" "$dir/out-of-cone" &&
+			test-tool genrandom "in-$mode" 4096 >"$dir/in-cone/keep.bin" &&
+			test-tool genrandom "out-$mode" 4096 >"$dir/out-of-cone/drop.bin" &&
+			git -C "$dir" add in-cone/keep.bin out-of-cone/drop.bin &&
+			git -C "$dir" commit -m "initial" &&
+			IN_OID=$(git -C "$dir" rev-parse HEAD:in-cone/keep.bin) &&
+			OUT_OID=$(git -C "$dir" rev-parse HEAD:out-of-cone/drop.bin) &&
+
+			git -C "$dir" config core.repositoryformatversion 1 &&
+			git -C "$dir" config extensions.partialclone origin &&
+			git -C "$dir" config remote.origin.promisor true &&
+			git -C "$dir" config remote.origin.url "." &&
+
+			HASH=$(printf "%s\n%s\n" "$IN_OID" "$OUT_OID" |
+				git -C "$dir" pack-objects .git/objects/pack/pack) &&
+			>"$dir/.git/objects/pack/pack-$HASH.promisor" &&
+			delete_object "$dir" "$IN_OID" &&
+			delete_object "$dir" "$OUT_OID" &&
+
+			if test "$mode" = cone
+			then
+				git -C "$dir" sparse-checkout init --cone --sparse-index &&
+				git -C "$dir" sparse-checkout set in-cone &&
+				git -C "$dir" ls-files --sparse >sparse-entries &&
+				test_grep "^out-of-cone/$" sparse-entries
+			else
+				git -C "$dir" sparse-checkout set --no-cone "/in-cone/*"
+			fi &&
+
+			GIT_TRACE2_EVENT="$(pwd)/trace2-$mode.txt" \
+				GIT_TRACE2_EVENT_NESTING=10 \
+				git -C "$dir" repack --drop-filtered \
+				--filter=blob:limit=1k --dry-run -a >out &&
+			test_region ! index ensure_full_index "trace2-$mode.txt" &&
+			test_grep ! "$IN_OID" out &&
+			test_grep "$OUT_OID" out &&
+
+			git -C "$dir" repack --drop-filtered --filter=blob:limit=1k -a &&
+			git -C "$dir" cat-file --batch-all-objects --batch-check="%(objectname)" >present &&
+			test_grep "$IN_OID" present &&
+			test_grep ! "$OUT_OID" present || return 1
+		done
+	)
+'
+
+test_expect_success '--drop-filtered handles index with FSMN extension without leaking' '
+	test_when_finished "rm -rf fsmn-repo" &&
+	test_create_repo fsmn-repo &&
+	test_commit -C fsmn-repo base &&
+	git -C fsmn-repo config core.repositoryformatversion 1 &&
+	git -C fsmn-repo config extensions.partialclone origin &&
+	git -C fsmn-repo config remote.origin.promisor true &&
+	git -C fsmn-repo config remote.origin.url "." &&
+
+	test-tool genrandom fsmn-keep 4096 >fsmn-repo/keep.bin &&
+	git -C fsmn-repo add keep.bin &&
+	KEEP_OID=$(git -C fsmn-repo rev-parse :keep.bin) &&
+	git -C fsmn-repo update-index --fsmonitor &&
+	(cd fsmn-repo && test-tool dump-fsmonitor) >fsmn-dump &&
+	test_grep "^fsmonitor last update" fsmn-dump &&
+
+	test-tool genrandom fsmn-drop 4096 >fsmn-drop &&
+	DROP_OID=$(git -C fsmn-repo hash-object -w --stdin <fsmn-drop) &&
+	HASH=$(printf "%s\n%s\n" "$KEEP_OID" "$DROP_OID" |
+		git -C fsmn-repo pack-objects .git/objects/pack/pack) &&
+	>"fsmn-repo/.git/objects/pack/pack-$HASH.promisor" &&
+	delete_object fsmn-repo "$KEEP_OID" &&
+	delete_object fsmn-repo "$DROP_OID" &&
+
+	git -C fsmn-repo repack --drop-filtered --filter=blob:limit=1k \
+		--dry-run -a >out &&
+	test_grep ! "$KEEP_OID" out &&
+	test_grep "$DROP_OID" out
+'
+
+test_expect_success '--drop-filtered preserves split-index blobs without freshening shared index' '
+	test_when_finished "rm -rf split-repo" &&
+	test_create_repo split-repo &&
+	test_commit -C split-repo base &&
+	git -C split-repo config core.repositoryformatversion 1 &&
+	git -C split-repo config extensions.partialclone origin &&
+	git -C split-repo config remote.origin.promisor true &&
+	git -C split-repo config remote.origin.url "." &&
+
+	# Backdate staged.bin before adding so racy-git smudging does not copy
+	# KEEP_OID into .git/index; only merging the split-index base preserves
+	# it. Then backdate the active shared index to verify it is not freshened.
+	test-tool genrandom split-keep 4096 >split-repo/staged.bin &&
+	test-tool chmtime =-10 split-repo/staged.bin &&
+	git -C split-repo add staged.bin &&
+	KEEP_OID=$(git -C split-repo rev-parse :staged.bin) &&
+	git -C split-repo update-index --split-index &&
+	(cd split-repo && test-tool dump-split-index .git/index) >split-dump &&
+	test_grep ! "$KEEP_OID" split-dump &&
+	SHARED_OID=$(sed -n -e "s/^base //p" split-dump) &&
+	SHARED_IDX="split-repo/.git/sharedindex.$SHARED_OID" &&
+	test_path_is_file "$SHARED_IDX" &&
+	test-tool chmtime =-3600 "$SHARED_IDX" &&
+	MTIME_BEFORE=$(test-tool chmtime --get "$SHARED_IDX") &&
+
+	test-tool genrandom split-drop 4096 >split-drop &&
+	DROP_OID=$(git -C split-repo hash-object -w --stdin <split-drop) &&
+	HASH=$(printf "%s\n%s\n" "$KEEP_OID" "$DROP_OID" |
+		git -C split-repo pack-objects .git/objects/pack/pack) &&
+	>"split-repo/.git/objects/pack/pack-$HASH.promisor" &&
+	delete_object split-repo "$KEEP_OID" &&
+	delete_object split-repo "$DROP_OID" &&
+
+	git -C split-repo repack --drop-filtered --filter=blob:limit=1k \
+		--dry-run -a >out &&
+	test_grep ! "$KEEP_OID" out &&
+	test_grep "$DROP_OID" out &&
+	MTIME_AFTER=$(test-tool chmtime --get "$SHARED_IDX") &&
+	test "$MTIME_BEFORE" = "$MTIME_AFTER"
+'
+
+test_expect_success '--drop-filtered does not lazy-fetch missing HEAD subtrees' '
+	test_when_finished "rm -rf nofetch-repo" &&
+	test_create_repo nofetch-repo &&
+	mkdir nofetch-repo/sub &&
+	echo "in subtree" >nofetch-repo/sub/file.txt &&
+	test-tool genrandom nf-keep 4096 >nofetch-repo/keep.bin &&
+	git -C nofetch-repo add sub/file.txt keep.bin &&
+	git -C nofetch-repo commit -m "initial" &&
+	KEEP_OID=$(git -C nofetch-repo rev-parse HEAD:keep.bin) &&
+	SUBTREE_OID=$(git -C nofetch-repo rev-parse HEAD:sub) &&
+
+	git -C nofetch-repo config core.repositoryformatversion 1 &&
+	git -C nofetch-repo config extensions.partialclone origin &&
+	git -C nofetch-repo config remote.origin.promisor true &&
+	git -C nofetch-repo config remote.origin.url "file://$(pwd)/no-such-remote" &&
+
+	test-tool genrandom nf-drop 4096 >nf-drop &&
+	DROP_OID=$(git -C nofetch-repo hash-object -w --stdin <nf-drop) &&
+	HASH=$(printf "%s\n%s\n" "$KEEP_OID" "$DROP_OID" |
+		git -C nofetch-repo pack-objects .git/objects/pack/pack) &&
+	>"nofetch-repo/.git/objects/pack/pack-$HASH.promisor" &&
+	delete_object nofetch-repo "$KEEP_OID" &&
+	delete_object nofetch-repo "$DROP_OID" &&
+	delete_object nofetch-repo "$SUBTREE_OID" &&
+
+	git -C nofetch-repo repack --drop-filtered --filter=blob:limit=1k \
+		--dry-run -a >out 2>err &&
+	test_must_be_empty err &&
+	test_grep ! "$KEEP_OID" out &&
+	test_grep "$DROP_OID" out
 '
 
 test_expect_success '--drop-filtered preserves packed local blobs' '

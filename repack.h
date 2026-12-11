@@ -185,6 +185,22 @@ int enumerate_promisor_blobs(struct repository *repo,
 			     bool local_only,
 			     struct oidset *to_drop);
 
+/*
+ * Return true if any non-bare worktree has an in-progress operation
+ * (merge, rebase, am, cherry-pick, revert, or bisect).
+ */
+bool repack_worktree_operation_in_progress(struct repository *repo);
+
+/*
+ * Remove blobs referenced by any non-bare worktree's index or HEAD tree
+ * (excluding sparse-excluded entries and submodules) from to_drop.
+ * Callers should disable repo->fetch_if_missing before calling so missing
+ * promisor trees do not trigger lazy fetches. Returns 0 on success or a
+ * negative value on error (e.g. corrupt tree or excessive tree depth).
+ */
+int repack_exclude_worktree_blobs(struct repository *repo,
+				  struct oidset *to_drop);
+
 int write_cruft_pack(const struct write_pack_opts *opts,
 		     const char *cruft_expiration,
 		     unsigned long combine_cruft_below_size,

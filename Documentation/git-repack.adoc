@@ -212,12 +212,13 @@ and existing cruft packs are pruned immediately.
 +
 As a convenience, since dropped objects remain recoverable by lazy fetch,
 `--drop-filtered` refuses to run while another operation
-(merge, rebase, am, cherry-pick, revert, or bisect) is in progress, to
-avoid a surprising network fetch mid-operation, and refuses to drop any
-blob that the current index references, since such a blob would only be
-lazily re-fetched by the next command that inspects the working tree.
-These checks are skipped in bare repositories, which have neither a
-working tree nor an index.
+(merge, rebase, am, cherry-pick, revert, or bisect) is in progress in
+any worktree, to avoid a surprising network fetch mid-operation. Blobs
+referenced by `HEAD` or the index of any non-bare worktree (excluding
+entries hidden by sparse checkout) are automatically preserved rather
+than dropped, so routine working-tree commands do not immediately
+re-fetch them. Bare repositories with no linked worktrees skip these
+worktree checks.
 
 --dry-run::
 	Only meaningful with `--drop-filtered`. List the objects that
