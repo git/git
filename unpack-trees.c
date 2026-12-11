@@ -1,6 +1,7 @@
 #define DISABLE_SIGN_COMPARE_WARNINGS
 
 #include "git-compat-util.h"
+#include "xfile/protect.h"
 #include "advice.h"
 #include "strvec.h"
 #include "repository.h"
@@ -493,6 +494,14 @@ static int check_updates(struct unpack_trees_options *o,
 		remove_marked_cache_entries(istate, 0);
 		trace_performance_leave("check_updates");
 		return 0;
+	}
+
+	/* Preflight the entire update before creating or removing any file. */
+	for (i = 0; i < istate->cache_nr; i++) {
+		const struct cache_entry *ce = istate->cache[i];
+		if ((ce->ce_flags & (CE_UPDATE | CE_WT_REMOVE)) &&
+		    xfile_protected(repo, ce->name))
+			die(_("refusing to overwrite XFile-protected path: %s"), ce->name);
 	}
 
 	if (o->clone)

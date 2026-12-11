@@ -279,6 +279,8 @@ int cmd_verify_tag(int argc, const char **argv, const char *prefix, struct repos
 int cmd_version(int argc, const char **argv, const char *prefix, struct repository *repo);
 int cmd_whatchanged(int argc, const char **argv, const char *prefix, struct repository *repo);
 int cmd_worktree(int argc, const char **argv, const char *prefix, struct repository *repo);
+int cmd_xfile(int argc, const char **argv, const char *prefix, struct repository *repo);
+int cmd_xfile_service(int argc, const char **argv, const char *prefix, struct repository *repo);
 int cmd_write_tree(int argc, const char **argv, const char *prefix, struct repository *repo);
 int cmd_verify_pack(int argc, const char **argv, const char *prefix, struct repository *repo);
 int cmd_show_ref(int argc, const char **argv, const char *prefix, struct repository *repo);

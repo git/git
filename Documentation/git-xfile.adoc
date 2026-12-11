@@ -1,0 +1,238 @@
+git-xfile(1)
+============
+
+NAME
+----
+git-xfile - Exchange ignored working files with individually authorized devices
+
+SYNOPSIS
+--------
+[synopsis]
+git xfile add [--dry-run] [--to=<device>...] [--serve-via=<device>...] [--local-only] [--ttl=<duration>] -- <path>
+git xfile id
+git xfile del -- <path>
+git xfile clean
+git xfile link [--dir=<path> | --all | --auto] [--name=<alias>] [--foreground] | --stop
+git xfile link --file=<path> --to=<device-id-or-paired-alias> [--name=<alias>] [--foreground]
+git xfile clone [--host=<name-or-address>] [--dir=<path> | --all] [--sealed-only]
+git xfile list [--available] [--json]
+git xfile invite (--dir=<path> | --all) [--name=<alias>] [--interface=<IPv4-or-none>] [--port=<port>] [--data-port=<port>] [--code]
+git xfile clone [--interactive] [--connect=tcp:<IPv4>:<port>] [--name=<alias>] [--interface=<IPv4-or-none>] [--code]
+git xfile clone [--host=<name-or-address>] [--dir=<name> | --file=<path>] [--sealed-only]
+
+DESCRIPTION
+-----------
+XFile moves registered working files between devices. The Git origin carries
+encrypted announcements and grants. Data travels between authenticated peers.
+The local ignore rules protect registered paths in this XFile-enabled Git.
+
+FIRST USE
+---------
+Install the XFile-enabled Git on each device and use working trees with the same
+origin URL. Both devices need their usual Git credentials with permission to
+write the project's XFile refs. On the source, choose an untracked directory:
+
+------------
+git xfile add xfdoc
+git xfile link
+------------
+
+On the receiving device, run this in its checkout, then choose a source and item:
+
+------------
+git xfile clone
+git xfile list --json
+------------
+
+Registration creates a local snapshot. The first plain Git-origin link publishes
+all eligible ordinary directories without prompting. Keep the publisher online.
+The receiving entry becomes `ready` after the verified files are materialized.
+
+On first use, even for a local listing, XFile prepares a private device
+identity for the current OS account. A new account sees `[]` for the first
+listing. On Linux and macOS the usual state directory is
+`$HOME/.local/state/git-xfile`. For example, if `~/.local/state` is
+root-owned with mode 0755 and there is no XFile state there, a new
+device uses `$HOME/.git-xfile-state` automatically. Both locations use
+mode 0700. The chosen directory continues to hold this device's
+identity on subsequent runs. On Linux XFile creates a separate
+32-byte unlock file at
+`$HOME/.xfile-device-unlock` (mode 0600). On a fresh macOS account it
+uses the user's Keychain. An existing dev.2 installation using the
+standard file or Keychain can keep its identity. Continue to supply
+the original overrides for a custom installation.
+
+Installation and packaging do not enroll the installer or bake secrets
+into an image. No shell setup is required. To read the public key, run
+`git xfile id`. A fresh device can use the Git-origin workflow above.
+For an explicit local pairing, open an invitation in the publishing
+checkout. The interactive exchange creates both private profiles and grants
+the selected peer access to the listed directories. Manually imported
+profiles also work.
+
+COMMANDS
+--------
+add::
+	Register a regular file or directory. A newly registered ordinary directory
+	is eligible for a subsequent bare Git-origin link. Standalone files and
+	explicitly local-only or individually granted items stay outside that automatic
+	scope. Repeating add refreshes a snapshot and preserves its scope.
+	One or more
+	`--to` options replace the entire recipient list. Use `--local-only`
+	to remove all grants. A duration is a positive integer followed by
+	`h` or `d`. A tracked file conflicts. Back up and review any separate
+	migration of a file that already occurs in project history.
+del::
+	Withdraw a local publication or forget a local subscription.
+	The working file and its local protection remain.
+clean::
+	Withdraw all local publications and subscriptions in this working tree.
+list::
+	List local entries. Use `--available` to query paired peers and
+	`--json` for machine-readable output.
+id::
+	Print this account's full public device ID. Only give it to a publisher
+	after verifying that it belongs to the intended recipient.
+link::
+	Publish an encrypted offer on this checkout's origin. A plain link starts a
+	background publisher; use `--foreground` to see its progress and `--stop`
+	to take it offline. Automatic scope includes new ordinary directory
+	registrations. An explicit saved directory selection is restored exactly.
+	Use `--auto` to switch back to eligible directories. Stop an active service
+	before changing scope or picking up new snapshots.
++
+A dev.6 registration does not contain a reliable automatic sharing preference.
+Select an existing directory explicitly with `--dir=<path>`. An explicit
+`--all` grants access to all current unexpired local directory snapshots,
+including individually scoped or local-only directories. Use these overrides
+only for a deliberate grant. A changed device admission policy needs explicit
+scope confirmation where a prior policy is recorded.
++
+To publish a single file for one recipient through the Git origin, get the
+receiver's `git xfile id` over a trusted channel, register the file, and link it.
+Use its full ID or a verified alias in the publisher's paired checkout profile.
+The recipient must also satisfy the protected `xfile.allowedDevice` policy.
+This offer lasts for the running session. Only one publication can be active
+per device and project. Both endpoints need dev.7 for single-file Git offers.
++
+------------
+git xfile add --local-only -- model.step
+git xfile link --file=model.step --to=<receiver-id>
+------------
++
+In a fresh receiving checkout, use `git xfile clone --file=model.step` or
+select it with `git xfile clone`. A checkout already paired for legacy file
+fetches keeps that route for an explicit `--file`; use the interactive picker
+for an origin offer in such a checkout.
++
+Both endpoints need permission to update the repository's `refs/xfile/v6/`
+namespace with noninteractive Git credentials, and must use identical origin
+URLs. Each requester proves possession of its device key. By default, choosing
+the scope admits writers to the request namespace. Set one or more protected
+`xfile.allowedDevice` values (64-digit hexadecimal public keys) before linking
+to restrict that policy. A regular Git clone does not request a grant on origin.
++
+The ref names disclose device public keys and relationships. Host labels, TCP
+candidates, directory names and per-device grants are encrypted. File bytes
+travel on authenticated peer streams. Direct TCP can run in either direction.
+UDP STUN observes an egress address; a TCP connection must succeed independently.
+Protected `xfile.stun` accepts `off` or an observer host and port. Two networks
+that block both TCP directions require a relay. An existing enrolled deployment
+can select protected `xfile.linkBackend=coordinator` on both devices.
+invite::
+	Open a five-minute invitation for one peer. Use `--dir` for an
+	exact published directory or `--all` for all current, unexpired,
+	locally published directories (up to 128). The publisher prints the
+	grant scope. Both devices must have the same exact Git origin URL.
+	Select the invitation on the receiver, compare all six fingerprint
+	groups on both devices, and type `yes` on each if they match. Use
+	a trusted independent channel to compare when in different places.
+	The default alias combines the host name and a short key identifier.
++
+Use `--code` on both devices for a single-use 128-bit invitation
+delivered separately by the publisher. After successful pairing the
+invitation closes and the command serves the data until interrupted.
+A later `git xfile--service run --role=peer` serves existing grants.
+To invite another device, first stop the process using the data port.
++
+IPv4 multicast invitations use UDP 42320 with TTL 1 on one interface.
+Select an interface using `--interface` or `XFILE_INVITE_INTERFACE`.
+If no matching multicast reply arrives, the receiver probes one TCP
+invitation endpoint on 127.0.0.1 (default port 47361, overridden with
+`XFILE_INVITE_LOCAL_PORT`). This also discovers a container whose
+invitation port is published on the host. Use `--interface=none` or
+`XFILE_INVITE_INTERFACE=none` to skip multicast.
+The invitation and data listeners use TCP ports 47361 and 47362 by
+default. For routed or container connections, use a reachable numeric
+address and forward both ports. Keep the advertised data port number
+on the receiver-facing side. During an invitation, discovery reveals
+the device label and lets observers test guesses of the Git origin.
+clone::
+	On a Git-linked project, fetch the available advertisements, request device
+	access, then select a publisher and directory in the terminal. Use
+	`--host=<name> --all` for one publisher or `--all` for all authorized
+	publishers. The publisher must remain online during transfer.
++
+	Fetch from an authenticated peer in the current tree. A host or IP
+	selects an endpoint, while the paired public key establishes identity.
+	In a terminal, omitting path selectors opens a directory menu.
+	A new peer can be discovered or reached via `--connect`. Previously
+	paired peers can be selected while they are serving. Choose a
+	directory number or `all` for the chosen source, then confirm the byte
+	count. Each directory is verified and applied separately. A failure
+	stops the batch and reports progress. File selectors and noninteractive
+	explicit fetches retain their existing behavior.
+	Use `--sealed-only` to retain encrypted content without materializing it.
+
+SECURITY AND AVAILABILITY
+-------------------------
+Keep the wrapping key, local device state and working copy on devices you
+trust. Revocation controls new reads. A device that already obtained a
+plaintext copy or version key can retain it. If the only remaining source is
+offline, pending items cannot be fetched. This development build is for
+isolated acceptance testing. Consult the release acceptance report for
+implementation limits, tested platforms and protocol review status.
+
+SEE ALSO
+--------
+linkgit:git-xfile--service[1], linkgit:gitignore[5]
+
+GIT
+---
+Part of the linkgit:git[1] suite
+
+AFTER GIT CLONE
+---------------
+A regular interactive clone performs a short invitation lookup after
+checkout. Without a matching invitation or target profile the checkout
+finishes without enrolling a device. Quiet, nonterminal, bare, and
+no-checkout clones skip the default interactive lookup.
+Set `xfile.autoClone=off` in protected configuration to disable it,
+or `GIT_TERMINAL_PROMPT=0` to suppress interactive terminal prompts.
+A transfer failure leaves the ordinary checkout available.
+
+For preapproved noninteractive selections, set `xfile.autoClone` to
+`approved` and `xfile.autoOrigin` to the exact trusted Git remote URL
+in protected Git configuration. Add xfile.autoPick
+values such as file=private/demo or dir=CAD. Optionally set xfile.autoHost.
+Automatic transfers require the corresponding locally paired worktree,
+device keys and explicit item grants. Initialization of the new repository
+cannot enable this option for the user. An incomplete XFile transfer
+reports a warning and leaves the ordinary Git checkout available.
+
+TRANSFER COMPATIBILITY
+----------------------
+Modern peers negotiate separately authenticated streams to the chosen
+device. A transfer uses up to four parallel 4 MiB ciphertext ranges. An
+identity's incoming and outgoing data transfers share eight OS-locked
+slots across processes. An enrolled receiver can validate missing or
+corrupt ranges on retry, and can reuse a valid local object after renewed
+authorization. Both sides can still negotiate the legacy sequential
+transfer when talking to version 1.4-dev. A build without POSIX threads
+operates with one lane per item. Unix, direct TCP and authenticated
+multiplex-capable relays use the same per-item authorization.
+
+Paths are valid UTF-8 with portable name, length and canonical caseless
+collision checks. The Unicode 15.1 data used by those checks is compiled
+into the executable. See the release report for supported platforms and
+real network measurements.
