@@ -144,12 +144,16 @@ void existing_packs_collect(struct existing_packs *existing,
 		strbuf_addstr(&buf, base);
 		strbuf_strip_suffix(&buf, ".pack");
 
-		if (p->pack_keep || string_list_has_string(extra_keep, base))
+		if (string_list_has_string(extra_keep, base)) {
+			p->pack_keep_in_core = 1;
 			string_list_append(&existing->kept_packs, buf.buf);
-		else if (p->is_cruft)
+		} else if (p->pack_keep) {
+			string_list_append(&existing->kept_packs, buf.buf);
+		} else if (p->is_cruft) {
 			string_list_append(&existing->cruft_packs, buf.buf);
-		else
+		} else {
 			string_list_append(&existing->non_kept_packs, buf.buf);
+		}
 	}
 
 	existing->source = existing->repo->objects->source;
@@ -164,6 +168,16 @@ void existing_packs_collect(struct existing_packs *existing,
 int existing_packs_has_non_kept(const struct existing_packs *existing)
 {
 	return existing->non_kept_packs.nr || existing->cruft_packs.nr;
+}
+
+bool repack_has_local_kept_pack(struct repository *repo)
+{
+	struct packed_git *p;
+
+	repo_for_each_pack(repo, p)
+		if (p->pack_local && p->pack_keep)
+			return true;
+	return false;
 }
 
 static void existing_pack_mark_for_deletion(struct string_list_item *item)

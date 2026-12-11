@@ -79,7 +79,8 @@ struct existing_packs {
  *
  * A non-empty extra_keep must be sorted and use fspathcmp() as its
  * comparator. Its entries are pack basenames, including the ".pack"
- * suffix.
+ * suffix. Packs matching extra_keep are also marked with
+ * pack_keep_in_core = 1.
  */
 void existing_packs_collect(struct existing_packs *existing,
 			    const struct string_list *extra_keep);
@@ -94,6 +95,8 @@ void existing_packs_remove_redundant(struct existing_packs *existing,
 				     const char *packdir,
 				     bool wrote_incremental_midx);
 void existing_packs_release(struct existing_packs *existing);
+
+bool repack_has_local_kept_pack(struct repository *repo);
 
 struct generated_pack;
 
@@ -171,8 +174,15 @@ int write_filtered_pack(const struct write_pack_opts *opts,
 			struct existing_packs *existing,
 			struct string_list *names);
 
+/*
+ * Enumerate promisor blobs matching filter into to_drop. In-core kept
+ * packs are always skipped, and on-disk .keep packs are skipped when at
+ * least one local .keep pack exists (matching pack-objects
+ * --honor-pack-keep). Alternate packs are skipped when local_only is set.
+ */
 int enumerate_promisor_blobs(struct repository *repo,
 			     const struct list_objects_filter_options *filter,
+			     bool local_only,
 			     struct oidset *to_drop);
 
 int write_cruft_pack(const struct write_pack_opts *opts,

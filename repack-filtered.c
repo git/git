@@ -87,6 +87,7 @@ static int collect_promisor_blob(const struct object_id *oid,
 
 int enumerate_promisor_blobs(struct repository *repo,
 			     const struct list_objects_filter_options *filter,
+			     bool local_only,
 			     struct oidset *to_drop)
 {
 	struct oidset all_promisor_blobs = OIDSET_INIT;
@@ -94,7 +95,15 @@ int enumerate_promisor_blobs(struct repository *repo,
 		.repo = repo,
 		.set = &all_promisor_blobs
 	};
+	enum odb_for_each_object_flags flags =
+		ODB_FOR_EACH_OBJECT_PROMISOR_ONLY |
+		ODB_FOR_EACH_OBJECT_SKIP_IN_CORE_KEPT_PACKS;
 	int ret = 0;
+
+	if (local_only)
+		flags |= ODB_FOR_EACH_OBJECT_LOCAL_ONLY;
+	if (repack_has_local_kept_pack(repo))
+		flags |= ODB_FOR_EACH_OBJECT_SKIP_ON_DISK_KEPT_PACKS;
 
 	/*
 	 * The caller (cmd_repack) is responsible for validating that a
@@ -113,8 +122,7 @@ int enumerate_promisor_blobs(struct repository *repo,
 	 * ODB_FOR_EACH_OBJECT_PROMISOR_ONLY is the correct approach.
 	 */
 	ret = odb_for_each_object(repo->objects, NULL,
-			collect_promisor_blob, &cb,
-			ODB_FOR_EACH_OBJECT_PROMISOR_ONLY);
+				  collect_promisor_blob, &cb, flags);
 	if (ret)
 		goto cleanup;
 

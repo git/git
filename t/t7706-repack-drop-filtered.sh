@@ -308,4 +308,168 @@ test_expect_success '--pack-kept-objects still packs kept objects without --drop
 	test_grep "$KEPT_OID" new-objects
 '
 
+test_expect_success '--drop-filtered rejects precious-objects repo even on --dry-run' '
+	test_when_finished "rm -rf precious-repo" &&
+	test_create_repo precious-repo &&
+	test_commit -C precious-repo base &&
+	git -C precious-repo config core.repositoryformatversion 1 &&
+	git -C precious-repo config extensions.partialclone origin &&
+	git -C precious-repo config extensions.preciousObjects true &&
+	git -C precious-repo config remote.origin.promisor true &&
+	git -C precious-repo config remote.origin.url "." &&
+
+	test_must_fail git -C precious-repo repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run -a 2>err &&
+	test_grep "cannot delete packs in a precious-objects repo" err
+'
+
+test_expect_success '--drop-filtered respects .keep, --keep-pack, and -l' '
+	test_when_finished "rm -rf kept-repo alt-repo" &&
+	test_create_repo alt-repo &&
+	test_commit -C alt-repo alt-base &&
+	test-tool genrandom alt-big 3072 >alt-big &&
+	ALT_BIG=$(git -C alt-repo hash-object -w --stdin <alt-big) &&
+	test-tool genrandom alt-small 512 >alt-small &&
+	ALT_SMALL=$(git -C alt-repo hash-object -w --stdin <alt-small) &&
+	ALT_HASH=$(printf "%s\n%s\n" "$ALT_BIG" "$ALT_SMALL" |
+		git -C alt-repo pack-objects .git/objects/pack/pack) &&
+	>"alt-repo/.git/objects/pack/pack-$ALT_HASH.promisor" &&
+	delete_object alt-repo "$ALT_BIG" &&
+	delete_object alt-repo "$ALT_SMALL" &&
+
+	test_create_repo kept-repo &&
+	test_commit -C kept-repo base &&
+	git -C kept-repo config core.repositoryformatversion 1 &&
+	git -C kept-repo config extensions.partialclone origin &&
+	git -C kept-repo config remote.origin.promisor true &&
+	git -C kept-repo config remote.origin.url "." &&
+	echo "$(pwd)/alt-repo/.git/objects" >kept-repo/.git/objects/info/alternates &&
+
+	test-tool genrandom keep-dot 3072 >keep-dot &&
+	KEEP_DOT=$(git -C kept-repo hash-object -w --stdin <keep-dot) &&
+	KD_HASH=$(printf "%s\n" "$KEEP_DOT" |
+		git -C kept-repo pack-objects .git/objects/pack/pack) &&
+	>"kept-repo/.git/objects/pack/pack-$KD_HASH.promisor" &&
+	>"kept-repo/.git/objects/pack/pack-$KD_HASH.keep" &&
+	delete_object kept-repo "$KEEP_DOT" &&
+
+	test-tool genrandom keep-opt 3072 >keep-opt &&
+	KEEP_OPT=$(git -C kept-repo hash-object -w --stdin <keep-opt) &&
+	KO_HASH=$(printf "%s\n" "$KEEP_OPT" |
+		git -C kept-repo pack-objects .git/objects/pack/pack) &&
+	>"kept-repo/.git/objects/pack/pack-$KO_HASH.promisor" &&
+	delete_object kept-repo "$KEEP_OPT" &&
+
+	test-tool genrandom drop-me 3072 >drop-me &&
+	DROP_ME=$(git -C kept-repo hash-object -w --stdin <drop-me) &&
+	DM_HASH=$(printf "%s\n" "$DROP_ME" |
+		git -C kept-repo pack-objects .git/objects/pack/pack) &&
+	>"kept-repo/.git/objects/pack/pack-$DM_HASH.promisor" &&
+	delete_object kept-repo "$DROP_ME" &&
+
+	# Even without -l, --dry-run does not list alternate-only blobs.
+	git -C kept-repo repack --drop-filtered --filter=blob:limit=1k \
+		--dry-run -a --keep-pack="pack-$KO_HASH.pack" >out &&
+	test_grep "$DROP_ME" out &&
+	test_grep ! "$KEEP_DOT" out &&
+	test_grep ! "$KEEP_OPT" out &&
+	test_grep ! "$ALT_BIG" out &&
+
+	# Configured repack.packKeptObjects=true is ignored so .keep packs
+	# stay untouched and are not reported as drop candidates.
+	git -C kept-repo -c repack.packKeptObjects=true \
+		repack --drop-filtered --filter=blob:limit=1k --dry-run -a -l \
+		--keep-pack="pack-$KO_HASH.pack" >out &&
+	test_grep "$DROP_ME" out &&
+	test_grep ! "$KEEP_DOT" out &&
+	test_grep ! "$KEEP_OPT" out &&
+	test_grep ! "$ALT_BIG" out &&
+
+	git -C kept-repo -c repack.packKeptObjects=true \
+		repack --drop-filtered --filter=blob:limit=1k -a -l \
+		--keep-pack="pack-$KO_HASH.pack" &&
+
+	(
+		cd kept-repo/.git/objects/pack &&
+		printf "%s\n" pack-*.promisor | sort
+	) >actual-promisors &&
+	printf "%s\n" "pack-$KD_HASH.promisor" "pack-$KO_HASH.promisor" |
+		sort >expect-promisors &&
+	test_cmp expect-promisors actual-promisors &&
+
+	git -C kept-repo cat-file --batch-all-objects --batch-check="%(objectname)" >present &&
+	test_grep ! "$DROP_ME" present &&
+	test_grep "$KEEP_DOT" present &&
+	test_grep "$KEEP_OPT" present &&
+	test_grep "$ALT_BIG" present &&
+	test_grep "$ALT_SMALL" present &&
+
+	# Verify -l did not copy alternate blobs into the local repo.
+	mv kept-repo/.git/objects/info/alternates kept-repo/alternates.bak &&
+	git -C kept-repo cat-file --batch-all-objects \
+		--batch-check="%(objectname)" >local-after-l &&
+	test_grep ! "$ALT_BIG" local-after-l &&
+	test_grep ! "$ALT_SMALL" local-after-l &&
+
+	# Without -l, a live repack copies surviving alternate promisor blobs
+	# locally while still excluding filtered alternate blobs.
+	mv kept-repo/alternates.bak kept-repo/.git/objects/info/alternates &&
+	git -C kept-repo repack --drop-filtered --filter=blob:limit=1k -a \
+		--keep-pack="pack-$KO_HASH.pack" &&
+	rm kept-repo/.git/objects/info/alternates &&
+	git -C kept-repo cat-file --batch-all-objects \
+		--batch-check="%(objectname)" >local-after-nol &&
+	test_grep "$ALT_SMALL" local-after-nol &&
+	test_grep ! "$ALT_BIG" local-after-nol
+'
+
+test_expect_success 'repack without -l repacks alternate .keep promisor packs' '
+	test_when_finished "rm -rf alt-keep dissoc-normal dissoc-drop ak-big ak-small" &&
+	test_create_repo alt-keep &&
+	test_commit -C alt-keep alt-base &&
+	test-tool genrandom ak-big 3072 >ak-big &&
+	ALT_BIG=$(git -C alt-keep hash-object -w --stdin <ak-big) &&
+	test-tool genrandom ak-small 512 >ak-small &&
+	ALT_SMALL=$(git -C alt-keep hash-object -w --stdin <ak-small) &&
+	ALT_HASH=$(printf "%s\n%s\n" "$ALT_BIG" "$ALT_SMALL" |
+		git -C alt-keep pack-objects .git/objects/pack/pack) &&
+	>"alt-keep/.git/objects/pack/pack-$ALT_HASH.promisor" &&
+	>"alt-keep/.git/objects/pack/pack-$ALT_HASH.keep" &&
+	delete_object alt-keep "$ALT_BIG" &&
+	delete_object alt-keep "$ALT_SMALL" &&
+
+	for r in dissoc-normal dissoc-drop
+	do
+		test_create_repo "$r" &&
+		git -C "$r" config core.repositoryformatversion 1 &&
+		git -C "$r" config extensions.partialclone origin &&
+		git -C "$r" config remote.origin.promisor true &&
+		git -C "$r" config remote.origin.url "." &&
+		echo "$(pwd)/alt-keep/.git/objects" >"$r/.git/objects/info/alternates" ||
+			return 1
+	done &&
+
+	# Normal repack -a -d (e.g. clone --dissociate) copies all alternate
+	# .keep promisor objects locally.
+	git -C dissoc-normal repack -a -d &&
+	rm dissoc-normal/.git/objects/info/alternates &&
+	git -C dissoc-normal cat-file --batch-all-objects \
+		--batch-check="%(objectname)" >normal-present &&
+	test_grep "$ALT_BIG" normal-present &&
+	test_grep "$ALT_SMALL" normal-present &&
+
+	# --dry-run still omits alternate-only blobs, while live --drop-filtered
+	# without -l copies surviving alternate .keep blobs and drops filtered ones.
+	git -C dissoc-drop repack --drop-filtered --filter=blob:limit=1k \
+		--dry-run -a >out &&
+	test_grep ! "$ALT_BIG" out &&
+
+	git -C dissoc-drop repack --drop-filtered --filter=blob:limit=1k -a &&
+	rm dissoc-drop/.git/objects/info/alternates &&
+	git -C dissoc-drop cat-file --batch-all-objects \
+		--batch-check="%(objectname)" >drop-present &&
+	test_grep "$ALT_SMALL" drop-present &&
+	test_grep ! "$ALT_BIG" drop-present
+'
+
 test_done

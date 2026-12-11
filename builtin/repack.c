@@ -338,33 +338,6 @@ int cmd_repack(int argc,
 			die(_("--drop-filtered requires a promisor remote"));
 
 		/*
-		 * Refuse to run while another operation is in progress. A
-		 * dropped object would just be lazily re-fetched when the
-		 * operation resumes, but triggering a network fetch in the
-		 * middle of a half-finished
-		 * merge/rebase/cherry-pick/revert/bisect is a poor
-		 * experience, so this is a UX convenience rather than a
-		 * safety measure. Bare repositories have no such state, so
-		 * the check is skipped there.
-		 */
-		if (!is_bare_repository(repo)) {
-			struct wt_status_state state = { 0 };
-
-			wt_status_get_state(repo, &state, 0);
-			if (state.merge_in_progress || state.revert_in_progress ||
-			    state.rebase_in_progress || state.bisect_in_progress ||
-			    state.cherry_pick_in_progress || state.am_in_progress ||
-			    state.rebase_interactive_in_progress) {
-				wt_status_state_free_buffers(&state);
-				die(_("--drop-filtered cannot be used while "
-				      "another operation (merge, rebase, am, "
-				      "cherry-pick, revert, or bisect) is in "
-				      "progress"));
-			}
-			wt_status_state_free_buffers(&state);
-		}
-
-		/*
 		 * Explicit -b or --pack-kept-objects on the command line were
 		 * rejected above; silently override config-derived settings
 		 * for the duration of the command.
@@ -378,50 +351,6 @@ int cmd_repack(int argc,
 		 * redundant packs must be deleted. Imply -d.
 		 */
 		delete_redundant = 1;
-
-		ret = enumerate_promisor_blobs(repo, &po_args.filter_options, &drop_oids);
-
-		if (ret)
-			goto cleanup;
-
-		/*
-		 * Refuse to drop blobs that the current index references.
-		 * Such a blob would only be lazily re-fetched by the next
-		 * command that touches the worktree, so dropping it reclaims
-		 * nothing. This guard just avoids that churn. Bare
-		 * repositories have no index, so the check is skipped there.
-		 */
-		if (!is_bare_repository(repo) && oidset_size(&drop_oids)) {
-			struct index_state *istate = repo->index;
-			unsigned int i;
-
-			if (repo_read_index(repo) < 0)
-				die(_("could not read the index"));
-
-			for (i = 0; i < istate->cache_nr; i++) {
-				const struct cache_entry *ce = istate->cache[i];
-
-				if (oidset_contains(&drop_oids, &ce->oid))
-					die(_("cannot drop '%s' (%s): it is referenced by the current index"),
-						ce->name, oid_to_hex(&ce->oid));
-			}
-		}
-
-		if (dry_run) {
-			struct oidset_iter iter;
-			const struct object_id *oid;
-
-			oidset_iter_init(&drop_oids, &iter);
-			while ((oid = oidset_iter_next(&iter)))
-				printf("%s\n", oid_to_hex(oid));
-
-			/*
-			 * Only list the candidates to be dropped; skip
-			 * the actual repack
-			 */
-			ret = 0;
-			goto cleanup;
-		}
 	}
 
 	if (delete_redundant && repo->repository_format_precious_objects)
@@ -480,14 +409,94 @@ int cmd_repack(int argc,
 		strbuf_release(&path);
 	}
 
-	packdir = mkpathdup("%s/pack", repo_get_object_directory(repo));
-	packtmp_name = xstrfmt(".tmp-%d-pack", (int)getpid());
-	packtmp = mkpathdup("%s/%s", packdir, packtmp_name);
-
 	existing.repo = repo;
 	keep_pack_list.cmp = fspathcmp;
 	string_list_sort(&keep_pack_list);
 	existing_packs_collect(&existing, &keep_pack_list);
+
+	if (drop_filtered) {
+		/*
+		 * Refuse to run while another operation is in progress. A
+		 * dropped object would just be lazily re-fetched when the
+		 * operation resumes, but triggering a network fetch in the
+		 * middle of a half-finished
+		 * merge/rebase/cherry-pick/revert/bisect is a poor
+		 * experience, so this is a UX convenience rather than a
+		 * safety measure. Bare repositories have no such state, so
+		 * the check is skipped there.
+		 */
+		if (!is_bare_repository(repo)) {
+			struct wt_status_state state = { 0 };
+
+			wt_status_get_state(repo, &state, 0);
+			if (state.merge_in_progress || state.revert_in_progress ||
+			    state.rebase_in_progress || state.bisect_in_progress ||
+			    state.cherry_pick_in_progress || state.am_in_progress ||
+			    state.rebase_interactive_in_progress) {
+				wt_status_state_free_buffers(&state);
+				die(_("--drop-filtered cannot be used while "
+				      "another operation (merge, rebase, am, "
+				      "cherry-pick, revert, or bisect) is in "
+				      "progress"));
+			}
+			wt_status_state_free_buffers(&state);
+		}
+
+		/*
+		 * Restrict --dry-run to local packs so alternate-only blobs are
+		 * not reported as deleted; live runs without -l still include
+		 * alternate blobs in drop_oids so repack_promisor_objects()
+		 * does not copy filtered alternate blobs into local packs.
+		 */
+		ret = enumerate_promisor_blobs(repo, &po_args.filter_options,
+					       po_args.local || dry_run,
+					       &drop_oids);
+		if (ret)
+			goto cleanup;
+
+		/*
+		 * Refuse to drop blobs that the current index references.
+		 * Such a blob would only be lazily re-fetched by the next
+		 * command that touches the worktree, so dropping it reclaims
+		 * nothing. This guard just avoids that churn. Bare
+		 * repositories have no index, so the check is skipped there.
+		 */
+		if (!is_bare_repository(repo) && oidset_size(&drop_oids)) {
+			struct index_state *istate = repo->index;
+			unsigned int i;
+
+			if (repo_read_index(repo) < 0)
+				die(_("could not read the index"));
+
+			for (i = 0; i < istate->cache_nr; i++) {
+				const struct cache_entry *ce = istate->cache[i];
+
+				if (oidset_contains(&drop_oids, &ce->oid))
+					die(_("cannot drop '%s' (%s): it is referenced by the current index"),
+						ce->name, oid_to_hex(&ce->oid));
+			}
+		}
+
+		if (dry_run) {
+			struct oidset_iter iter;
+			const struct object_id *oid;
+
+			oidset_iter_init(&drop_oids, &iter);
+			while ((oid = oidset_iter_next(&iter)))
+				printf("%s\n", oid_to_hex(oid));
+
+			/*
+			 * Only list the candidates to be dropped; skip
+			 * the actual repack
+			 */
+			ret = 0;
+			goto cleanup;
+		}
+	}
+
+	packdir = mkpathdup("%s/pack", repo_get_object_directory(repo));
+	packtmp_name = xstrfmt(".tmp-%d-pack", (int)getpid());
+	packtmp = mkpathdup("%s/%s", packdir, packtmp_name);
 
 	if (geometry.split_factor) {
 		if (pack_everything)
@@ -854,5 +863,5 @@ cleanup:
 	pack_objects_args_release(&po_args);
 	pack_objects_args_release(&cruft_po_args);
 
-	return ret;
+	return ret < 0 ? 1 : ret;
 }
