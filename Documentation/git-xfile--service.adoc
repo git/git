@@ -1,0 +1,103 @@
+git-xfile--service(1)
+=====================
+
+NAME
+----
+git-xfile--service - Manage local XFile identity, trust and serving
+
+SYNOPSIS
+--------
+[synopsis]
+git xfile--service identity init
+git xfile--service hub init --origin=<url> --endpoint=tcp:<host>:<port> --bundle=<file>
+git xfile--service hub enroll --bundle=<file>
+git xfile--service hub run --listen=tcp:<address>:<port>
+git xfile--service identity show
+git xfile--service keychain import
+git xfile--service audit [--json]
+git xfile--service config check --file <profile>
+git xfile--service config import --file <profile>
+git xfile--service run --role=peer
+git xfile--service run --role=relay --listen=<endpoint>
+git xfile--service gc
+git xfile--service protect release -- <path>
+
+DESCRIPTION
+-----------
+The first local XFile command prepares the current OS account's device
+identity, private state directory and unlock backend. For local use, run
+`git xfile list --json` in a working tree. Use `identity show` to get the
+device public key when needed. In a fresh account, `identity show` can
+also be the first command, including outside a repository.
+`identity init` is still available for explicit provisioning. Repeated
+initialization preserves the identity.
+
+For cross-device use, exchange and verify public keys via an independent
+trusted channel and import a local, owner-only profile. Run the foreground peer in the
+associated checkout to serve. Stop it with the terminal interrupt.
+A source path is shared only after a per-item grant.
+Use protect release after withdrawing an entry when you intend to allow
+ordinary tracking or deletion of the remaining working file.
+
+A profile contains workspace (32 hexadecimal characters), name (local
+alias), root (absolute canonical checkout), listen (endpoint), and peer
+lines containing alias, 64-digit public key and endpoint. Both sides must
+agree on workspace. Endpoints include tcp:HOST:PORT, tcp:[IPV6]:PORT,
+and unix:/absolute/path. A listener is enabled only by explicit command.
+
+SERVING AND RECOVERY
+--------------------
+The relay command takes a TCP listening endpoint. All three participants
+use a separate owner-only file containing 32 random bytes, named by
+XFILE_RELAY_KEY_FILE. Configure one relay process per lane and use a
+relay:HOST:PORT endpoint for the owner's listener and recipient's route.
+Relay admission authenticates the two ends to the relay. Each data session
+also follows the normal end-to-end Noise and item permission checks.
+
+Use the gc subcommand to recover pending worktree transactions and reclaim
+expired or unreferenced vault objects. The current receiver requires its
+vault and checkout to be on the same filesystem for atomic replacement.
+
+LOCAL AUDIT AND KEY BACKENDS
+----------------------------
+On Linux and macOS XFile normally keeps state in
+`$HOME/.local/state/git-xfile`. For first use, if that location is absent
+and its parent cannot safely host a new directory (for example, a
+root-owned `~/.local/state` with mode 0755), XFile can create
+`$HOME/.git-xfile-state` under the user's private control. Each location
+requires mode 0700. Subsequent operations reuse the selected state,
+including after the preferred parent becomes writable. If both state
+directories exist, set `XFILE_HOME` to the known original directory.
+If access to an existing identity is lost, restore its directory and
+unlock material before retrying.
+
+Linux creates `$HOME/.xfile-device-unlock` with 32 random bytes
+and mode 0600. A fresh macOS installation uses the user Keychain.
+An existing Keychain enrollment is reused. A dev.2 file-backed device
+using the default file path can keep that file on macOS as well.
+
+To keep a custom dev.2 installation, supply its original `XFILE_HOME`
+and, for file-backed use, its original `XFILE_UNLOCK_FILE`. Both paths
+must be absolute, private and outside the worktree. Keep the unlock
+file separate from the state directory and vault. `XFILE_UNLOCK_BACKEND`
+can explicitly select `file` or, on supported macOS builds, `keychain`.
+Use `keychain import` with the original file to enroll an existing
+file-backed identity in the Keychain. A locked or unavailable enrolled
+Keychain, an invalid file, or missing original unlock material for an
+existing identity requires recovery. Restore access to the original key
+and retry. Keep a protected backup of both the unlock material and the
+encrypted state.
+
+The audit subcommand reads up to 256 encrypted local lifecycle events.
+The JSON output contains the local path, version, sequence, operation and
+public recipient/delegate keys. Treat its output as private project data.
+Only enrollment and materialization changes on this installation are
+covered. An authorized observer cannot use it to erase copies on a peer.
+
+SEE ALSO
+--------
+linkgit:git-xfile[1]
+
+GIT
+---
+Part of the linkgit:git[1] suite
