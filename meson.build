@@ -1299,6 +1299,7 @@ if host_machine.system() == 'darwin'
   compat_sources += 'compat/precompose_utf8.c'
   libgit_c_args += '-DPRECOMPOSE_UNICODE'
   libgit_c_args += '-DPROTECT_HFS_DEFAULT'
+  libgit_c_args += '-DOPEN_RETURNS_EINTR'
 endif
 
 # Configure general compatibility wrappers.
