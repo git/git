@@ -1302,6 +1302,19 @@ if host_machine.system() == 'darwin'
   libgit_c_args += '-DOPEN_RETURNS_EINTR'
 endif
 
+# New directories inherit the group of their parent directory, and the
+# setgid bit cannot be set on them by unprivileged users.
+if host_machine.system() in ['freebsd', 'openbsd']
+  libgit_c_args += '-DDIR_HAS_BSD_GROUP_SEMANTICS'
+endif
+
+# On some platforms fileno() is a macro that accesses the FILE structure
+# directly.
+if compiler.get_define('fileno', prefix: '#include <stdio.h>') != ''
+  compat_sources += 'compat/fileno.c'
+  libgit_c_args += '-DFILENO_IS_A_MACRO'
+endif
+
 # Configure general compatibility wrappers.
 if host_machine.system() == 'cygwin'
   compat_sources += [
