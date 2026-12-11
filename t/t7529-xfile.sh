@@ -26,11 +26,12 @@ test_expect_success !MINGW 'builtin dispatch and first local listing' '
 	git --list-cmds=builtins >builtins &&
 	test_grep "^xfile$" builtins &&
 	git init r &&
+	mkdir -m 700 xfile-home &&
 	echo "[]" >expect &&
-	git -C r xfile list --json >actual &&
+	HOME="$TRASH_DIRECTORY/xfile-home" git -C r xfile list --json >actual &&
 	test_cmp expect actual &&
-	test_path_is_file "$HOME/.local/state/git-xfile/identity" &&
-	test_path_is_file "$HOME/.xfile-device-unlock"
+	test_path_is_file xfile-home/.local/state/git-xfile/identity &&
+	test_path_is_file xfile-home/.xfile-device-unlock
 '
 
 test_expect_success !MINGW 'private local entry does not affect any Git ref or object' '

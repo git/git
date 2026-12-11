@@ -27,7 +27,14 @@ struct budget {
 };
 static struct budget budgets[XP_MAX_PEERS];
 #ifndef NO_PTHREADS
-static pthread_mutex_t budget_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t budget_lock;
+static pthread_once_t budget_once = PTHREAD_ONCE_INIT;
+static int budget_init_error;
+
+static void init_budget_lock(void)
+{
+	budget_init_error = pthread_mutex_init(&budget_lock, NULL);
+}
 #endif
 
 unsigned long long xr_clock_ms(void)
@@ -72,7 +79,8 @@ int xr_allow_list(const unsigned char peer[32])
 	if (!now)
 		return 0;
 #ifndef NO_PTHREADS
-	if (pthread_mutex_lock(&budget_lock))
+	if (pthread_once(&budget_once, init_budget_lock) || budget_init_error ||
+	    pthread_mutex_lock(&budget_lock))
 		return 0;
 #endif
 	ok = charge(peer, now);

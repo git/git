@@ -546,7 +546,6 @@ int xh_run(const char *listen, const unsigned char server_secret[32],
 #ifndef NO_PTHREADS
 	struct hub h = {
 		.secret = server_secret, .verifier = verifier, .workspace = workspace,
-		.lock = PTHREAD_MUTEX_INITIALIZER, .drained = PTHREAD_COND_INITIALIZER
 	};
 	pthread_attr_t attr;
 	int fd, rc = 7;
@@ -555,8 +554,12 @@ int xh_run(const char *listen, const unsigned char server_secret[32],
 	fd = xp_socket_open(listen, 1);
 	if (fd < 0)
 		return 5;
-	if (pthread_attr_init(&attr))
+	if (pthread_mutex_init(&h.lock, NULL))
 		goto close_listener;
+	if (pthread_cond_init(&h.drained, NULL))
+		goto destroy_lock;
+	if (pthread_attr_init(&attr))
+		goto destroy_drained;
 	if (pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED))
 		goto destroy_attr;
 	for (;;) {
@@ -580,10 +583,12 @@ int xh_run(const char *listen, const unsigned char server_secret[32],
 	stop(&h);
 destroy_attr:
 	pthread_attr_destroy(&attr);
+destroy_drained:
+	pthread_cond_destroy(&h.drained);
+destroy_lock:
+	pthread_mutex_destroy(&h.lock);
 close_listener:
 	close(fd);
-	pthread_cond_destroy(&h.drained);
-	pthread_mutex_destroy(&h.lock);
 	xf_wipe(&h, sizeof(h));
 	return rc;
 #else

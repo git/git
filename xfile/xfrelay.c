@@ -265,8 +265,20 @@ struct relay_task {
 	int active;
 };
 static struct relay_task tasks[RELAY_CAPACITY];
-static pthread_mutex_t tasks_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t drained = PTHREAD_COND_INITIALIZER;
+static pthread_mutex_t tasks_lock;
+static pthread_cond_t drained;
+static pthread_once_t tasks_once = PTHREAD_ONCE_INIT;
+static int tasks_init_error;
+
+static void init_tasks(void)
+{
+	tasks_init_error = pthread_mutex_init(&tasks_lock, NULL);
+	if (tasks_init_error)
+		return;
+	tasks_init_error = pthread_cond_init(&drained, NULL);
+	if (tasks_init_error)
+		pthread_mutex_destroy(&tasks_lock);
+}
 
 static void *pump_worker(void *arg)
 {
@@ -335,6 +347,13 @@ int xp_relay_run(const char *ep)
 		rc = 5;
 		goto done;
 	}
+#ifndef NO_PTHREADS
+	if (pthread_once(&tasks_once, init_tasks) || tasks_init_error) {
+		close(listener);
+		rc = 7;
+		goto done;
+	}
+#endif
 	for (;;) {
 		struct pollfd p = { listener, POLLIN, 0 };
 		int fd, role, r = poll(&p, 1, 1000);

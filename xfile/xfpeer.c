@@ -575,6 +575,19 @@ static void *serve_client(void *opaque)
 #endif
 	return NULL;
 }
+#ifndef NO_PTHREADS
+static int init_listener_threads(struct listener_state *state)
+{
+	if (pthread_mutex_init(&state->lock, NULL))
+		return -1;
+	if (pthread_cond_init(&state->idle, NULL)) {
+		pthread_mutex_destroy(&state->lock);
+		return -1;
+	}
+	return 0;
+}
+#endif
+
 static void dispatch(struct listener_state *state, int fd)
 {
 	struct accepted *job = malloc(sizeof(*job));
@@ -610,9 +623,6 @@ int xp_serve(const struct xv_ctx *ctx, int prebound)
 	unsigned char sk[32], pk[32];
 	struct listener_state state = {
 		.ctx = ctx, .profile = &p, .sk = sk, .pk = pk,
-#ifndef NO_PTHREADS
-		.lock = PTHREAD_MUTEX_INITIALIZER, .idle = PTHREAD_COND_INITIALIZER
-#endif
 	};
 	int listening = -1, lan_fd = -1, unix_lock = -1, relay, rc = xp_load_profile(&p);
 	if (rc || !ctx || strcmp(p.root, ctx->root))
@@ -641,6 +651,12 @@ int xp_serve(const struct xv_ctx *ctx, int prebound)
 		xf_wipe(sk, 32);
 		return 5;
 	}
+#ifndef NO_PTHREADS
+	if (init_listener_threads(&state)) {
+		rc = 7;
+		goto close_listener;
+	}
+#endif
 	for (;;) {
 		int fd = relay ? xp_relay_stream(p.listen, 1) : xp_lan_accept(listening, lan_fd, &p);
 		if (fd < 0) {
@@ -662,6 +678,7 @@ int xp_serve(const struct xv_ctx *ctx, int prebound)
 	pthread_mutex_unlock(&state.lock);
 	pthread_cond_destroy(&state.idle);
 	pthread_mutex_destroy(&state.lock);
+close_listener:
 #endif
 	if (lan_fd >= 0)
 		close(lan_fd);
@@ -702,9 +719,6 @@ int xp_link_serve(const struct xv_ctx *ctx, const struct xh_config *cfg, const c
 	uint16_t port = 0;
 	struct listener_state server = {
 		.ctx = ctx, .profile = &p, .sk = sk, .pk = pk, .offers = offers, .offer_count = count,
-#ifndef NO_PTHREADS
-		.lock = PTHREAD_MUTEX_INITIALIZER, .idle = PTHREAD_COND_INITIALIZER
-#endif
 	};
 #ifndef NO_PTHREADS
 	struct direct_listener listener = { .server = &server, .fd = -1 };
@@ -715,6 +729,10 @@ int xp_link_serve(const struct xv_ctx *ctx, const struct xh_config *cfg, const c
 	memcpy(p.workspace, cfg->workspace, sizeof(p.workspace));
 	xf_public(pk, sk);
 #ifndef NO_PTHREADS
+	if (init_listener_threads(&server)) {
+		xf_wipe(sk, sizeof(sk));
+		return 7;
+	}
 	if (!cfg->relay_only)
 		listener.fd = xp_link_listen(&port);
 	if (listener.fd >= 0 && pthread_create(&direct, NULL, accept_direct, &listener)) {
@@ -750,9 +768,6 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	struct listener_state state = {
 		.ctx = ctx, .profile = &p, .sk = sk, .pk = pk, .offers = offers,
 		.offer_count = count, .allowed = allowed, .allow_arg = allow_arg,
-#ifndef NO_PTHREADS
-		.lock = PTHREAD_MUTEX_INITIALIZER, .idle = PTHREAD_COND_INITIALIZER
-#endif
 	};
 	int prefer_wan = 0, claimed = 0, rc = 0;
 	if (!cfg->git_routes || (count && !offers) || count > XV_PAIR_MAX || !secret) {
@@ -764,15 +779,25 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	memcpy(sk, secret, sizeof(sk));
 	memcpy(p.workspace, cfg->workspace, sizeof(p.workspace));
 	xf_public(pk, sk);
+#ifndef NO_PTHREADS
+	if (init_listener_threads(&state)) {
+		fputs("xfile: cannot initialize XFile data worker synchronization\n", stderr);
+		if (ready_fd >= 0)
+			close(ready_fd);
+		xf_wipe(sk, sizeof(sk));
+		return 7;
+	}
+#endif
 	if (ready_fd >= 0) {
 		int listening;
 		ssize_t written;
 		int fd;
+
+		rc = 7;
 		if (route) {
 			fputs("xfile: reverse XFile data worker cannot acknowledge a direct listener\n", stderr);
 			close(ready_fd);
-			xf_wipe(sk, sizeof(sk));
-			return 7;
+			goto done;
 		}
 		/* xp_link_listen() already bound and listened on this socket.
 		 * Repeating listen preserves its port and confirms that the worker
@@ -786,8 +811,7 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 			fprintf(stderr, "xfile: cannot listen on XFile data socket: %s (errno %d)\n",
 				strerror(saved_errno), saved_errno);
 			close(ready_fd);
-			xf_wipe(sk, sizeof(sk));
-			return 7;
+			goto done;
 		}
 		/* Do not keep a caller's capture pipe or terminal open after ready.
 		 * Failures above remain visible even for a background publication. */
@@ -797,8 +821,7 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 			if (fd >= 0)
 				close(fd);
 			close(ready_fd);
-			xf_wipe(sk, sizeof(sk));
-			return 7;
+			goto done;
 		}
 		if (fd >= 0 && fd != STDERR_FILENO)
 			close(fd);
@@ -806,10 +829,9 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 			written = write(ready_fd, "R", 1);
 		} while (written < 0 && errno == EINTR);
 		close(ready_fd);
-		if (written != 1) {
-			xf_wipe(sk, sizeof(sk));
-			return 7;
-		}
+		if (written != 1)
+			goto done;
+		rc = 0;
 	}
 	for (;;) {
 		int fd;
@@ -879,6 +901,9 @@ static int git_serve(const struct xv_ctx *ctx, const struct xh_config *cfg,
 	while (state.clients)
 		pthread_cond_wait(&state.idle, &state.lock);
 	pthread_mutex_unlock(&state.lock);
+#endif
+done:
+#ifndef NO_PTHREADS
 	pthread_cond_destroy(&state.idle);
 	pthread_mutex_destroy(&state.lock);
 #endif

@@ -374,11 +374,7 @@ static int open_map(struct transfer *t, const char *name)
 }
 int xp_range_fetch(struct xr_receive *r, int *discard)
 {
-	struct transfer t = { .r = r, .map = -1,
-#ifndef NO_PTHREADS
-		.bitmap_lock = PTHREAD_MUTEX_INITIALIZER
-#endif
-	};
+	struct transfer t = { .r = r, .map = -1 };
 	struct lane lanes[LANES] = { { .t = NULL } };
 	int rc, cache = -1;
 	unsigned i, n = 1;
@@ -396,6 +392,8 @@ int xp_range_fetch(struct xr_receive *r, int *discard)
 	memcpy(mapname, r->partname, 81);
 	memcpy(mapname + 81, ".bits", 6);
 #ifndef NO_PTHREADS
+	if (pthread_mutex_init(&t.bitmap_lock, NULL))
+		return 7;
 	/* Probe outside any paired stream. Old relays can pair just one
 	 * connection, including while a client waits for the grant below. */
 	if (!multiplex && r->max_lanes > 1 && r->item->bytes > RANGE_SIZE)
