@@ -57,10 +57,8 @@ static int insert_loose_map(struct loose_object_map *map,
 			    const struct object_id *oid,
 			    const struct object_id *compat_oid)
 {
-	int inserted = 0;
+	int inserted = loose_object_map_add(map, oid, compat_oid);
 
-	inserted |= insert_oid_pair(map->to_compat, oid, compat_oid);
-	inserted |= insert_oid_pair(map->to_storage, compat_oid, oid);
 	if (inserted && cache)
 		oidtree_insert(cache, compat_oid, NULL);
 
@@ -153,6 +151,14 @@ int loose_object_map_lookup(const struct loose_object_map *map,
 		return 0;
 	}
 	return -1;
+}
+
+int loose_object_map_add(struct loose_object_map *map,
+			 const struct object_id *oid,
+			 const struct object_id *compat_oid)
+{
+	return insert_oid_pair(map->to_compat, oid, compat_oid) |
+		insert_oid_pair(map->to_storage, compat_oid, oid);
 }
 
 int repo_read_loose_object_map(struct repository *repo)

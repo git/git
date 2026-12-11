@@ -31,6 +31,15 @@ int loose_object_map_lookup(const struct loose_object_map *map,
 			    const struct git_hash_algo *to,
 			    struct object_id *dest);
 
+/*
+ * Add a mapping between `oid` and `compat_oid` in both directions.
+ *
+ * Returns 1 if newly inserted, 0 if it was already there.
+ */
+int loose_object_map_add(struct loose_object_map *map,
+			 const struct object_id *oid,
+			 const struct object_id *compat_oid);
+
 int repo_loose_object_map_oid(struct repository *repo,
 			      const struct object_id *src,
 			      const struct git_hash_algo *dest_algo,
