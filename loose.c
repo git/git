@@ -161,18 +161,6 @@ int loose_object_map_add(struct loose_object_map *map,
 		insert_oid_pair(map->to_storage, compat_oid, oid);
 }
 
-int repo_read_loose_object_map(struct repository *repo)
-{
-	struct odb_source_files *files = odb_source_files_downcast(repo->objects->source);
-
-	for (struct odb_files_dir *dir = files->dirs; dir; dir = dir->next) {
-		if (loose_object_map_load(dir->loose) < 0)
-			return -1;
-	}
-
-	return 0;
-}
-
 static int loose_object_map_write(const struct loose_object_map *loose_map, int fd)
 {
 	kh_oid_map_t *map = loose_map->to_compat;
@@ -240,22 +228,6 @@ errout:
 		close(fd);
 	rollback_lock_file(&lock);
 	strbuf_release(&buf);
-	return -1;
-}
-
-int repo_loose_object_map_oid(struct repository *repo,
-			      const struct object_id *src,
-			      const struct git_hash_algo *to,
-			      struct object_id *dest)
-{
-	struct odb_source_files *files = odb_source_files_downcast(repo->objects->source);
-
-	for (struct odb_files_dir *dir = files->dirs; dir; dir = dir->next) {
-		if (!dir->loose->map)
-			continue;
-		if (!loose_object_map_lookup(dir->loose->map, src, to, dest))
-			return 0;
-	}
 	return -1;
 }
 

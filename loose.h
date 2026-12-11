@@ -51,12 +51,6 @@ int loose_object_map_append(struct repository *repo, const char *path,
 			    const struct object_id *oid,
 			    const struct object_id *compat_oid);
 
-int repo_loose_object_map_oid(struct repository *repo,
-			      const struct object_id *src,
-			      const struct git_hash_algo *dest_algo,
-			      struct object_id *dest);
-int repo_read_loose_object_map(struct repository *repo);
-
 /*
  * Merge the mapping entries of the loose object index at `src` into the one at
  * `dst`. The resulting mapping file is written atomically.
