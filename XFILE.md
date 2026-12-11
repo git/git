@@ -13,7 +13,7 @@
 ```sh
 git clone --depth=1 --branch xfile-dev https://github.com/jeq430/git.git git-xfile-src &&
 cd git-xfile-src &&
-/bin/sh ./git-xfile-install.sh &&
+/bin/sh ./contrib/xfile/git-xfile-install.sh &&
 export PATH="$HOME/.local/opt/git-xfile/current/bin:$PATH" &&
 git xfile --version
 ```
@@ -21,7 +21,7 @@ git xfile --version
 已经下载源码的电脑，进入源码根目录后只需执行下面一行。首次安装与切换已有 Git 使用同一安装器。
 
 ```sh
-/bin/sh ./git-xfile-install.sh && export PATH="$HOME/.local/opt/git-xfile/current/bin:$PATH" && git xfile --version
+/bin/sh ./contrib/xfile/git-xfile-install.sh && export PATH="$HOME/.local/opt/git-xfile/current/bin:$PATH" && git xfile --version
 ```
 
 ### 2. 尚未安装 Git
