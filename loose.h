@@ -40,6 +40,17 @@ int loose_object_map_add(struct loose_object_map *map,
 			 const struct object_id *oid,
 			 const struct object_id *compat_oid);
 
+/*
+ * Append the mapping between `oid` and `compat_oid` to the loose
+ * object index file at `path`, writing the header first if the file
+ * is empty.
+ *
+ * Returns 0 on success, -1 on error.
+ */
+int loose_object_map_append(struct repository *repo, const char *path,
+			    const struct object_id *oid,
+			    const struct object_id *compat_oid);
+
 int repo_loose_object_map_oid(struct repository *repo,
 			      const struct object_id *src,
 			      const struct git_hash_algo *dest_algo,

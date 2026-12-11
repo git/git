@@ -204,21 +204,20 @@ out:
 	return ret;
 }
 
-static int write_one_object(struct odb_source_loose *loose,
+int loose_object_map_append(struct repository *repo, const char *path,
 			    const struct object_id *oid,
 			    const struct object_id *compat_oid)
 {
 	struct lock_file lock;
 	int fd;
 	struct stat st;
-	struct strbuf buf = STRBUF_INIT, path = STRBUF_INIT;
+	struct strbuf buf = STRBUF_INIT;
 
-	strbuf_addf(&path, "%s/loose-object-idx", loose->base.path);
-	repo_hold_lock_file_for_update_timeout(loose->base.odb->repo, &lock,
-					       path.buf, LOCK_DIE_ON_ERROR,
+	repo_hold_lock_file_for_update_timeout(repo, &lock,
+					       path, LOCK_DIE_ON_ERROR,
 					       LOOSE_OBJECT_IDX_LOCK_TIMEOUT_MS);
 
-	fd = open(path.buf, O_WRONLY | O_CREAT | O_APPEND, 0666);
+	fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0666);
 	if (fd < 0)
 		goto errout;
 	if (fstat(fd, &st) < 0)
@@ -231,19 +230,29 @@ static int write_one_object(struct odb_source_loose *loose,
 		goto errout;
 	if (close(fd))
 		goto errout;
-	adjust_shared_perm(loose->base.odb->repo, path.buf);
+	adjust_shared_perm(repo, path);
 	rollback_lock_file(&lock);
 	strbuf_release(&buf);
-	strbuf_release(&path);
 	return 0;
 errout:
-	error_errno(_("failed to write loose object index %s"), path.buf);
+	error_errno(_("failed to write loose object index %s"), path);
 	if (fd >= 0)
 		close(fd);
 	rollback_lock_file(&lock);
 	strbuf_release(&buf);
-	strbuf_release(&path);
 	return -1;
+}
+
+static int write_one_object(struct odb_source_loose *loose,
+			    const struct object_id *oid,
+			    const struct object_id *compat_oid)
+{
+	char *path = xstrfmt("%s/loose-object-idx", loose->base.path);
+	int ret = loose_object_map_append(loose->base.odb->repo, path,
+					  oid, compat_oid);
+
+	free(path);
+	return ret;
 }
 
 int repo_add_loose_object_map(struct odb_source_loose *loose,
