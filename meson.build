@@ -1742,7 +1742,7 @@ if get_option('runtime_prefix')
       KERN_PROC_PATHNAME; KERN_PROC;
     }
   ''', name: 'BSD KERN_PROC_PATHNAME')
-    libgit_c_args += '-DHAVE_NS_GET_EXECUTABLE_PATH'
+    libgit_c_args += '-DHAVE_BSD_KERN_PROC_SYSCTL'
   endif
 
   if host_machine.system() == 'linux'
