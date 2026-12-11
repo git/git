@@ -80,6 +80,45 @@ test_expect_success '--drop-filtered fails without a promisor remote' '
 	test_grep "drop-filtered requires a promisor remote" err
 '
 
+test_expect_success '--drop-filtered rejects incompatible repack options' '
+	test_must_fail git -C plain.git repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run -A 2>err &&
+	test_grep "options .--drop-filtered. and .-A. cannot be used together" err &&
+
+	test_must_fail git -C plain.git repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run -a --unpack-unreachable=now 2>err &&
+	test_grep "options .--drop-filtered. and .--unpack-unreachable. cannot be used together" err &&
+
+	test_must_fail git -C plain.git repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run -a -k 2>err &&
+	test_grep "options .--drop-filtered. and .-k/--keep-unreachable. cannot be used together" err &&
+
+	test_must_fail git -C plain.git repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run --cruft 2>err &&
+	test_grep "options .--drop-filtered. and .--cruft. cannot be used together" err &&
+
+	test_must_fail git -C plain.git repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run -a --cruft 2>err &&
+	test_grep "options .--drop-filtered. and .--cruft. cannot be used together" err &&
+
+	test_must_fail git -C plain.git repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run -a --geometric=2 2>err &&
+	test_grep "options .--drop-filtered. and .--geometric. cannot be used together" err &&
+
+	test_must_fail git -C plain.git repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run -a --write-midx=incremental 2>err &&
+	test_grep "options .--drop-filtered. and .--write-midx=incremental. cannot be used together" err &&
+
+	test_must_fail git -C plain.git repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run -a --pack-kept-objects 2>err &&
+	test_grep "options .--drop-filtered. and .--pack-kept-objects. cannot be used together" err &&
+
+	test_must_fail git -C plain.git -c repack.packKeptObjects=true \
+		repack --drop-filtered --filter=blob:limit=1k --dry-run -a \
+		--pack-kept-objects 2>err &&
+	test_grep "options .--drop-filtered. and .--pack-kept-objects. cannot be used together" err
+'
+
 # Enumeration tests using promisor pack
 test_expect_success 'setup repo with a promisor remote' '
 	rm -rf repo &&
@@ -240,6 +279,33 @@ test_expect_success '--drop-filtered preserves packed local blobs' '
 	test_grep "$PROM_SMALL" present &&
 	test_grep ! "$PROM_BIG" present &&
 	git -C local-repo cat-file -e "$LOCAL_BLOB"
+'
+
+test_expect_success '--pack-kept-objects still packs kept objects without --drop-filtered' '
+	test_when_finished "rm -rf normal-keep" &&
+	test_create_repo normal-keep &&
+	test_commit -C normal-keep kept-commit &&
+	KEPT_OID=$(git -C normal-keep rev-parse HEAD:kept-commit.t) &&
+	git -C normal-keep repack -a -d &&
+	for p in normal-keep/.git/objects/pack/pack-*.pack
+	do
+		KEPT_PACK="$p" || return 1
+	done &&
+	>"${KEPT_PACK%.pack}.keep" &&
+
+	test_commit -C normal-keep second-commit &&
+	git -C normal-keep repack -a -d --pack-kept-objects &&
+
+	>new-objects &&
+	for p in normal-keep/.git/objects/pack/pack-*.pack
+	do
+		if test "$p" != "$KEPT_PACK"
+		then
+			git -C normal-keep verify-pack -v "${p#normal-keep/}" >>new-objects ||
+				return 1
+		fi
+	done &&
+	test_grep "$KEPT_OID" new-objects
 '
 
 test_done

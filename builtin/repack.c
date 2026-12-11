@@ -187,6 +187,7 @@ int cmd_repack(int argc,
 	const char *opt_window_memory = NULL;
 	const char *opt_depth = NULL;
 	const char *opt_threads = NULL;
+	int opt_pack_kept_objects = -1;
 	unsigned long combine_cruft_below_size = 0ul;
 
 	struct option builtin_repack_options[] = {
@@ -240,7 +241,7 @@ int cmd_repack(int argc,
 		OPT_UNSIGNED(0, "max-pack-size", &po_args.max_pack_size,
 			     N_("maximum size of each packfile")),
 		OPT_PARSE_LIST_OBJECTS_FILTER(&po_args.filter_options),
-		OPT_BOOL(0, "pack-kept-objects", &po_args.pack_kept_objects,
+		OPT_BOOL(0, "pack-kept-objects", &opt_pack_kept_objects,
 				N_("repack objects in packs marked with .keep")),
 		OPT_STRING_LIST(0, "keep-pack", &keep_pack_list, N_("name"),
 				N_("do not repack this pack")),
@@ -282,9 +283,30 @@ int cmd_repack(int argc,
 	po_args.window_memory = xstrdup_or_null(opt_window_memory);
 	po_args.depth = xstrdup_or_null(opt_depth);
 	po_args.threads = xstrdup_or_null(opt_threads);
+	if (opt_pack_kept_objects >= 0)
+		po_args.pack_kept_objects = opt_pack_kept_objects;
 
 	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
-		!!filter_to, "--filter-to");
+				  !!filter_to, "--filter-to");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  pack_everything & LOOSEN_UNREACHABLE, "-A");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  !!unpack_unreachable, "--unpack-unreachable");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  keep_unreachable, "-k/--keep-unreachable");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  pack_everything & PACK_CRUFT, "--cruft");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  !!geometry.split_factor, "--geometric");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  write_midx == REPACK_WRITE_MIDX_INCREMENTAL,
+				  "--write-midx=incremental");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  opt_pack_kept_objects > 0,
+				  "--pack-kept-objects");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  write_bitmaps_given && write_bitmaps > 0,
+				  "--write-bitmap-index");
 
 	if (dry_run && !drop_filtered)
 		die(_("--dry-run only takes effect with --drop-filtered"));
@@ -306,15 +328,6 @@ int cmd_repack(int argc,
 		 */
 		if (po_args.filter_options.choice != LOFC_BLOB_LIMIT)
 			die(_("--drop-filtered only supports --filter=blob:limit=<n> for now"));
-
-		/*
-		 * An explicit -b on the command line is a conflict we have to
-		 * report; a bitmap setting from config is silently overridden
-		 * for the duration of the command.
-		 */
-		if (write_bitmaps_given && write_bitmaps > 0)
-			die(_("options '%s' and '%s' cannot be used together"),
-				"--drop-filtered", "--write-bitmap-index");
 
 		/*
 		 * Without a promisor remote there is nowhere to re-fetch the
@@ -351,7 +364,13 @@ int cmd_repack(int argc,
 			wt_status_state_free_buffers(&state);
 		}
 
+		/*
+		 * Explicit -b or --pack-kept-objects on the command line were
+		 * rejected above; silently override config-derived settings
+		 * for the duration of the command.
+		 */
 		write_bitmaps = 0;
+		po_args.pack_kept_objects = 0;
 
 		/*
 		 * Dropping objects means rebuilding the promisor packs
