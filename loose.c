@@ -139,6 +139,22 @@ int loose_object_map_load(struct odb_source_loose *loose)
 	return ret;
 }
 
+int loose_object_map_lookup(const struct loose_object_map *map,
+			    const struct object_id *src,
+			    const struct git_hash_algo *to,
+			    struct object_id *dest)
+{
+	kh_oid_map_t *kh_map = (to == map->compat_algo) ?
+		map->to_compat : map->to_storage;
+	khiter_t pos = kh_get_oid_map(kh_map, *src);
+
+	if (pos < kh_end(kh_map)) {
+		oidcpy(dest, kh_value(kh_map, pos));
+		return 0;
+	}
+	return -1;
+}
+
 int repo_read_loose_object_map(struct repository *repo)
 {
 	struct odb_source_files *files = odb_source_files_downcast(repo->objects->source);
@@ -245,21 +261,12 @@ int repo_loose_object_map_oid(struct repository *repo,
 			      struct object_id *dest)
 {
 	struct odb_source_files *files = odb_source_files_downcast(repo->objects->source);
-	kh_oid_map_t *map;
-	khiter_t pos;
 
 	for (struct odb_files_dir *dir = files->dirs; dir; dir = dir->next) {
-		struct loose_object_map *loose_map = dir->loose->map;
-		if (!loose_map)
+		if (!dir->loose->map)
 			continue;
-		map = (to == repo->compat_hash_algo) ?
-			loose_map->to_compat :
-			loose_map->to_storage;
-		pos = kh_get_oid_map(map, *src);
-		if (pos < kh_end(map)) {
-			oidcpy(dest, kh_value(map, pos));
+		if (!loose_object_map_lookup(dir->loose->map, src, to, dest))
 			return 0;
-		}
 	}
 	return -1;
 }

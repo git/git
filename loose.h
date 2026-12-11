@@ -18,6 +18,19 @@ void loose_object_map_init(struct loose_object_map **map,
 			   const struct git_hash_algo *compat_algo);
 void loose_object_map_clear(struct loose_object_map **map);
 int loose_object_map_load(struct odb_source_loose *loose);
+
+/*
+ * Look up the mapping of `src` into the algorithm `to`, which must be
+ * either the storage or the compatibility algorithm of the map. If
+ * found, the result is stored in `dest`.
+ *
+ * Returns 0 if the mapping is found, -1 otherwise.
+ */
+int loose_object_map_lookup(const struct loose_object_map *map,
+			    const struct object_id *src,
+			    const struct git_hash_algo *to,
+			    struct object_id *dest);
+
 int repo_loose_object_map_oid(struct repository *repo,
 			      const struct object_id *src,
 			      const struct git_hash_algo *dest_algo,
