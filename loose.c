@@ -65,9 +65,9 @@ static int insert_loose_map(struct loose_object_map *map,
 	return inserted;
 }
 
-static int loose_object_map_read(struct loose_object_map *map,
-				 const char *path,
-				 struct oidtree *cache)
+int loose_object_map_read(struct loose_object_map *map,
+			  const char *path,
+			  struct oidtree *cache)
 {
 	struct strbuf buf = STRBUF_INIT;
 	FILE *fp;

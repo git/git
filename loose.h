@@ -3,6 +3,7 @@
 
 #include "khash.h"
 
+struct oidtree;
 struct repository;
 struct odb_source_loose;
 
@@ -17,6 +18,18 @@ void loose_object_map_init(struct loose_object_map **map,
 			   const struct git_hash_algo *storage_algo,
 			   const struct git_hash_algo *compat_algo);
 void loose_object_map_clear(struct loose_object_map **map);
+
+/*
+ * Read the loose object index file at `path` and add the mappings it
+ * contains to `map`. If `cache` is not NULL, the compatibility object
+ * IDs of the newly added mappings are also inserted into it.
+ *
+ * A missing file is not an error. Returns 0 on success, -1 on error.
+ */
+int loose_object_map_read(struct loose_object_map *map,
+			  const char *path,
+			  struct oidtree *cache);
+
 int loose_object_map_load(struct odb_source_loose *loose);
 
 /*
