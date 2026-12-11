@@ -843,6 +843,35 @@ static int write_loose_object(struct odb_source_loose *loose,
 	return 0;
 }
 
+static int write_one_object(struct odb_source_loose *loose,
+			    const struct object_id *oid,
+			    const struct object_id *compat_oid)
+{
+	char *path = xstrfmt("%s/loose-object-idx", loose->base.path);
+	int ret = loose_object_map_append(loose->base.odb->repo, path,
+					  oid, compat_oid);
+
+	free(path);
+	return ret;
+}
+
+static int loose_add_oid_map(struct odb_source_loose *loose,
+			     const struct object_id *oid,
+			     const struct object_id *compat_oid)
+{
+	/* The map is only allocated when a compatibility algorithm is in use. */
+	if (!loose->map)
+		return 0;
+
+	if (!loose_object_map_add(loose->map, oid, compat_oid))
+		return 0;
+
+	if (loose->cache)
+		oidtree_insert(loose->cache, compat_oid, NULL);
+
+	return write_one_object(loose, oid, compat_oid);
+}
+
 static int odb_source_loose_write_object(struct odb_source *source,
 					 const void *buf, size_t len,
 					 enum object_type type,
@@ -861,7 +890,7 @@ static int odb_source_loose_write_object(struct odb_source *source,
 		return -1;
 
 	if (compat_oid)
-		return repo_add_loose_object_map(loose, oid, compat_oid);
+		return loose_add_oid_map(loose, oid, compat_oid);
 
 	return 0;
 }
@@ -985,7 +1014,7 @@ static int odb_source_loose_write_object_stream(struct odb_source *source,
 	loose_cache_mark_seen(loose, oid);
 
 	if (compat)
-		err = repo_add_loose_object_map(loose, oid, &compat_oid);
+		err = loose_add_oid_map(loose, oid, &compat_oid);
 
 cleanup:
 	strbuf_release(&tmp_file);

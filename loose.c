@@ -243,33 +243,6 @@ errout:
 	return -1;
 }
 
-static int write_one_object(struct odb_source_loose *loose,
-			    const struct object_id *oid,
-			    const struct object_id *compat_oid)
-{
-	char *path = xstrfmt("%s/loose-object-idx", loose->base.path);
-	int ret = loose_object_map_append(loose->base.odb->repo, path,
-					  oid, compat_oid);
-
-	free(path);
-	return ret;
-}
-
-int repo_add_loose_object_map(struct odb_source_loose *loose,
-			      const struct object_id *oid,
-			      const struct object_id *compat_oid)
-{
-	int inserted = 0;
-
-	if (!should_use_loose_object_map(loose->base.odb->repo))
-		return 0;
-
-	inserted = insert_loose_map(loose->map, loose->cache, oid, compat_oid);
-	if (inserted)
-		return write_one_object(loose, oid, compat_oid);
-	return 0;
-}
-
 int repo_loose_object_map_oid(struct repository *repo,
 			      const struct object_id *src,
 			      const struct git_hash_algo *to,
