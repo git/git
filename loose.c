@@ -1,9 +1,6 @@
 #include "git-compat-util.h"
 #include "hash.h"
 #include "path.h"
-#include "object-file.h"
-#include "odb.h"
-#include "odb/source-files.h"
 #include "hex.h"
 #include "repository.h"
 #include "wrapper.h"
@@ -15,11 +12,6 @@
 static const char *loose_object_header = "# loose-object-idx\n";
 
 #define LOOSE_OBJECT_IDX_LOCK_TIMEOUT_MS 1000
-
-static inline int should_use_loose_object_map(struct repository *repo)
-{
-	return repo->compat_hash_algo && repo->gitdir;
-}
 
 void loose_object_map_init(struct loose_object_map **map,
 			   const struct git_hash_algo *storage_algo,
@@ -103,37 +95,6 @@ out:
 	strbuf_release(&buf);
 	fclose(fp);
 
-	return ret;
-}
-
-int loose_object_map_load(struct odb_source_loose *loose)
-{
-	struct repository *repo = loose->base.odb->repo;
-	char *path;
-	int ret;
-
-	if (!should_use_loose_object_map(repo))
-		return 0;
-
-	if (!loose->map)
-		loose_object_map_init(&loose->map, repo->hash_algo,
-				      repo->compat_hash_algo);
-	if (!loose->cache) {
-		ALLOC_ARRAY(loose->cache, 1);
-		oidtree_init(loose->cache);
-	}
-
-	insert_loose_map(loose->map, loose->cache, repo->hash_algo->empty_tree,
-			 repo->compat_hash_algo->empty_tree);
-	insert_loose_map(loose->map, loose->cache, repo->hash_algo->empty_blob,
-			 repo->compat_hash_algo->empty_blob);
-	insert_loose_map(loose->map, loose->cache, repo->hash_algo->null_oid,
-			 repo->compat_hash_algo->null_oid);
-
-	path = xstrfmt("%s/loose-object-idx", loose->base.path);
-	ret = loose_object_map_read(loose->map, path, loose->cache);
-
-	free(path);
 	return ret;
 }
 

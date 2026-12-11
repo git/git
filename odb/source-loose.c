@@ -876,6 +876,42 @@ static int loose_add_oid_map(struct odb_source_loose *loose,
 	return write_one_object(loose, oid, compat_oid);
 }
 
+static inline int should_use_loose_object_map(struct repository *repo)
+{
+	return repo->compat_hash_algo && repo->gitdir;
+}
+
+static int loose_load_oid_map(struct odb_source_loose *loose)
+{
+	struct repository *repo = loose->base.odb->repo;
+	char *path;
+	int ret;
+
+	if (!should_use_loose_object_map(repo))
+		return 0;
+
+	if (!loose->map)
+		loose_object_map_init(&loose->map, repo->hash_algo,
+				      repo->compat_hash_algo);
+	if (!loose->cache) {
+		ALLOC_ARRAY(loose->cache, 1);
+		oidtree_init(loose->cache);
+	}
+
+	loose_add_oid_map(loose, repo->hash_algo->empty_tree,
+			  repo->compat_hash_algo->empty_tree, 0);
+	loose_add_oid_map(loose, repo->hash_algo->empty_blob,
+			  repo->compat_hash_algo->empty_blob, 0);
+	loose_add_oid_map(loose, repo->hash_algo->null_oid,
+			  repo->compat_hash_algo->null_oid, 0);
+
+	path = xstrfmt("%s/loose-object-idx", loose->base.path);
+	ret = loose_object_map_read(loose->map, path, loose->cache);
+
+	free(path);
+	return ret;
+}
+
 static int odb_source_loose_write_object(struct odb_source *source,
 					 const void *buf, size_t len,
 					 enum object_type type,
@@ -1082,7 +1118,7 @@ static int odb_source_loose_read_oid_map(struct odb_source *source,
 	 * let's reload the map to see if the object has appeared.
 	 */
 	if (flags & ODB_READ_OID_MAP_RELOAD)
-		loose_object_map_load(loose);
+		loose_load_oid_map(loose);
 	if (!loose->map)
 		return -1;
 	return loose_object_map_lookup(loose->map, src, to, dest);
@@ -1225,7 +1261,7 @@ struct odb_source_loose *odb_source_loose_new(struct object_database *odb,
 	if (!is_absolute_path(loose->base.path))
 		chdir_notify_register(odb_source_loose_reparent, loose);
 
-	loose_object_map_load(loose);
+	loose_load_oid_map(loose);
 
 	return loose;
 }

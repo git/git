@@ -5,7 +5,6 @@
 
 struct oidtree;
 struct repository;
-struct odb_source_loose;
 
 struct loose_object_map {
 	const struct git_hash_algo *storage_algo;
@@ -29,8 +28,6 @@ void loose_object_map_clear(struct loose_object_map **map);
 int loose_object_map_read(struct loose_object_map *map,
 			  const char *path,
 			  struct oidtree *cache);
-
-int loose_object_map_load(struct odb_source_loose *loose);
 
 /*
  * Look up the mapping of `src` into the algorithm `to`, which must be
