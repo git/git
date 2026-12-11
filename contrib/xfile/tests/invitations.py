@@ -26,8 +26,11 @@ class Terminal:
         self.buffer = b''
 
     def read(self, timeout):
-        if not select.select([self.fd], [], [], max(0, timeout))[0]:
+        if timeout <= 0 or not select.select([self.fd], [], [], timeout)[0]:
             raise AssertionError('terminal timed out')
+        return self._read_ready()
+
+    def _read_ready(self):
         try:
             return os.read(self.fd, 16384)
         except OSError as e:
@@ -52,25 +55,47 @@ class Terminal:
     def send(self, line):
         os.write(self.fd, line + b'\n')
 
-    def finish(self, expected=0):
-        deadline = time.monotonic() + 25
+    def _wait(self, timeout):
+        deadline = time.monotonic() + timeout
+        readable = self.fd >= 0
         while True:
             pid, status = os.waitpid(self.pid, os.WNOHANG)
             if pid:
                 self.pid = 0
-                assert os.WIFEXITED(status) and os.WEXITSTATUS(status) == expected, (status, expected)
-                return
-            assert time.monotonic() < deadline
-            time.sleep(.03)
+                return status
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise AssertionError(f'terminal child {self.pid} did not exit within {timeout}s')
+            interval = min(.03, remaining)
+            if readable:
+                if select.select([self.fd], [], [], interval)[0]:
+                    # Drain output while waiting so the child can finish writing.
+                    readable = bool(self._read_ready())
+            else:
+                time.sleep(interval)
+
+    def finish(self, expected=0):
+        status = self._wait(25)
+        assert os.WIFEXITED(status) and os.WEXITSTATUS(status) == expected, (status, expected)
 
     def close(self):
+        # Hang up the terminal before waiting for its session leader to exit.
+        if self.fd >= 0:
+            os.close(self.fd)
+            self.fd = -1
         if self.pid:
             try:
                 os.kill(self.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
-            os.waitpid(self.pid, 0)
-        os.close(self.fd)
+            self._wait(5)
+
+
+def test_terminal_output():
+    command = [sys.executable, '-c', 'import sys; sys.stdout.buffer.write(b"x" * 1048576); sys.exit(7)']
+    with contextlib.closing(Terminal(command, os.environ.copy())) as child:
+        child.finish(expected=7)
+    print('PASS terminal wait drains pending output and preserves the exit status')
 
 
 def scenario(git, base):
@@ -285,5 +310,6 @@ def scenario(git, base):
 
 
 if __name__ == '__main__':
+    test_terminal_output()
     with tempfile.TemporaryDirectory(prefix='xf-invitations-') as tmp:
         scenario(str(Path(sys.argv[1]).resolve()), Path(tmp).resolve())
