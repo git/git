@@ -14,6 +14,8 @@
 #include "xfile/protect.h"
 
 static const char xfile_quick_help[] =
+	"usage: git xfile <command> [<args>]\n"
+	"\n"
 	"Share working files directly between devices in the same Git project.\n"
 	"\n"
 	"  On the publisher:\n"
