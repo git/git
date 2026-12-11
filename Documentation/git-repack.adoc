@@ -184,12 +184,13 @@ depth is 4095.
 	linkgit:gitrepository-layout[5].
 
 --drop-filtered::
-	Delete the local objects that match the `--filter` specification
+	Delete local promisor objects that match the `--filter` specification
 	instead of keeping them in a separate packfile, reclaiming the
 	disk space they occupy. This is intended for partial clones,
 	where the filtered objects are promisor objects that remain
 	recoverable from the promisor remote and are lazily re-fetched
-	on demand when they are next needed.
+	on demand when they are next needed. Reachable locally created
+	non-promisor objects are preserved.
 +
 Only large blobs are supported for now, so `--filter=blob:limit=<n>`
 is currently the only accepted filter. Because dropped objects must be

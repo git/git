@@ -1,6 +1,6 @@
 #!/bin/sh
 
-test_description='git repack --drop-filtered enumerates filtered promisor blobs'
+test_description='git repack --drop-filtered'
 
 . ./test-lib.sh
 
@@ -199,6 +199,47 @@ test_expect_success '--drop-filtered refuses to drop an index-referenced blob' '
 	test_must_fail git -C repo -c repack.writeBitmaps=false \
 		repack --drop-filtered --filter=blob:limit=1k --dry-run -a 2>err &&
 	test_grep "referenced by the current index" err
+'
+
+test_expect_success '--drop-filtered preserves packed local blobs' '
+	test_when_finished "rm -rf local-repo" &&
+	test_create_repo local-repo &&
+	test_commit -C local-repo base &&
+	git -C local-repo config core.repositoryformatversion 1 &&
+	git -C local-repo config extensions.partialclone origin &&
+	git -C local-repo config remote.origin.promisor true &&
+	git -C local-repo config remote.origin.url "." &&
+
+	# Commit a large local blob, then remove it from HEAD/index so it is
+	# reachable only via HEAD~1 (not --indexed-objects), and pack it into
+	# a non-promisor pack with the loose copy removed.
+	test-tool genrandom local-committed 4096 >local-repo/local-big.bin &&
+	git -C local-repo add local-big.bin &&
+	git -C local-repo commit -m "add local big blob" &&
+	LOCAL_BLOB=$(git -C local-repo rev-parse HEAD:local-big.bin) &&
+	git -C local-repo rm local-big.bin &&
+	git -C local-repo commit -m "remove local big blob" &&
+	git -C local-repo repack -a -d &&
+	test_path_is_missing "local-repo/.git/objects/$(test_oid_to_path "$LOCAL_BLOB")" &&
+
+	# Add a promisor pack with a big blob and a small blob.
+	test-tool genrandom pbig 3072 >pbig &&
+	PROM_BIG=$(git -C local-repo hash-object -w --stdin <pbig) &&
+	test-tool genrandom psmall 512 >psmall &&
+	PROM_SMALL=$(git -C local-repo hash-object -w --stdin <psmall) &&
+	HASH=$(printf "%s\n%s\n" "$PROM_BIG" "$PROM_SMALL" |
+		git -C local-repo pack-objects .git/objects/pack/pack) &&
+	>"local-repo/.git/objects/pack/pack-$HASH.promisor" &&
+	delete_object local-repo "$PROM_BIG" &&
+	delete_object local-repo "$PROM_SMALL" &&
+
+	git -C local-repo repack --drop-filtered --filter=blob:limit=1k -a &&
+
+	git -C local-repo cat-file --batch-all-objects --batch-check="%(objectname)" >present &&
+	test_grep "$LOCAL_BLOB" present &&
+	test_grep "$PROM_SMALL" present &&
+	test_grep ! "$PROM_BIG" present &&
+	git -C local-repo cat-file -e "$LOCAL_BLOB"
 '
 
 test_done

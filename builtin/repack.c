@@ -289,6 +289,10 @@ int cmd_repack(int argc,
 	if (dry_run && !drop_filtered)
 		die(_("--dry-run only takes effect with --drop-filtered"));
 
+	if (filter_to && !po_args.filter_options.choice)
+		die(_("option '%s' can only be used along with '%s'"),
+		    "--filter-to", "--filter");
+
 	if (drop_filtered) {
 		if (!po_args.filter_options.choice)
 			die(_("--drop-filtered requires --filter"));
@@ -560,11 +564,15 @@ int cmd_repack(int argc,
 		strvec_push(&cmd.args, "--incremental");
 	}
 
-	if (po_args.filter_options.choice)
+	/*
+	 * With --drop-filtered, filtering applies only to promisor objects
+	 * handled in repack_promisor_objects(). Do not pass --filter to the
+	 * main pack-objects invocation, which repacks locally created
+	 * non-promisor objects that cannot be re-fetched from the remote.
+	 */
+	if (po_args.filter_options.choice && !drop_filtered)
 		strvec_pushf(&cmd.args, "--filter=%s",
 			     expand_list_objects_filter_spec(&po_args.filter_options));
-	else if (filter_to)
-		die(_("option '%s' can only be used along with '%s'"), "--filter-to", "--filter");
 
 	if (geometry.split_factor)
 		cmd.in = -1;
