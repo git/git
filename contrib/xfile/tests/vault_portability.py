@@ -112,10 +112,19 @@ with tempfile.TemporaryDirectory() as d:
     name='Δοκιμή-𠀀'
     folder=wa/name
     folder.mkdir()
-    (folder/'Café').write_text('revision one')
-    (folder/'Cafe\u0301').write_text('competing spelling')
-    assert add(a,name,peer)==3
-    (folder/'Cafe\u0301').unlink()
+    original = folder/'Café'
+    competing = folder/'Cafe\u0301'
+    original.write_text('revision one')
+    try:
+        with competing.open('x') as entry:
+            entry.write('competing spelling')
+    except FileExistsError:
+        # Some filesystems treat NFC and NFD spellings as the same file.
+        assert competing.samefile(original)
+        print('SKIP distinct NFC/NFD entries on a normalization-insensitive filesystem')
+    else:
+        assert add(a,name,peer)==3
+        competing.unlink()
     (folder/'👩\u200d🔬.step').write_text('private synthetic calibration')
     assert not add(a,name,peer)
     assert events(a)[-1].recipients==1 and bytes(events(a)[-1].acl[0])==bytes(peer)
