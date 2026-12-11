@@ -21,10 +21,14 @@ static inline int should_use_loose_object_map(struct repository *repo)
 	return repo->compat_hash_algo && repo->gitdir;
 }
 
-void loose_object_map_init(struct loose_object_map **map)
+void loose_object_map_init(struct loose_object_map **map,
+			   const struct git_hash_algo *storage_algo,
+			   const struct git_hash_algo *compat_algo)
 {
-	struct loose_object_map *m;
-	m = xmalloc(sizeof(**map));
+	struct loose_object_map *m = xmalloc(sizeof(**map));
+
+	m->storage_algo = storage_algo;
+	m->compat_algo = compat_algo;
 	m->to_compat = kh_init_oid_map();
 	m->to_storage = kh_init_oid_map();
 	*map = m;
@@ -63,8 +67,8 @@ static int insert_loose_map(struct loose_object_map *map,
 	return inserted;
 }
 
-static int loose_object_map_read(struct repository *repo, const char *path,
-				 struct loose_object_map *map,
+static int loose_object_map_read(struct loose_object_map *map,
+				 const char *path,
 				 struct oidtree *cache)
 {
 	struct strbuf buf = STRBUF_INIT;
@@ -85,9 +89,9 @@ static int loose_object_map_read(struct repository *repo, const char *path,
 	while (!strbuf_getline_lf(&buf, fp)) {
 		const char *p;
 		struct object_id oid, compat_oid;
-		if (parse_oid_hex_algop(buf.buf, &oid, &p, repo->hash_algo) ||
+		if (parse_oid_hex_algop(buf.buf, &oid, &p, map->storage_algo) ||
 		    *p++ != ' ' ||
-		    parse_oid_hex_algop(p, &compat_oid, &p, repo->compat_hash_algo) ||
+		    parse_oid_hex_algop(p, &compat_oid, &p, map->compat_algo) ||
 		    p != buf.buf + buf.len) {
 			ret = -1;
 			goto out;
@@ -114,7 +118,8 @@ int loose_object_map_load(struct odb_source_loose *loose)
 		return 0;
 
 	if (!loose->map)
-		loose_object_map_init(&loose->map);
+		loose_object_map_init(&loose->map, repo->hash_algo,
+				      repo->compat_hash_algo);
 	if (!loose->cache) {
 		ALLOC_ARRAY(loose->cache, 1);
 		oidtree_init(loose->cache);
@@ -128,7 +133,7 @@ int loose_object_map_load(struct odb_source_loose *loose)
 			 repo->compat_hash_algo->null_oid);
 
 	path = xstrfmt("%s/loose-object-idx", loose->base.path);
-	ret = loose_object_map_read(repo, path, loose->map, loose->cache);
+	ret = loose_object_map_read(loose->map, path, loose->cache);
 
 	free(path);
 	return ret;
@@ -146,8 +151,7 @@ int repo_read_loose_object_map(struct repository *repo)
 	return 0;
 }
 
-static int loose_object_map_write(struct repository *repo,
-				  struct loose_object_map *loose_map, int fd)
+static int loose_object_map_write(const struct loose_object_map *loose_map, int fd)
 {
 	kh_oid_map_t *map = loose_map->to_compat;
 	struct strbuf buf = STRBUF_INIT;
@@ -160,8 +164,8 @@ static int loose_object_map_write(struct repository *repo,
 
 	for (; iter != kh_end(map); iter++) {
 		if (kh_exist(map, iter)) {
-			if (oideq(&kh_key(map, iter), repo->hash_algo->empty_tree) ||
-			    oideq(&kh_key(map, iter), repo->hash_algo->empty_blob))
+			if (oideq(&kh_key(map, iter), loose_map->storage_algo->empty_tree) ||
+			    oideq(&kh_key(map, iter), loose_map->storage_algo->empty_blob))
 				continue;
 			strbuf_addf(&buf, "%s %s\n", oid_to_hex(&kh_key(map, iter)), oid_to_hex(kh_value(map, iter)));
 			if (write_in_full(fd, buf.buf, buf.len) < 0)
@@ -284,9 +288,10 @@ int loose_object_idx_merge(struct repository *repo, const char *src,
 	int ret;
 	int fd;
 
-	loose_object_map_init(&map);
+	loose_object_map_init(&map, repo->hash_algo,
+			      repo->compat_hash_algo);
 
-	if (loose_object_map_read(repo, src, map, NULL) < 0) {
+	if (loose_object_map_read(map, src, NULL) < 0) {
 		ret = error(_("unable to read loose object index %s"), src);
 		goto out;
 	}
@@ -298,12 +303,12 @@ int loose_object_idx_merge(struct repository *repo, const char *src,
 		goto out;
 	}
 
-	if (loose_object_map_read(repo, dst, map, NULL) < 0) {
+	if (loose_object_map_read(map, dst, NULL) < 0) {
 		ret = error(_("unable to read loose object index %s"), dst);
 		goto out;
 	}
 
-	if (loose_object_map_write(repo, map, fd) < 0) {
+	if (loose_object_map_write(map, fd) < 0) {
 		ret = error_errno(_("unable to write %s"),
 				  get_lock_file_path(&lock));
 		goto out;

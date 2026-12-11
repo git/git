@@ -7,11 +7,15 @@ struct repository;
 struct odb_source_loose;
 
 struct loose_object_map {
+	const struct git_hash_algo *storage_algo;
+	const struct git_hash_algo *compat_algo;
 	kh_oid_map_t *to_compat;
 	kh_oid_map_t *to_storage;
 };
 
-void loose_object_map_init(struct loose_object_map **map);
+void loose_object_map_init(struct loose_object_map **map,
+			   const struct git_hash_algo *storage_algo,
+			   const struct git_hash_algo *compat_algo);
 void loose_object_map_clear(struct loose_object_map **map);
 int loose_object_map_load(struct odb_source_loose *loose);
 int repo_loose_object_map_oid(struct repository *repo,
