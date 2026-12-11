@@ -857,7 +857,8 @@ static int write_one_object(struct odb_source_loose *loose,
 
 static int loose_add_oid_map(struct odb_source_loose *loose,
 			     const struct object_id *oid,
-			     const struct object_id *compat_oid)
+			     const struct object_id *compat_oid,
+			     enum odb_write_oid_map_flags flags)
 {
 	/* The map is only allocated when a compatibility algorithm is in use. */
 	if (!loose->map)
@@ -868,6 +869,9 @@ static int loose_add_oid_map(struct odb_source_loose *loose,
 
 	if (loose->cache)
 		oidtree_insert(loose->cache, compat_oid, NULL);
+
+	if (!(flags & ODB_WRITE_OID_MAP_WRITE))
+		return 0;
 
 	return write_one_object(loose, oid, compat_oid);
 }
@@ -890,7 +894,8 @@ static int odb_source_loose_write_object(struct odb_source *source,
 		return -1;
 
 	if (compat_oid)
-		return loose_add_oid_map(loose, oid, compat_oid);
+		return loose_add_oid_map(loose, oid, compat_oid,
+					 ODB_WRITE_OID_MAP_WRITE);
 
 	return 0;
 }
@@ -1014,7 +1019,8 @@ static int odb_source_loose_write_object_stream(struct odb_source *source,
 	loose_cache_mark_seen(loose, oid);
 
 	if (compat)
-		err = loose_add_oid_map(loose, oid, &compat_oid);
+		err = loose_add_oid_map(loose, oid, &compat_oid,
+					ODB_WRITE_OID_MAP_WRITE);
 
 cleanup:
 	strbuf_release(&tmp_file);
@@ -1060,6 +1066,36 @@ static void odb_source_loose_reparent(const char *old_cwd,
 					    loose->base.path);
 	free(loose->base.path);
 	loose->base.path = path;
+}
+
+static int odb_source_loose_read_oid_map(struct odb_source *source,
+					 const struct object_id *src,
+					 const struct git_hash_algo *to,
+					 struct object_id *dest,
+					 enum odb_read_oid_map_flags flags)
+{
+	struct odb_source_loose *loose = odb_source_loose_downcast(source);
+	/*
+	 * We may have loaded the object map at repo initialization but
+	 * another process (perhaps upstream of a pipe from us) may have
+	 * written a new object into the map.  If the object is missing,
+	 * let's reload the map to see if the object has appeared.
+	 */
+	if (flags & ODB_READ_OID_MAP_RELOAD)
+		loose_object_map_load(loose);
+	if (!loose->map)
+		return -1;
+	return loose_object_map_lookup(loose->map, src, to, dest);
+}
+
+static int odb_source_loose_write_oid_map(struct odb_source *source,
+					  const struct object_id *oid,
+					  const struct object_id *compat_oid,
+					  enum odb_write_oid_map_flags flags)
+{
+	struct odb_source_loose *loose = odb_source_loose_downcast(source);
+
+	return loose_add_oid_map(loose, oid, compat_oid, flags);
 }
 
 static void odb_source_loose_free(struct odb_source *source)
@@ -1183,6 +1219,8 @@ struct odb_source_loose *odb_source_loose_new(struct object_database *odb,
 	loose->base.write_object = odb_source_loose_write_object;
 	loose->base.write_object_stream = odb_source_loose_write_object_stream;
 	loose->base.begin_transaction = odb_source_loose_begin_transaction;
+	loose->base.read_oid_map = odb_source_loose_read_oid_map;
+	loose->base.write_oid_map = odb_source_loose_write_oid_map;
 
 	if (!is_absolute_path(loose->base.path))
 		chdir_notify_register(odb_source_loose_reparent, loose);
