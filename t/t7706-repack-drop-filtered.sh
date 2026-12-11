@@ -821,4 +821,31 @@ test_expect_success 'repack without -l repacks alternate .keep promisor packs' '
 	test_grep ! "$ALT_BIG" drop-present
 '
 
+test_expect_success '--drop-filtered fails with exit code 1 on corrupt promisor pack' '
+	test_when_finished "rm -rf corrupt-repo" &&
+	test_create_repo corrupt-repo &&
+	test_commit -C corrupt-repo base &&
+	git -C corrupt-repo config core.repositoryformatversion 1 &&
+	git -C corrupt-repo config extensions.partialclone origin &&
+	git -C corrupt-repo config remote.origin.promisor true &&
+	git -C corrupt-repo config remote.origin.url "." &&
+
+	test-tool genrandom corrupt-blob 4096 >corrupt-blob &&
+	OID=$(git -C corrupt-repo hash-object -w --stdin <corrupt-blob) &&
+	HASH=$(printf "%s\n" "$OID" |
+		git -C corrupt-repo pack-objects .git/objects/pack/pack) &&
+	>"corrupt-repo/.git/objects/pack/pack-$HASH.promisor" &&
+	delete_object corrupt-repo "$OID" &&
+
+	# Corrupt the first packed object type/size header byte while leaving
+	# the pack header and .idx valid so reading the object type during
+	# pack-order enumeration fails.
+	chmod +w "corrupt-repo/.git/objects/pack/pack-$HASH.pack" &&
+	echo | dd of="corrupt-repo/.git/objects/pack/pack-$HASH.pack" \
+		count=1 bs=1 conv=notrunc seek=12 &&
+	test_expect_code 1 git -C corrupt-repo repack --drop-filtered \
+		--filter=blob:limit=1k --dry-run -a 2>err &&
+	test_grep "failed to enumerate promisor objects" err
+'
+
 test_done

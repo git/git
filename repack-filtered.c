@@ -70,31 +70,14 @@ int write_filtered_pack(const struct write_pack_opts *opts,
 				       names);
 }
 
-struct collect_cb_data {
-	struct repository *repo;
-	struct oidset *set;
-};
-
 static int collect_promisor_blob(const struct object_id *oid,
-				 struct object_info *oi UNUSED,
+				 struct object_info *oi,
 				 void *cb_data)
 {
-	struct collect_cb_data *data = cb_data;
-	struct object_info info = OBJECT_INFO_INIT;
-	enum object_type type;
+	struct oidset *set = cb_data;
 
-	info.typep = &type;
-
-	/*
-	 * Use OBJECT_INFO_SKIP_FETCH_OBJECT to avoid triggering a
-	 * lazy fetch while collecting promisor blobs.
-	 */
-	if (odb_read_object_info_extended(data->repo->objects, oid, &info,
-			OBJECT_INFO_SKIP_FETCH_OBJECT) < 0)
-		return 0;
-
-	if (type == OBJ_BLOB)
-		oidset_insert(data->set, oid);
+	if (*oi->typep == OBJ_BLOB)
+		oidset_insert(set, oid);
 
 	return 0;
 }
@@ -104,13 +87,14 @@ int enumerate_promisor_blobs(struct repository *repo,
 			     bool local_only,
 			     struct oidset *to_drop)
 {
-	struct oidset all_promisor_blobs = OIDSET_INIT;
-	struct collect_cb_data cb = {
-		.repo = repo,
-		.set = &all_promisor_blobs
+	enum object_type type;
+	struct object_info req = {
+		.typep = &type,
 	};
+	struct oidset all_promisor_blobs = OIDSET_INIT;
 	enum odb_for_each_object_flags flags =
 		ODB_FOR_EACH_OBJECT_PROMISOR_ONLY |
+		ODB_FOR_EACH_OBJECT_PACK_ORDER |
 		ODB_FOR_EACH_OBJECT_SKIP_IN_CORE_KEPT_PACKS;
 	int ret = 0;
 
@@ -124,10 +108,12 @@ int enumerate_promisor_blobs(struct repository *repo,
 	 * blob:limit filter and a promisor remote are present before
 	 * calling this function.
 	 *
-	 * Walk only promisor objects. Every object visited here is a
-	 * promisor object, so it is recoverable from the promisor remote
-	 * as long as the remote still has it, the same assumption the rest
-	 * of partial clone relies on.
+	 * Walk only promisor objects in pack order, requesting object type
+	 * directly from each pack entry to avoid per-object type lookups
+	 * across all packs. Every object visited here is a promisor object,
+	 * so it is recoverable from the promisor remote as long as the remote
+	 * still has it, the same assumption the rest of partial clone relies
+	 * on.
 	 *
 	 * We do not use write_filtered_pack() here because git repack
 	 * routes promisor objects through repack_promisor_objects()
@@ -135,14 +121,18 @@ int enumerate_promisor_blobs(struct repository *repo,
 	 * contains promisor blobs. Direct enumeration via
 	 * ODB_FOR_EACH_OBJECT_PROMISOR_ONLY is the correct approach.
 	 */
-	ret = odb_for_each_object(repo->objects, NULL,
-				  collect_promisor_blob, &cb, flags);
-	if (ret)
+	ret = odb_for_each_object(repo->objects, &req,
+				  collect_promisor_blob, &all_promisor_blobs,
+				  flags);
+	if (ret) {
+		if (ret < 0)
+			ret = error(_("failed to enumerate promisor objects"));
 		goto cleanup;
+	}
 
 	/*
 	 * Apply the filter to find which blobs exceed the threshold.
-	 * The caller has to_drop and is responsible for clearing it.
+	 * The caller owns to_drop and is responsible for clearing it.
 	 */
 	ret = list_objects_filter__filter_oidset(repo,
 		filter,
