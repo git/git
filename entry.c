@@ -1,6 +1,7 @@
 #define USE_THE_REPOSITORY_VARIABLE
 
 #include "git-compat-util.h"
+#include "xfile/protect.h"
 #include "odb.h"
 #include "odb/streaming.h"
 #include "dir.h"
@@ -486,6 +487,10 @@ int checkout_entry_ca(struct cache_entry *ce, struct conv_attrs *ca,
 	static struct strbuf path = STRBUF_INIT;
 	struct stat st;
 	struct conv_attrs ca_buf;
+
+	if (!topath && !state->base_dir_len && state->istate &&
+	    xfile_protected(state->istate->repo, ce->name))
+		return error(_("refusing to write XFile-protected path: %s"), ce->name);
 
 	if (ce->ce_flags & CE_WT_REMOVE) {
 		if (topath)

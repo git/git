@@ -326,7 +326,7 @@ static int grep_cmd_config(const char *var, const char *value,
 }
 
 static void grep_source_name(struct grep_opt *opt, const char *filename,
-			     int tree_name_len, struct strbuf *out)
+			     size_t tree_name_len, struct strbuf *out)
 {
 	strbuf_reset(out);
 
@@ -358,7 +358,7 @@ static void grep_source_name(struct grep_opt *opt, const char *filename,
 }
 
 static int grep_oid(struct grep_opt *opt, const struct object_id *oid,
-		     const char *filename, int tree_name_len,
+		     const char *filename, size_t tree_name_len,
 		     const char *path)
 {
 	struct strbuf pathbuf = STRBUF_INIT;
@@ -439,7 +439,7 @@ static void run_pager(struct grep_opt *opt, const char *prefix)
 static int grep_cache(struct grep_opt *opt,
 		      const struct pathspec *pathspec, int cached);
 static int grep_tree(struct grep_opt *opt, const struct pathspec *pathspec,
-		     struct tree_desc *tree, struct strbuf *base, int tn_len,
+		     struct tree_desc *tree, struct strbuf *base, size_t tn_len,
 		     int check_attr);
 
 static int grep_submodule(struct grep_opt *opt,
@@ -611,14 +611,14 @@ static int grep_cache(struct grep_opt *opt,
 }
 
 static int grep_tree(struct grep_opt *opt, const struct pathspec *pathspec,
-		     struct tree_desc *tree, struct strbuf *base, int tn_len,
+		     struct tree_desc *tree, struct strbuf *base, size_t tn_len,
 		     int check_attr)
 {
 	struct repository *repo = opt->repo;
 	int hit = 0;
 	enum interesting match = entry_not_interesting;
 	struct name_entry entry;
-	int old_baselen = base->len;
+	size_t old_baselen = base->len;
 	struct strbuf name = STRBUF_INIT;
 	int name_base_len = 0;
 	if (repo->submodule_prefix) {
@@ -627,7 +627,7 @@ static int grep_tree(struct grep_opt *opt, const struct pathspec *pathspec,
 	}
 
 	while (tree_entry(tree, &entry)) {
-		int te_len = tree_entry_len(&entry);
+		size_t te_len = tree_entry_len(&entry);
 
 		if (match != all_entries_interesting) {
 			strbuf_addstr(&name, base->buf + tn_len);
@@ -684,11 +684,11 @@ static void collect_blob_oids_for_tree(struct repository *repo,
 				       const struct pathspec *pathspec,
 				       struct tree_desc *tree,
 				       struct strbuf *base,
-				       int tn_len,
+				       size_t tn_len,
 				       struct oidset *blob_oids)
 {
 	struct name_entry entry;
-	int old_baselen = base->len;
+	size_t old_baselen = base->len;
 	struct strbuf name = STRBUF_INIT;
 	enum interesting match = entry_not_interesting;
 
@@ -751,7 +751,7 @@ static void collect_blob_oids_for_treeish(struct grep_opt *opt,
 	void *data;
 	size_t size;
 	struct strbuf base = STRBUF_INIT;
-	int len;
+	size_t len;
 
 	data = odb_read_object_peeled(opt->repo->objects, tree_ish_oid,
 				      OBJ_TREE, &size, NULL);

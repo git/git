@@ -212,6 +212,8 @@ git-version                             ancillaryinterrogators
 git-whatchanged                         ancillaryinterrogators          complete
 git-worktree                            mainporcelain
 git-write-tree                          plumbingmanipulators
+git-xfile                               mainporcelain
+git-xfile--service                      ancillarymanipulators
 gitattributes                           userinterfaces
 gitcli                                  userinterfaces
 gitcore-tutorial                        guide

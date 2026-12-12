@@ -20,8 +20,10 @@
 #include "environment.h"
 #include "gettext.h"
 #include "hex.h"
+#include "hash.h"
 #include "lockfile.h"
 #include "parse-options.h"
+#include "parse.h"
 #include "refs.h"
 #include "refspec.h"
 #include "object-file.h"
@@ -47,6 +49,9 @@
 #include "hook.h"
 #include "bundle.h"
 #include "bundle-uri.h"
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 
 /*
  * Overall FIXMEs:
@@ -56,6 +61,109 @@
  *  - dropping use-separate-remote and no-separate-remote compatibility
  *
  */
+
+/* Silent fetches require a locally approved origin and selection. In a real
+ * terminal an invitation may instead be chosen and accepted after checkout. */
+enum xfile_clone_mode { XFILE_ASK, XFILE_APPROVED, XFILE_OFF };
+struct xfile_clone_options {
+	enum xfile_clone_mode mode;
+	const char *origin, *host;
+	struct string_list selected;
+};
+
+static int xfile_clone_config(const char *key, const char *val,
+			     const struct config_context *ctx UNUSED, void *arg)
+{
+	struct xfile_clone_options *o = arg;
+	if (!strcmp(key, "xfile.autoclone"))
+		o->mode = val && !strcmp(val, "approved") ? XFILE_APPROVED :
+			  val && !strcmp(val, "ask") ? XFILE_ASK : XFILE_OFF;
+	else if (!strcmp(key, "xfile.autoorigin"))
+		o->origin = val;
+	else if (!strcmp(key, "xfile.autohost"))
+		o->host = val;
+	else if (!strcmp(key, "xfile.autopick") && val &&
+		 (starts_with(val, "file=") || starts_with(val, "dir=")))
+		string_list_append(&o->selected, val);
+	return 0;
+}
+
+/* Never search PATH for a helper while unlocking private data. */
+static char *xfile_self_executable(void)
+{
+#ifdef __linux__
+	return access("/proc/self/exe", X_OK) ? NULL : xstrdup("/proc/self/exe");
+#elif defined(__APPLE__)
+	uint32_t size = 0;
+	char *buf;
+	_NSGetExecutablePath(NULL, &size);
+	if (!size) return NULL;
+	buf = xmalloc(size);
+	if (_NSGetExecutablePath(buf, &size) || !is_absolute_path(buf)) {
+		free(buf);
+		return NULL;
+	}
+	return buf;
+#else
+	return NULL;
+#endif
+}
+
+static void xfile_after_clone(const char *origin, const char *tree, int quiet)
+{
+	struct xfile_clone_options o = { .selected = STRING_LIST_INIT_DUP };
+	struct string_list_item *item;
+	char *exe = NULL;
+	git_protected_config(xfile_clone_config, &o);
+	if (o.mode == XFILE_OFF)
+		goto done;
+	if (o.mode == XFILE_ASK &&
+	    (quiet || !isatty(0) || !isatty(2) || !git_env_bool("GIT_TERMINAL_PROMPT", 1)))
+		goto done;
+	if (o.mode == XFILE_APPROVED && (!o.origin || !origin || strcmp(o.origin, origin)))
+		goto done;
+	exe = xfile_self_executable();
+	if (!exe)
+		goto done;
+	if (o.mode == XFILE_ASK) {
+		struct child_process child = CHILD_PROCESS_INIT;
+		const struct git_hash_algo *algo = &hash_algos[GIT_HASH_SHA256];
+		struct git_hash_ctx hash;
+		unsigned char digest[GIT_SHA256_RAWSZ];
+
+		if (!origin)
+			goto done;
+		git_hash_init(&hash, algo);
+		git_hash_update(&hash, origin, strlen(origin));
+		git_hash_final(digest, &hash);
+		child.dir = tree;
+		sanitize_repo_env(&child.env);
+		strvec_pushf(&child.env, "GIT_XFILE_CLONE_ORIGIN_HASH=%s",
+			     hash_to_hex_algop(digest, algo));
+		strvec_pushl(&child.args, exe, "xfile", "clone", "--interactive", "--after-clone", NULL);
+		if (run_command(&child))
+			warning(_("XFile transfer pending; retry git xfile clone in the new checkout"));
+		goto done;
+	}
+	for_each_string_list_item(item, &o.selected) {
+		struct child_process child = CHILD_PROCESS_INIT;
+		strvec_push(&child.args, exe);
+		child.no_stdin = 1;
+		child.dir = tree;
+		sanitize_repo_env(&child.env);
+		strvec_pushl(&child.args, "xfile", "clone", NULL);
+		strvec_pushf(&child.args, "--%s", item->string);
+		if (o.host)
+			strvec_pushf(&child.args, "--host=%s", o.host);
+		if (run_command(&child)) {
+			warning(_("XFile selection pending; retry git xfile clone in the new checkout"));
+			break;
+		}
+	}
+done:
+	free(exe);
+	string_list_clear(&o.selected, 0);
+}
 
 struct clone_opts {
 	int wants_head;
@@ -1728,6 +1836,11 @@ int cmd_clone(int argc,
 	free_refs(mapped_refs);
 	free_refs(remote_head_points_at);
 	free(unborn_head);
+	if (!err && !option_bare && !option_no_checkout && work_tree) {
+		/* An interrupt at a pairing prompt follows a completed checkout. */
+		junk_mode = JUNK_LEAVE_ALL;
+		xfile_after_clone(repo, work_tree, option_verbosity < 0);
+	}
 	free(dir);
 	free(path);
 	free(repo_to_free);
