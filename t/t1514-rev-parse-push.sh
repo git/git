@@ -44,6 +44,17 @@ test_expect_success '@{push} with default=simple fails when upstream has a diffe
 	test_must_fail git rev-parse topic@{push}
 '
 
+test_expect_success '@{push} with default=upstream' '
+	test_config push.default upstream &&
+	resolve topic@{push} refs/remotes/origin/main
+'
+
+test_expect_success '@{push} with default=upstream fails when pushing to another remote' '
+	test_config push.default upstream &&
+	test_config branch.topic.pushremote other &&
+	test_must_fail git rev-parse topic@{push}
+'
+
 test_expect_success '@{push} with default=current' '
 	test_config push.default current &&
 	resolve topic@{push} refs/remotes/origin/topic
