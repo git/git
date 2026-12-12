@@ -70,3 +70,59 @@ void test_mingw__errno_translation(void)
     cl_skip();
 #endif
 }
+
+#ifdef GIT_WINDOWS_NATIVE
+struct rename_test {
+	HANDLE handle;
+	char *saved_ask_yes_no;
+};
+
+static void cleanup_rename_test(void *payload)
+{
+	struct rename_test *test = payload;
+
+	if (test->handle != INVALID_HANDLE_VALUE)
+		CloseHandle(test->handle);
+	if (test->saved_ask_yes_no)
+		setenv("GIT_ASK_YESNO", test->saved_ask_yes_no, 1);
+	else
+		unsetenv("GIT_ASK_YESNO");
+	free(test->saved_ask_yes_no);
+	free(test);
+}
+#endif
+
+void test_mingw__rename_open_source(void)
+{
+#ifdef GIT_WINDOWS_NATIVE
+	const char *ask_yes_no = getenv("GIT_ASK_YESNO");
+	struct rename_test *test = xcalloc(1, sizeof(*test));
+
+	test->handle = INVALID_HANDLE_VALUE;
+	test->saved_ask_yes_no = ask_yes_no ? xstrdup(ask_yes_no) : NULL;
+	cl_set_cleanup(cleanup_rename_test, test);
+
+	write_file("askyesno", "#!/bin/sh\n"
+		   "echo asked >asked\n"
+		   "exit 1\n");
+	cl_assert_equal_i(chmod("askyesno", 0700), 0);
+	cl_assert_equal_i(setenv("GIT_ASK_YESNO", "./askyesno", 1), 0);
+
+	test->handle = CreateFileW(L"source", GENERIC_READ,
+				  FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+				  CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+	cl_assert(test->handle != INVALID_HANDLE_VALUE);
+	cl_assert_equal_i(mingw_rename("source", "destination"), -1);
+	cl_assert_equal_i(errno, EACCES);
+	cl_assert_equal_i(access("asked", F_OK), 0);
+
+	cl_assert(CloseHandle(test->handle));
+	test->handle = INVALID_HANDLE_VALUE;
+	cl_assert_equal_i(mingw_rename("source", "destination"), 0);
+	cl_assert_equal_i(access("source", F_OK), -1);
+	cl_assert_equal_i(errno, ENOENT);
+	cl_assert_equal_i(access("destination", F_OK), 0);
+#else
+	cl_skip();
+#endif
+}
