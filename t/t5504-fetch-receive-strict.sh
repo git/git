@@ -337,6 +337,27 @@ test_expect_success 'fetch with fetch.fsck.missingEmail=warn' '
 	test_grep ! "missingEmail" act
 '
 
+test_expect_success 'partial clone with fetch.fsck.missingEmail' '
+	test_when_finished "rm -rf dst" &&
+	git push . $commit:refs/heads/bogus &&
+	test_config uploadpack.allowFilter true &&
+
+	rm -rf dst &&
+	test_must_fail git -c fetch.fsckObjects=true \
+		clone --filter=blob:none "file://$(pwd)" dst 2>err &&
+	test_grep "missingEmail" err &&
+
+	rm -rf dst &&
+	git -c fetch.fsckObjects=true -c fetch.fsck.missingEmail=warn \
+		clone --filter=blob:none "file://$(pwd)" dst 2>err &&
+	test_grep "missingEmail" err &&
+
+	rm -rf dst &&
+	git -c fetch.fsckObjects=true -c fetch.fsck.missingEmail=ignore \
+		clone --filter=blob:none "file://$(pwd)" dst 2>err &&
+	test_grep ! "missingEmail" err
+'
+
 test_expect_success \
 	'receive.fsck.unterminatedHeader=warn triggers error' '
 	rm -rf dst &&

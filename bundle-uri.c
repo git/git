@@ -433,12 +433,17 @@ static int unbundle_from_file(struct repository *r, const char *file)
 	int bundle_fd;
 	struct bundle_header header = BUNDLE_HEADER_INIT;
 	struct string_list_item *refname;
+	struct strbuf fsck_msg_types = STRBUF_INIT;
 	struct strbuf bundle_ref = STRBUF_INIT;
 	size_t bundle_prefix_len;
 	struct unbundle_opts opts = {
-		.flags = VERIFY_BUNDLE_QUIET |
-			 (fetch_pack_fsck_objects() ? VERIFY_BUNDLE_FSCK : 0),
+		.flags = VERIFY_BUNDLE_QUIET,
 	};
+
+	if (fetch_pack_fsck_objects(r, &fsck_msg_types)) {
+		opts.flags |= VERIFY_BUNDLE_FSCK;
+		opts.fsck_msg_types = fsck_msg_types.buf;
+	}
 
 	bundle_fd = read_bundle_header(file, &header);
 	if (bundle_fd < 0) {
@@ -485,6 +490,7 @@ static int unbundle_from_file(struct repository *r, const char *file)
 	}
 
 cleanup:
+	strbuf_release(&fsck_msg_types);
 	strbuf_release(&bundle_ref);
 	bundle_header_release(&header);
 	return result;

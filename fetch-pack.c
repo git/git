@@ -45,13 +45,10 @@ static int prefer_ofs_delta = 1;
 static int no_done;
 static int deepen_since_ok;
 static int deepen_not_ok;
-static int fetch_fsck_objects = -1;
-static int transfer_fsck_objects = -1;
 static int agent_supported;
 static int server_supports_filtering;
 static struct shallow_lock shallow_lock;
 static const char *alternate_shallow_file;
-static struct strbuf fsck_msg_types = STRBUF_INIT;
 static struct string_list uri_protocols = STRING_LIST_INIT_DUP;
 
 /* Remember to update object flag allocation in object.h */
@@ -969,7 +966,8 @@ static int get_pack(struct fetch_pack_args *args,
 	struct pack_header header;
 	int pass_header = 0;
 	struct child_process cmd = CHILD_PROCESS_INIT;
-	int fsck_objects = 0;
+	struct strbuf fsck_msg_types = STRBUF_INIT;
+	bool fsck_objects;
 	int ret;
 
 	memset(&demux, 0, sizeof(demux));
@@ -1004,7 +1002,7 @@ static int get_pack(struct fetch_pack_args *args,
 		strvec_push(&cmd.args, alternate_shallow_file);
 	}
 
-	fsck_objects = fetch_pack_fsck_objects();
+	fsck_objects = fetch_pack_fsck_objects(the_repository, &fsck_msg_types);
 
 	if (do_keep || args->from_promisor || index_pack_args || fsck_objects) {
 		if (pack_lockfiles || fsck_objects)
@@ -1058,7 +1056,8 @@ static int get_pack(struct fetch_pack_args *args,
 			 * checks both broken objects and links, but we only
 			 * want to check for broken objects.
 			 */
-			strvec_push(&cmd.args, "--fsck-objects");
+			strvec_pushf(&cmd.args, "--fsck-objects%s",
+				     fsck_msg_types.buf);
 		else
 			strvec_pushf(&cmd.args, "--strict%s",
 				     fsck_msg_types.buf);
@@ -1112,6 +1111,7 @@ static int get_pack(struct fetch_pack_args *args,
 	if (do_keep && pack_lockfiles && pack_lockfiles->nr && args->from_promisor)
 		create_promisor_file(pack_lockfiles->items[0].string, sought, nr_sought);
 
+	strbuf_release(&fsck_msg_types);
 	return 0;
 }
 
@@ -1134,9 +1134,9 @@ static struct ref *do_fetch_pack(struct fetch_pack_args *args,
 				 const struct ref *orig_ref,
 				 struct ref **sought, int nr_sought,
 				 struct shallow_info *si,
-				 struct string_list *pack_lockfiles)
+				 struct string_list *pack_lockfiles,
+				 struct fsck_options *fsck_opts)
 {
-	struct fsck_options fsck_options = { 0 };
 	struct repository *r = the_repository;
 	struct ref *ref = copy_ref_list(orig_ref);
 	struct object_id oid;
@@ -1263,15 +1263,13 @@ static struct ref *do_fetch_pack(struct fetch_pack_args *args,
 	} else
 		alternate_shallow_file = NULL;
 
-	fsck_options_init(&fsck_options, the_repository, FSCK_OPTIONS_MISSING_GITMODULES);
 	if (get_pack(args, fd, pack_lockfiles, NULL, sought, nr_sought,
-		     &fsck_options.gitmodules_found))
+		     &fsck_opts->gitmodules_found))
 		die(_("git fetch-pack: fetch failed."));
-	if (fsck_finish(&fsck_options))
+	if (fsck_finish(fsck_opts))
 		die("fsck failed");
 
  all_done:
-	fsck_options_clear(&fsck_options);
 	if (negotiator)
 		negotiator->release(negotiator);
 	return ref;
@@ -1676,10 +1674,10 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 				    struct ref **sought, int nr_sought,
 				    struct oid_array *shallows,
 				    struct shallow_info *si,
-				    struct string_list *pack_lockfiles)
+				    struct string_list *pack_lockfiles,
+				    struct fsck_options *fsck_opts)
 {
 	struct repository *r = the_repository;
-	struct fsck_options fsck_options;
 	struct ref *ref = copy_ref_list(orig_ref);
 	enum fetch_state state = FETCH_CHECK_LOCAL;
 	struct oidset common = OIDSET_INIT;
@@ -1697,8 +1695,6 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 	int i;
 	struct strvec index_pack_args = STRVEC_INIT;
 	struct strvec capabilities = STRVEC_INIT;
-
-	fsck_options_init(&fsck_options, the_repository, FSCK_OPTIONS_MISSING_GITMODULES);
 
 	add_server_options(&capabilities, args->server_options);
 	add_promisor_remote_reply(&capabilities);
@@ -1845,7 +1841,7 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 
 			if (get_pack(args, fd, pack_lockfiles,
 				     packfile_uris.nr ? &index_pack_args : NULL,
-				     sought, nr_sought, &fsck_options.gitmodules_found))
+				     sought, nr_sought, &fsck_opts->gitmodules_found))
 				die(_("git fetch-pack: fetch failed."));
 			do_check_stateless_delimiter(args->stateless_rpc, &reader);
 
@@ -1897,7 +1893,7 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 			die("fetch-pack: expected hash then LF in http-fetch output");
 		packhash[the_hash_algo->hexsz] = '\0';
 
-		parse_gitmodules_oids(cmd.out, &fsck_options.gitmodules_found);
+		parse_gitmodules_oids(cmd.out, &fsck_opts->gitmodules_found);
 
 		close(cmd.out);
 
@@ -1925,21 +1921,21 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 	strvec_clear(&index_pack_args);
 	strvec_clear(&capabilities);
 
-	if (fsck_finish(&fsck_options))
+	if (fsck_finish(fsck_opts))
 		die("fsck failed");
 
 	if (negotiator)
 		negotiator->release(negotiator);
 
-	fsck_options_clear(&fsck_options);
 	oidset_clear(&common);
 	oidset_clear(&negotiation_include_oids);
 	return ref;
 }
 
-int fetch_pack_fsck_config(const char *var, const char *value,
-			   struct strbuf *msg_types)
+static int fetch_pack_fsck_config(const char *var, const char *value,
+				  const struct config_context *ctx UNUSED, void *cb)
 {
+	struct strbuf *msg_types = cb;
 	const char *msg_id;
 
 	if (strcmp(var, "fetch.fsck.skiplist") == 0) {
@@ -1965,26 +1961,19 @@ int fetch_pack_fsck_config(const char *var, const char *value,
 		return 0;
 	}
 
-	return 1;
+	return 0;
 }
 
-static int fetch_pack_config_cb(const char *var, const char *value,
-				const struct config_context *ctx, void *cb)
+static void fetch_pack_setup(void)
 {
-	int ret = fetch_pack_fsck_config(var, value, &fsck_msg_types);
-	if (ret > 0)
-		return git_default_config(var, value, ctx, cb);
+	static int did_setup;
 
-	return ret;
-}
+	if (did_setup)
+		return;
 
-static void fetch_pack_config(void)
-{
 	repo_config_get_int(the_repository, "fetch.unpacklimit", &fetch_unpack_limit);
 	repo_config_get_int(the_repository, "transfer.unpacklimit", &transfer_unpack_limit);
 	repo_config_get_bool(the_repository, "repack.usedeltabaseoffset", &prefer_ofs_delta);
-	repo_config_get_bool(the_repository, "fetch.fsckobjects", &fetch_fsck_objects);
-	repo_config_get_bool(the_repository, "transfer.fsckobjects", &transfer_fsck_objects);
 	if (!uri_protocols.nr) {
 		char *str;
 
@@ -1994,15 +1983,8 @@ static void fetch_pack_config(void)
 		}
 	}
 
-	repo_config(the_repository, fetch_pack_config_cb, NULL);
-}
+	repo_config(the_repository, git_default_config, NULL);
 
-static void fetch_pack_setup(void)
-{
-	static int did_setup;
-	if (did_setup)
-		return;
-	fetch_pack_config();
 	if (0 <= fetch_unpack_limit)
 		unpack_limit = fetch_unpack_limit;
 	else if (0 <= transfer_unpack_limit)
@@ -2140,9 +2122,16 @@ static const struct object_id *iterate_ref_map(void *cb_data)
 	return &ref->old_oid;
 }
 
-int fetch_pack_fsck_objects(void)
+bool fetch_pack_fsck_objects(struct repository *repo,
+			     struct strbuf *msg_types)
 {
-	fetch_pack_setup();
+	int fetch_fsck_objects = -1;
+	int transfer_fsck_objects = -1;
+
+	repo_config_get_bool(repo, "fetch.fsckobjects", &fetch_fsck_objects);
+	repo_config_get_bool(repo, "transfer.fsckobjects", &transfer_fsck_objects);
+	repo_config(repo, fetch_pack_fsck_config, msg_types);
+
 	if (fetch_fsck_objects >= 0)
 		return fetch_fsck_objects;
 	if (transfer_fsck_objects >= 0)
@@ -2161,8 +2150,25 @@ struct ref *fetch_pack(struct fetch_pack_args *args,
 	struct ref *ref_cpy;
 	struct shallow_info si;
 	struct oid_array shallows_scratch = OID_ARRAY_INIT;
+	struct strbuf fsck_msg_types = STRBUF_INIT;
+	struct fsck_options fsck_opts;
 
 	fetch_pack_setup();
+
+	fsck_options_init(&fsck_opts, the_repository,
+			  FSCK_OPTIONS_MISSING_GITMODULES);
+	if (fetch_pack_fsck_objects(the_repository, &fsck_msg_types) &&
+	    fsck_msg_types.len) {
+		/*
+		 * The message types are formatted so that they can be appended to
+		 * "--strict" and "--fsck-objects" and thus have a leading "=" that we
+		 * need to skip.
+		 */
+		if (fsck_msg_types.buf[0] != '=')
+			BUG("expected that fsck_msg_types starts with a '='");
+		fsck_set_msg_types(&fsck_opts, fsck_msg_types.buf + 1);
+	}
+
 	if (nr_sought)
 		nr_sought = remove_duplicates_in_refs(sought, nr_sought);
 
@@ -2176,11 +2182,11 @@ struct ref *fetch_pack(struct fetch_pack_args *args,
 		memset(&si, 0, sizeof(si));
 		ref_cpy = do_fetch_pack_v2(args, fd, ref, sought, nr_sought,
 					   &shallows_scratch, &si,
-					   pack_lockfiles);
+					   pack_lockfiles, &fsck_opts);
 	} else {
 		prepare_shallow_info(&si, shallow);
 		ref_cpy = do_fetch_pack(args, fd, ref, sought, nr_sought,
-					&si, pack_lockfiles);
+					&si, pack_lockfiles, &fsck_opts);
 	}
 	odb_reprepare(the_repository->objects);
 
@@ -2203,6 +2209,8 @@ struct ref *fetch_pack(struct fetch_pack_args *args,
 
 	update_shallow(args, sought, nr_sought, &si);
 cleanup:
+	strbuf_release(&fsck_msg_types);
+	fsck_options_clear(&fsck_opts);
 	clear_shallow_info(&si);
 	oid_array_clear(&shallows_scratch);
 	return ref_cpy;
