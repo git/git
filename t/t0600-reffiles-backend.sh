@@ -580,4 +580,16 @@ test_expect_success 'deleting root and packed refs in one transaction requires p
 	)
 '
 
+test_expect_success 'symref updates are synced' '
+	test_when_finished "rm -rf repo trace2.txt" &&
+	git init repo &&
+	test_commit -C repo initial &&
+
+	GIT_TRACE2_EVENT="$(pwd)/trace2.txt" \
+	GIT_TEST_FSYNC=true \
+		git -C repo -c core.fsync=reference \
+		-c core.fsyncMethod=fsync symbolic-ref HEAD refs/heads/other &&
+	test_trace2_counter fsync hardware-flush 1 <trace2.txt
+'
+
 test_done
