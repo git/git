@@ -26,6 +26,7 @@
 #include "tree.h"
 #include "commit.h"
 #include "environment.h"
+#include "ewah/ewok.h"
 #include "gettext.h"
 #include "mem-pool.h"
 #include "name-hash.h"
@@ -1971,9 +1972,12 @@ static void tweak_split_index(struct index_state *istate)
 	}
 }
 
-static void post_read_index_from(struct index_state *istate)
+static void post_read_index_from(struct index_state *istate,
+				 enum read_index_flags flags)
 {
 	check_ce_order(istate);
+	if (flags & READ_INDEX_READ_ONLY)
+		return;
 	tweak_untracked_cache(istate);
 	tweak_split_index(istate);
 	tweak_fsmonitor(istate);
@@ -2221,7 +2225,8 @@ static void set_new_index_sparsity(struct index_state *istate)
 }
 
 /* remember to discard_cache() before reading a different cache! */
-int do_read_index(struct index_state *istate, const char *path, int must_exist)
+static int do_read_index_1(struct index_state *istate, const char *path,
+			   int must_exist, enum read_index_flags flags)
 {
 	int fd;
 	struct stat st;
@@ -2242,7 +2247,8 @@ int do_read_index(struct index_state *istate, const char *path, int must_exist)
 	fd = open(path, O_RDONLY);
 	if (fd < 0) {
 		if (!must_exist && errno == ENOENT) {
-			set_new_index_sparsity(istate);
+			if (!(flags & READ_INDEX_READ_ONLY))
+				set_new_index_sparsity(istate);
 			istate->initialized = 1;
 			return 0;
 		}
@@ -2347,17 +2353,24 @@ int do_read_index(struct index_state *istate, const char *path, int must_exist)
 	 * to be full. Otherwise, correct the sparsity based on repository
 	 * settings and other properties of the index (if necessary).
 	 */
-	prepare_repo_settings(istate->repo);
-	if (istate->repo->settings.command_requires_full_index)
-		ensure_full_index(istate);
-	else
-		ensure_correct_sparsity(istate);
+	if (!(flags & READ_INDEX_READ_ONLY)) {
+		prepare_repo_settings(istate->repo);
+		if (istate->repo->settings.command_requires_full_index)
+			ensure_full_index(istate);
+		else
+			ensure_correct_sparsity(istate);
+	}
 
 	return istate->cache_nr;
 
 unmap:
 	munmap((void *)mmap, mmap_size);
 	die(_("index file corrupt"));
+}
+
+int do_read_index(struct index_state *istate, const char *path, int must_exist)
+{
+	return do_read_index_1(istate, path, must_exist, 0);
 }
 
 /*
@@ -2372,8 +2385,8 @@ static void freshen_shared_index(const char *shared_index, int warn)
 		warning(_("could not freshen shared index '%s'"), shared_index);
 }
 
-int read_index_from(struct index_state *istate, const char *path,
-		    const char *gitdir)
+int read_index_from_ext(struct index_state *istate, const char *path,
+			const char *gitdir, enum read_index_flags flags)
 {
 	struct split_index *split_index;
 	int ret;
@@ -2387,14 +2400,14 @@ int read_index_from(struct index_state *istate, const char *path,
 	trace2_region_enter_printf("index", "do_read_index", istate->repo,
 				   "%s", path);
 	trace_performance_enter();
-	ret = do_read_index(istate, path, 0);
+	ret = do_read_index_1(istate, path, 0, flags);
 	trace_performance_leave("read cache %s", path);
 	trace2_region_leave_printf("index", "do_read_index", istate->repo,
 				   "%s", path);
 
 	split_index = istate->split_index;
 	if (!split_index || is_null_oid(&split_index->base_oid)) {
-		post_read_index_from(istate);
+		post_read_index_from(istate, flags);
 		return ret;
 	}
 
@@ -2411,7 +2424,7 @@ int read_index_from(struct index_state *istate, const char *path,
 		trace2_region_enter_printf("index", "shared/do_read_index",
 					the_repository, "%s", base_path);
 
-		ret = do_read_index(split_index->base, base_path, 0);
+		ret = do_read_index_1(split_index->base, base_path, 0, flags);
 		trace2_region_leave_printf("index", "shared/do_read_index",
 					the_repository, "%s", base_path);
 	} else {
@@ -2421,7 +2434,7 @@ int read_index_from(struct index_state *istate, const char *path,
 		free(path_copy);
 		trace2_region_enter_printf("index", "shared/do_read_index",
 					   the_repository, "%s", base_path2);
-		ret = do_read_index(split_index->base, base_path2, 1);
+		ret = do_read_index_1(split_index->base, base_path2, 1, flags);
 		trace2_region_leave_printf("index", "shared/do_read_index",
 					   the_repository, "%s", base_path2);
 		free(base_path2);
@@ -2431,12 +2444,19 @@ int read_index_from(struct index_state *istate, const char *path,
 		    base_oid_hex, base_path,
 		    oid_to_hex(&split_index->base->oid));
 
-	freshen_shared_index(base_path, 0);
+	if (!(flags & READ_INDEX_READ_ONLY))
+		freshen_shared_index(base_path, 0);
 	merge_base_index(istate);
-	post_read_index_from(istate);
+	post_read_index_from(istate, flags);
 	trace_performance_leave("read cache %s", base_path);
 	free(base_path);
 	return ret;
+}
+
+int read_index_from(struct index_state *istate, const char *path,
+		    const char *gitdir)
+{
+	return read_index_from_ext(istate, path, gitdir, 0);
 }
 
 int is_index_unborn(struct index_state *istate)
@@ -2465,6 +2485,8 @@ void release_index(struct index_state *istate)
 	free_name_hash(istate);
 	cache_tree_free(&(istate->cache_tree));
 	free(istate->fsmonitor_last_update);
+	ewah_free(istate->fsmonitor_dirty);
+	istate->fsmonitor_dirty = NULL;
 	free(istate->cache);
 	discard_split_index(istate);
 	free_untracked_cache(istate->untracked);
