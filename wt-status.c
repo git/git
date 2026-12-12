@@ -39,7 +39,6 @@
 #include "worktree.h"
 #include "lockfile.h"
 #include "sequencer.h"
-#include "fsmonitor-settings.h"
 
 #define AB_DELAY_WARNING_IN_MS (2 * 1000)
 #define UF_DELAY_WARNING_IN_MS (2 * 1000)
@@ -833,6 +832,8 @@ static void wt_status_collect_untracked(struct wt_status *s)
 	setup_standard_excludes(&dir);
 
 	fill_directory(&dir, istate, &s->pathspec);
+	/* read_directory() resets it if the untracked cache cannot be used */
+	s->untracked_cache_used = !!dir.untracked;
 
 	for (i = 0; i < dir.nr; i++) {
 		struct dir_entry *ent = dir.entries[i];
@@ -1998,7 +1999,6 @@ static void wt_longstatus_print(struct wt_status *s)
 {
 	const char *branch_color = color(WT_STATUS_ONBRANCH, s);
 	const char *branch_status_color = color(WT_STATUS_HEADER, s);
-	enum fsmonitor_mode fsm_mode = fsm_settings__get_mode(s->repo);
 
 	if (s->branch) {
 		const char *on_what = _("On branch ");
@@ -2057,7 +2057,7 @@ static void wt_longstatus_print(struct wt_status *s)
 			wt_longstatus_print_other(s, &s->ignored, _("Ignored files"), "add -f");
 		if (advice_enabled(ADVICE_STATUS_U_OPTION) && uf_was_slow(s)) {
 			status_printf_ln(s, GIT_COLOR_NORMAL, "%s", "");
-			if (fsm_mode > FSMONITOR_MODE_DISABLED) {
+			if (s->untracked_cache_used) {
 				status_printf_ln(s, GIT_COLOR_NORMAL,
 						_("It took %.2f seconds to enumerate untracked files,\n"
 						"but the results were cached, and subsequent runs may be faster."),
