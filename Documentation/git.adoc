@@ -1042,12 +1042,13 @@ only affects clones and fetches; it is not yet used for pushes (but may
 be in the future).
 
 `GIT_OPTIONAL_LOCKS`::
-	If this Boolean environment variable is set to false, Git will complete any requested operation without
-	performing any optional sub-operations that require taking a lock.
-	For example, this will prevent `git status` from refreshing the
-	index as a side effect. This is useful for processes running in
-	the background which do not want to cause lock contention with
-	other operations on the repository.  Defaults to `1`.
+	If this Boolean environment variable is set to false, Git will
+	complete any requested operation without performing any optional
+	sub-operations that require taking a lock. For example, this will
+	prevent `git status` and `git diff` from refreshing the index as a
+	side effect. This is useful for processes running in the
+	background which do not want to cause lock contention with other
+	operations on the repository. Defaults to `1`.
 
 `GIT_REDIRECT_STDIN`::
 `GIT_REDIRECT_STDOUT`::
