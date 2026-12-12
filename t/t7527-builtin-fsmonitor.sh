@@ -304,6 +304,31 @@ test_expect_success MINGW,SHORTNAMES 'implicit daemon stop (rename GIT~2)' '
 	verify_implicit_shutdown test_implicit_1s2
 '
 
+test_expect_success 'clone --dissociate starts daemon on the new work tree' '
+	test_when_finished "rm -rf dissociate dissociate.trace" &&
+	test_when_finished "stop_daemon_delete_repo dissociate/clone" &&
+
+	git init dissociate/src &&
+	test_commit -C dissociate/src file &&
+	git clone dissociate/src dissociate/ref &&
+
+	# "--dissociate" runs "git repack" in a child process, which
+	# reads the index and so implicitly starts the daemon.  That
+	# daemon must watch the new work tree, not the directory clone
+	# was run from; otherwise it never sees its own cookie files
+	# and every query waits for the cookie timeout.
+	(
+		cd dissociate &&
+		GIT_TRACE_FSMONITOR="$TRASH_DIRECTORY/dissociate.trace" &&
+		export GIT_TRACE_FSMONITOR &&
+		git -c core.fsmonitor=true clone --reference ref --dissociate \
+			"file://$TRASH_DIRECTORY/dissociate/src" clone &&
+		git -C clone fsmonitor--daemon status &&
+		test-tool -C clone fsmonitor-client query --token 0 >/dev/null
+	) &&
+	test_grep ! "cookie_wait timed out" dissociate.trace
+'
+
 test_expect_success 'cannot start multiple daemons' '
 	test_when_finished "stop_daemon_delete_repo test_multiple" &&
 
