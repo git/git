@@ -274,6 +274,43 @@ test_expect_success 'reflog expire --dry-run --verbose --all' '
 	test_cmp before after
 '
 
+test_expect_success 'reflog expire does not process a reflog twice' '
+	git reflog expire --dry-run --verbose \
+		--expire=$(($test_tick - 10000)) \
+		--expire-unreachable=$(($test_tick - 10000)) \
+		--stale-fix \
+		--all >once &&
+	git reflog expire --dry-run --verbose \
+		--expire=$(($test_tick - 10000)) \
+		--expire-unreachable=$(($test_tick - 10000)) \
+		--stale-fix \
+		--all main refs/heads/main main >twice &&
+	test_cmp once twice
+'
+
+test_expect_success 'reflog expire --updateref with a ref named twice' '
+	test_when_finished "rm -rf repo" &&
+	git init repo &&
+	(
+		cd repo &&
+		git checkout -b topic &&
+		test_commit one &&
+		test_commit two &&
+		test_commit three &&
+		git reset --hard two &&
+		git reset --hard three &&
+		# Without the newest entry the reflog ends at two while
+		# topic is at three, so --updateref has a ref to move.
+		git reflog delete topic@{0} &&
+		git reflog topic >expect &&
+		git reflog expire --updateref --expire=never \
+			--expire-unreachable=now topic topic &&
+		git reflog topic >actual &&
+		test_cmp expect actual &&
+		test_cmp_rev two topic
+	)
+'
+
 test_expect_success 'reflog expire' '
 
 	git reflog expire --verbose \
