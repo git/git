@@ -6,6 +6,7 @@ export GIT_TEST_DEFAULT_INITIAL_BRANCH_NAME
 
 . ./test-lib.sh
 . "$TEST_DIRECTORY"/lib-chunk.sh
+. "$TEST_DIRECTORY"/lib-commit-graph.sh
 
 GIT_TEST_COMMIT_GRAPH=0
 GIT_TEST_COMMIT_GRAPH_CHANGED_PATHS=0
@@ -43,20 +44,8 @@ test_expect_success 'setup test - repo, commits, commit graph, log outputs' '
 	EOF
 '
 
-graph_read_expect () {
-	NUM_CHUNKS=6
-	cat >expect <<- EOF
-	header: 43475048 1 $(test_oid oid_version) $NUM_CHUNKS 0
-	num_commits: $1
-	chunks: oid_fanout oid_lookup commit_metadata generation_data bloom_indexes bloom_data
-	options: bloom(1,10,7) read_generation_data
-	EOF
-	test-tool read-graph >actual &&
-	test_cmp expect actual
-}
-
 test_expect_success 'commit-graph write wrote out the bloom chunks' '
-	graph_read_expect 16
+	graph_read_expect 16 -c "generation_data bloom_indexes bloom_data" -o "bloom(1,10,7)"
 '
 
 # Turn off any inherited trace2 settings for this test.

@@ -29,10 +29,10 @@ test_expect_success 'lower layers have overflow chunk' '
 	test_commit extra &&
 	git commit-graph write --reachable --split=no-merge &&
 	git commit-graph write --reachable &&
-	graph_read_expect 5 "generation_data generation_data_overflow" &&
+	graph_read_expect 5 -c "generation_data generation_data_overflow" &&
 	mv .git/objects/info/commit-graph commit-graph-upgraded &&
 	git commit-graph write --reachable &&
-	graph_read_expect 5 "generation_data generation_data_overflow" &&
+	graph_read_expect 5 -c "generation_data generation_data_overflow" &&
 	test_cmp .git/objects/info/commit-graph commit-graph-upgraded
 '
 
@@ -46,7 +46,7 @@ test_expect_success 'set up and verify repo with generation data overflow chunk'
 		test_commit 2 &&
 		test_commit --date "$UNIX_EPOCH_ZERO" 3 &&
 		git commit-graph write --reachable &&
-		graph_read_expect 3 generation_data &&
+		graph_read_expect 3 -c generation_data &&
 		test_commit --date "$FUTURE_DATE" 4 &&
 		test_commit 5 &&
 		test_commit --date "$UNIX_EPOCH_ZERO" 6 &&
@@ -59,7 +59,7 @@ test_expect_success 'set up and verify repo with generation data overflow chunk'
 		git reset --hard 3 &&
 		test_merge M left right &&
 		git commit-graph write --reachable &&
-		graph_read_expect 10 "generation_data generation_data_overflow" &&
+		graph_read_expect 10 -c "generation_data generation_data_overflow" &&
 		git commit-graph verify
 	)
 '
@@ -70,7 +70,7 @@ test_expect_success 'single commit with generation data exceeding UINT32_MAX' '
 	git init repo-uint32-max &&
 	test_commit -C repo-uint32-max --date "@4294967297 +0000" 1 &&
 	git -C repo-uint32-max commit-graph write --reachable &&
-	graph_read_expect -C repo-uint32-max 1 "generation_data" &&
+	graph_read_expect 1 -C repo-uint32-max -c "generation_data" &&
 	git -C repo-uint32-max commit-graph verify
 '
 

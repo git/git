@@ -77,13 +77,13 @@ test_expect_success 'exit with correct error on bad input to --stdin-commits' '
 	# valid commit and tree OID
 	git -C full rev-parse HEAD HEAD^{tree} >in &&
 	git -C full commit-graph write --stdin-commits <in &&
-	graph_read_expect -C full 3 generation_data
+	graph_read_expect 3 -C full -c generation_data
 '
 
 test_expect_success 'write graph' '
 	git -C full commit-graph write &&
 	test_path_is_file full/$objdir/info/commit-graph &&
-	graph_read_expect -C full 3 generation_data
+	graph_read_expect 3 -C full -c generation_data
 '
 
 test_expect_success POSIXPERM 'write graph has correct permissions' '
@@ -182,7 +182,7 @@ test_expect_success 'commit-graph verify with the --no-progress option' '
 test_expect_success 'write graph with merges' '
 	git -C full commit-graph write &&
 	test_path_is_file full/$objdir/info/commit-graph &&
-	graph_read_expect -C full 10 "generation_data extra_edges"
+	graph_read_expect 10 -C full -c "generation_data extra_edges"
 '
 
 graph_git_behavior 'merge 1 vs 2' full merge/1 merge/2
@@ -215,7 +215,7 @@ graph_git_behavior 'mixed mode, commit 8 vs merge 2' full commits/8 merge/2
 test_expect_success 'write graph with new commit' '
 	git -C full commit-graph write &&
 	test_path_is_file full/$objdir/info/commit-graph &&
-	graph_read_expect -C full 11 "generation_data extra_edges"
+	graph_read_expect 11 -C full -c "generation_data extra_edges"
 '
 
 graph_git_behavior 'full graph, commit 8 vs merge 1' full commits/8 merge/1
@@ -224,7 +224,7 @@ graph_git_behavior 'full graph, commit 8 vs merge 2' full commits/8 merge/2
 test_expect_success 'write graph with nothing new' '
 	git -C full commit-graph write &&
 	test_path_is_file full/$objdir/info/commit-graph &&
-	graph_read_expect -C full 11 "generation_data extra_edges"
+	graph_read_expect 11 -C full -c "generation_data extra_edges"
 '
 
 graph_git_behavior 'cleared graph, commit 8 vs merge 1' full commits/8 merge/1
@@ -233,7 +233,7 @@ graph_git_behavior 'cleared graph, commit 8 vs merge 2' full commits/8 merge/2
 test_expect_success 'build graph from latest pack with closure' '
 	git -C full commit-graph write --stdin-packs <new-idx &&
 	test_path_is_file full/$objdir/info/commit-graph &&
-	graph_read_expect -C full 9 "generation_data extra_edges"
+	graph_read_expect 9 -C full -c "generation_data extra_edges"
 '
 
 graph_git_behavior 'graph from pack, commit 8 vs merge 1' full commits/8 merge/1
@@ -245,7 +245,7 @@ test_expect_success 'build graph from commits with closure' '
 	git -C full rev-parse merge/1 >>commits-in &&
 	git -C full commit-graph write --stdin-commits <commits-in &&
 	test_path_is_file full/$objdir/info/commit-graph &&
-	graph_read_expect -C full 6 "generation_data"
+	graph_read_expect 6 -C full -c "generation_data"
 '
 
 graph_git_behavior 'graph from commits, commit 8 vs merge 1' full commits/8 merge/1
@@ -255,7 +255,7 @@ test_expect_success 'build graph from commits with append' '
 	git -C full rev-parse merge/3 >in &&
 	git -C full commit-graph write --stdin-commits --append <in &&
 	test_path_is_file full/$objdir/info/commit-graph &&
-	graph_read_expect -C full 10 "generation_data extra_edges"
+	graph_read_expect 10 -C full -c "generation_data extra_edges"
 '
 
 graph_git_behavior 'append graph, commit 8 vs merge 1' full commits/8 merge/1
@@ -264,7 +264,7 @@ graph_git_behavior 'append graph, commit 8 vs merge 2' full commits/8 merge/2
 test_expect_success 'build graph using --reachable' '
 	git -C full commit-graph write --reachable &&
 	test_path_is_file full/$objdir/info/commit-graph &&
-	graph_read_expect -C full 11 "generation_data extra_edges"
+	graph_read_expect 11 -C full -c "generation_data extra_edges"
 '
 
 graph_git_behavior 'append graph, commit 8 vs merge 1' full commits/8 merge/1
@@ -280,7 +280,7 @@ graph_git_behavior 'bare repo, commit 8 vs merge 2' bare commits/8 merge/2
 test_expect_success 'write graph in bare repo' '
 	git -C bare commit-graph write &&
 	test_path_is_file bare/objects/info/commit-graph &&
-	graph_read_expect -C bare 11 "generation_data extra_edges"
+	graph_read_expect 11 -C bare -c "generation_data extra_edges"
 '
 
 graph_git_behavior 'bare repo with graph, commit 8 vs merge 1' bare commits/8 merge/1
@@ -408,12 +408,12 @@ test_expect_success TIME_IS_64BIT,TIME_T_IS_64BIT 'lower layers have overflow ch
 	test_commit -C full extra &&
 	git -C full commit-graph write --reachable --split=no-merge &&
 	git -C full commit-graph write --reachable &&
-	graph_read_expect -C full 16 \
-		"generation_data generation_data_overflow extra_edges" &&
+	graph_read_expect 16 -C full \
+		-c "generation_data generation_data_overflow extra_edges" &&
 	mv full/.git/objects/info/commit-graph commit-graph-upgraded &&
 	git -C full commit-graph write --reachable &&
-	graph_read_expect -C full 16 \
-		"generation_data generation_data_overflow extra_edges" &&
+	graph_read_expect 16 -C full \
+		-c "generation_data generation_data_overflow extra_edges" &&
 	test_cmp full/.git/objects/info/commit-graph commit-graph-upgraded
 '
 
@@ -448,7 +448,7 @@ test_expect_success 'git commit-graph verify' '
 	git -C full -c commitGraph.generationVersion=1 commit-graph write \
 		--stdin-commits <in &&
 	git -C full commit-graph verify >output &&
-	graph_read_expect -C full 9 extra_edges 1
+	graph_read_expect 9 -C full -c extra_edges -v 1
 '
 
 NUM_COMMITS=9
@@ -796,7 +796,7 @@ test_expect_success 'set up and verify repo with generation data overflow chunk'
 		test_commit 2 &&
 		test_commit --date "$UNIX_EPOCH_ZERO" 3 &&
 		git commit-graph write --reachable &&
-		graph_read_expect 3 generation_data &&
+		graph_read_expect 3 -c generation_data &&
 		test_commit --date "$FUTURE_DATE" 4 &&
 		test_commit 5 &&
 		test_commit --date "$UNIX_EPOCH_ZERO" 6 &&
@@ -809,7 +809,7 @@ test_expect_success 'set up and verify repo with generation data overflow chunk'
 		git reset --hard 3 &&
 		test_merge M left right &&
 		git commit-graph write --reachable &&
-		graph_read_expect 10 "generation_data generation_data_overflow" &&
+		graph_read_expect 10 -c "generation_data generation_data_overflow" &&
 		git commit-graph verify
 	)
 '

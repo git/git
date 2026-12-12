@@ -4,6 +4,7 @@ test_description='split commit graph'
 
 . ./test-lib.sh
 . "$TEST_DIRECTORY"/lib-chunk.sh
+. "$TEST_DIRECTORY"/lib-commit-graph.sh
 
 GIT_TEST_COMMIT_GRAPH=0
 GIT_TEST_COMMIT_GRAPH_CHANGED_PATHS=0
@@ -16,9 +17,6 @@ test_expect_success 'setup repo' '
 	infodir="$objdir/info" &&
 	graphdir="$infodir/commit-graphs" &&
 	test_oid_cache <<-EOM
-	shallow sha1:2132
-	shallow sha256:2436
-
 	base sha1:1408
 	base sha256:1528
 
@@ -26,27 +24,6 @@ test_expect_success 'setup repo' '
 	oid_version sha256:2
 	EOM
 '
-
-graph_read_expect() {
-	NUM_BASE=0
-	if test ! -z $2
-	then
-		NUM_BASE=$2
-	fi
-	OPTIONS=
-	if test -z "$3"
-	then
-		OPTIONS=" read_generation_data"
-	fi
-	cat >expect <<- EOF
-	header: 43475048 1 $(test_oid oid_version) 4 $NUM_BASE
-	num_commits: $1
-	chunks: oid_fanout oid_lookup commit_metadata generation_data
-	options:$OPTIONS
-	EOF
-	test-tool read-graph >output &&
-	test_cmp expect output
-}
 
 test_expect_success POSIXPERM 'tweak umask for modebit tests' '
 	umask 022
@@ -60,7 +37,7 @@ test_expect_success 'create commits and write commit-graph' '
 	done &&
 	git commit-graph write --reachable &&
 	test_path_is_file $infodir/commit-graph &&
-	graph_read_expect 3
+	graph_read_expect 3 -c generation_data
 '
 
 graph_git_two_modes() {
@@ -112,7 +89,7 @@ test_expect_success 'add more commits, and write a new base graph' '
 	git merge commits/6 &&
 	git branch merge/2 &&
 	git commit-graph write --reachable &&
-	graph_read_expect 12
+	graph_read_expect 12 -c generation_data
 '
 
 test_expect_success 'fork and fail to base a chain on a commit-graph file' '
@@ -275,13 +252,17 @@ corrupt_file() {
 	printf "$data" | dd of="$file" bs=1 seek="$pos" conv=notrunc
 }
 
-test_expect_success 'verify hashes along chain, even in shallow' '
+corrupt_trailer() {
+	corrupt_file "$1" $(($(test_file_size "$1") - 7)) "corrupt"
+}
+
+test_expect_success PERL_TEST_HELPERS 'verify --shallow detects corrupt tip layer' '
 	git clone --no-hardlinks . verify &&
 	(
 		cd verify &&
 		git commit-graph verify &&
-		base_file=$graphdir/graph-$(head -n 1 $graphdir/commit-graph-chain).graph &&
-		corrupt_file "$base_file" $(test_oid shallow) "\01" &&
+		tip_file=$graphdir/graph-$(tail -n 1 $graphdir/commit-graph-chain).graph &&
+		corrupt_chunk_file "$tip_file" OIDL 0 ff &&
 		test_must_fail git commit-graph verify --shallow 2>test_err &&
 		grep -v "^+" test_err >err &&
 		test_grep "incorrect checksum" err
@@ -341,6 +322,40 @@ test_expect_success 'warn on base graph chunk incorrect' '
 	)
 '
 
+test_expect_success 'tip layer trailer must match chain file' '
+	git clone --no-hardlinks . tip-trailer &&
+	(
+		cd tip-trailer &&
+		test_line_count = 2 $graphdir/commit-graph-chain &&
+		graph_read_expect 5 -l 2 -c generation_data &&
+
+		tip_file=$graphdir/graph-$(tail -n 1 $graphdir/commit-graph-chain).graph &&
+		corrupt_trailer "$tip_file" &&
+		graph_read_expect 12 -c generation_data &&
+
+		git -c core.commitGraph=false log >expect &&
+		git -c core.commitGraph=true log >actual 2>err &&
+		test_cmp expect actual &&
+		cat >expect <<-\EOF &&
+		warning: commit-graph chain does not match
+		warning: unable to find all commit-graph files
+		EOF
+		test_cmp expect err
+	)
+'
+
+test_expect_success 'base layer trailer must match chain file' '
+	git clone --no-hardlinks . base-trailer &&
+	(
+		cd base-trailer &&
+		test_line_count = 2 $graphdir/commit-graph-chain &&
+		base_file=$graphdir/graph-$(head -n 1 $graphdir/commit-graph-chain).graph &&
+		corrupt_trailer "$base_file" &&
+		test_must_fail test-tool read-graph 2>err &&
+		test_grep "commit-graph chain does not match" err
+	)
+'
+
 test_expect_success 'verify after commit-graph-chain corruption (base)' '
 	git clone --no-hardlinks . verify-chain-base &&
 	(
@@ -383,7 +398,7 @@ test_expect_success 'verify notices too-short chain file' '
 	)
 '
 
-test_expect_success 'verify across alternates' '
+test_expect_success PERL_TEST_HELPERS 'verify across alternates' '
 	git clone --no-hardlinks . verify-alt &&
 	(
 		cd verify-alt &&
@@ -394,7 +409,7 @@ test_expect_success 'verify across alternates' '
 		test_commit extra &&
 		git commit-graph write --reachable --split &&
 		tip_file=$graphdir/graph-$(tail -n 1 $graphdir/commit-graph-chain).graph &&
-		corrupt_file "$tip_file" 1500 "\01" &&
+		corrupt_chunk_file "$tip_file" OIDL 0 ff &&
 		test_must_fail git commit-graph verify --shallow 2>test_err &&
 		grep -v "^+" test_err >err &&
 		test_grep "incorrect checksum" err
@@ -471,7 +486,7 @@ test_expect_success '--split=replace replaces the chain' '
 	ls $graphdir/graph-*.graph >graph-files &&
 	test_line_count = 1 graph-files &&
 	verify_chain_files_exist $graphdir &&
-	graph_read_expect 2
+	graph_read_expect 2 -c generation_data
 '
 
 test_expect_success ULIMIT_FILE_DESCRIPTORS 'handles file descriptor exhaustion' '
@@ -570,7 +585,7 @@ test_expect_success 'setup repo for mixed generation commit-graph-chain' '
 			git branch commits/$i || return 1
 		done &&
 		git -c commitGraph.generationVersion=2 commit-graph write --reachable --split &&
-		graph_read_expect $NUM_FIRST_LAYER_COMMITS &&
+		graph_read_expect $NUM_FIRST_LAYER_COMMITS -c generation_data &&
 		test_line_count = 1 $graphdir/commit-graph-chain &&
 		for i in $(test_seq $SECOND_LAYER_SEQUENCE_START $SECOND_LAYER_SEQUENCE_END)
 		do
@@ -579,14 +594,7 @@ test_expect_success 'setup repo for mixed generation commit-graph-chain' '
 		done &&
 		git -c commitGraph.generationVersion=1 commit-graph write --reachable --split=no-merge &&
 		test_line_count = 2 $graphdir/commit-graph-chain &&
-		test-tool read-graph >output &&
-		cat >expect <<-EOF &&
-		header: 43475048 1 $(test_oid oid_version) 4 1
-		num_commits: $NUM_SECOND_LAYER_COMMITS
-		chunks: oid_fanout oid_lookup commit_metadata
-		options:
-		EOF
-		test_cmp expect output &&
+		graph_read_expect $NUM_SECOND_LAYER_COMMITS -v 1 -l 2 &&
 		git commit-graph verify &&
 		cat $graphdir/commit-graph-chain
 	)
@@ -612,14 +620,7 @@ test_expect_success 'do not write generation data chunk if not present on existi
 		done &&
 		git commit-graph write --reachable --split=no-merge &&
 		test_line_count = 3 $graphdir/commit-graph-chain &&
-		test-tool read-graph >output &&
-		cat >expect <<-EOF &&
-		header: 43475048 1 $(test_oid oid_version) 4 2
-		num_commits: $NUM_THIRD_LAYER_COMMITS
-		chunks: oid_fanout oid_lookup commit_metadata
-		options:
-		EOF
-		test_cmp expect output &&
+		graph_read_expect $NUM_THIRD_LAYER_COMMITS -v 1 -l 3 &&
 		git commit-graph verify
 	)
 '
@@ -654,14 +655,7 @@ test_expect_success 'do not write generation data chunk if the topmost remaining
 		done &&
 		git commit-graph write --reachable --split --size-multiple 1 &&
 		test_line_count = 3 $graphdir/commit-graph-chain &&
-		test-tool read-graph >output &&
-		cat >expect <<-EOF &&
-		header: 43475048 1 $(test_oid oid_version) 4 2
-		num_commits: $(($NUM_THIRD_LAYER_COMMITS + $NUM_FOURTH_LAYER_COMMITS))
-		chunks: oid_fanout oid_lookup commit_metadata
-		options:
-		EOF
-		test_cmp expect output &&
+		graph_read_expect $(($NUM_THIRD_LAYER_COMMITS + $NUM_FOURTH_LAYER_COMMITS)) -v 1 -l 3 &&
 		git commit-graph verify
 	)
 '
@@ -694,14 +688,8 @@ test_expect_success 'write generation data chunk if topmost remaining layer has 
 		done &&
 		git commit-graph write --reachable --split --size-multiple 1 &&
 		test_line_count = 2 $graphdir/commit-graph-chain &&
-		test-tool read-graph >output &&
-		cat >expect <<-EOF &&
-		header: 43475048 1 $(test_oid oid_version) 5 1
-		num_commits: $(($NUM_SECOND_LAYER_COMMITS + $NUM_THIRD_LAYER_COMMITS + $NUM_FOURTH_LAYER_COMMITS + $NUM_FIFTH_LAYER_COMMITS))
-		chunks: oid_fanout oid_lookup commit_metadata generation_data
-		options: read_generation_data
-		EOF
-		test_cmp expect output
+		NUM_COMMITS=$(($NUM_SECOND_LAYER_COMMITS + $NUM_THIRD_LAYER_COMMITS + $NUM_FOURTH_LAYER_COMMITS + $NUM_FIFTH_LAYER_COMMITS)) &&
+		graph_read_expect "$NUM_COMMITS" -l 2 -c generation_data
 	)
 '
 
@@ -713,7 +701,7 @@ test_expect_success 'write generation data chunk when commit-graph chain is repl
 		test_path_is_file $graphdir/commit-graph-chain &&
 		test_line_count = 1 $graphdir/commit-graph-chain &&
 		verify_chain_files_exist $graphdir &&
-		graph_read_expect $(($NUM_FIRST_LAYER_COMMITS + $NUM_SECOND_LAYER_COMMITS)) &&
+		graph_read_expect $(($NUM_FIRST_LAYER_COMMITS + $NUM_SECOND_LAYER_COMMITS)) -c generation_data &&
 		git commit-graph verify
 	)
 '
