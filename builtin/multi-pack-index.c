@@ -1,6 +1,4 @@
-#define USE_THE_REPOSITORY_VARIABLE
 #include "builtin.h"
-#include "abspath.h"
 #include "config.h"
 #include "environment.h"
 #include "gettext.h"
@@ -15,24 +13,25 @@
 #include "repository.h"
 
 #define BUILTIN_MIDX_WRITE_USAGE \
-	N_("git multi-pack-index [<options>] write [--preferred-pack=<pack>]\n" \
-	   "  [--[no-]bitmap] [--[no-]incremental] [--[no-]stdin-packs]\n" \
-	   "  [--refs-snapshot=<path>] [--[no-]write-chain-file]\n" \
-	   "  [--base=<checksum>]")
+	N_("git multi-pack-index write [--object-dir=<dir>] [--[no-]progress]\n" \
+	   "  [--preferred-pack=<pack>] [--[no-]bitmap] [--[no-]incremental]\n" \
+	   "  [--[no-]stdin-packs] [--refs-snapshot=<path>]\n" \
+	   "  [--[no-]write-chain-file] [--base=<checksum>]")
 
 #define BUILTIN_MIDX_COMPACT_USAGE \
-	N_("git multi-pack-index [<options>] compact [--[no-]incremental]\n" \
-	   "  [--[no-]bitmap] [--base=<checksum>] [--[no-]write-chain-file]\n" \
-	   "  <from> <to>")
+	N_("git multi-pack-index compact [--object-dir=<dir>] [--[no-]progress]\n" \
+	   "  [--[no-]incremental] [--[no-]bitmap] [--base=<checksum>]\n" \
+	   "  [--[no-]write-chain-file] <from> <to>")
 
 #define BUILTIN_MIDX_VERIFY_USAGE \
-	N_("git multi-pack-index [<options>] verify")
+	N_("git multi-pack-index verify [--object-dir=<dir>] [--[no-]progress]")
 
 #define BUILTIN_MIDX_EXPIRE_USAGE \
-	N_("git multi-pack-index [<options>] expire")
+	N_("git multi-pack-index expire [--object-dir=<dir>] [--[no-]progress]")
 
 #define BUILTIN_MIDX_REPACK_USAGE \
-	N_("git multi-pack-index [<options>] repack [--batch-size=<size>]")
+	N_("git multi-pack-index repack [--object-dir=<dir>] [--[no-]progress]\n" \
+	   "  [--batch-size=<size>]")
 
 static char const * const builtin_multi_pack_index_write_usage[] = {
 	BUILTIN_MIDX_WRITE_USAGE,
@@ -63,69 +62,55 @@ static char const * const builtin_multi_pack_index_usage[] = {
 	NULL
 };
 
-static struct opts_multi_pack_index {
-	char *object_dir;
+struct opts_multi_pack_index {
+	const char *object_dir;
 	const char *preferred_pack;
 	const char *incremental_base;
 	char *refs_snapshot;
 	unsigned long batch_size;
 	unsigned flags;
 	int stdin_packs;
-} opts;
+};
 
-
-static int parse_object_dir(const struct option *opt, const char *arg,
-			    int unset)
+static struct odb_source_packed *handle_object_dir_option(struct repository *repo,
+							  const char *object_dir)
 {
-	char **value = opt->value;
-	free(*value);
-	if (unset)
-		*value = xstrdup(the_repository->objects->source->path);
-	else
-		*value = real_pathdup(arg, 1);
-	return 0;
-}
+	struct odb_files_dir *dir;
 
-static struct odb_source_packed *handle_object_dir_option(struct repository *repo)
-{
-	struct odb_files_dir *dir = odb_source_files_find_dir(repo->objects, opts.object_dir);
+	if (!object_dir)
+		object_dir = repo->objects->source->path;
+
+	dir = odb_source_files_find_dir(repo->objects, object_dir);
 	if (!dir)
 		die(_("object directory is not an alternate of the current repository: '%s'"),
-		    opts.object_dir);
+		    object_dir);
 	return dir->packed;
 }
 
-static struct option common_opts[] = {
-	OPT_CALLBACK(0, "object-dir", &opts.object_dir,
-	  N_("directory"),
-	  N_("object directory containing set of packfile and pack-index pairs"),
-	  parse_object_dir),
-	OPT_BIT(0, "progress", &opts.flags, N_("force progress reporting"),
-		MIDX_PROGRESS),
-	OPT_END(),
-};
-
-static struct option *add_common_options(struct option *prev)
-{
-	return parse_options_concat(common_opts, prev);
-}
+#define MULTI_PACK_INDEX_COMMON_OPTIONS(opts) \
+	OPT_STRING(0, "object-dir", &(opts)->object_dir, N_("directory"), \
+	  N_("object directory containing set of packfile and pack-index pairs")), \
+	OPT_BIT(0, "progress", &(opts)->flags, N_("force progress reporting"), \
+		MIDX_PROGRESS)
 
 static int git_multi_pack_index_write_config(const char *var, const char *value,
 					     const struct config_context *ctx UNUSED,
-					     void *cb UNUSED)
+					     void *cb_data)
 {
+	struct opts_multi_pack_index *opts = cb_data;
+
 	if (!strcmp(var, "pack.writebitmaphashcache")) {
 		if (git_config_bool(var, value))
-			opts.flags |= MIDX_WRITE_BITMAP_HASH_CACHE;
+			opts->flags |= MIDX_WRITE_BITMAP_HASH_CACHE;
 		else
-			opts.flags &= ~MIDX_WRITE_BITMAP_HASH_CACHE;
+			opts->flags &= ~MIDX_WRITE_BITMAP_HASH_CACHE;
 	}
 
 	if (!strcmp(var, "pack.writebitmaplookuptable")) {
 		if (git_config_bool(var, value))
-			opts.flags |= MIDX_WRITE_BITMAP_LOOKUP_TABLE;
+			opts->flags |= MIDX_WRITE_BITMAP_LOOKUP_TABLE;
 		else
-			opts.flags &= ~MIDX_WRITE_BITMAP_LOOKUP_TABLE;
+			opts->flags &= ~MIDX_WRITE_BITMAP_LOOKUP_TABLE;
 	}
 
 	/*
@@ -149,8 +134,9 @@ static int cmd_multi_pack_index_write(int argc, const char **argv,
 				      const char *prefix,
 				      struct repository *repo)
 {
-	struct option *options;
-	static struct option builtin_multi_pack_index_write_options[] = {
+	struct opts_multi_pack_index opts = { 0 };
+	struct option options[] = {
+		MULTI_PACK_INDEX_COMMON_OPTIONS(&opts),
 		OPT_STRING(0, "preferred-pack", &opts.preferred_pack,
 			   N_("preferred-pack"),
 			   N_("pack for reuse when computing a multi-pack bitmap")),
@@ -174,9 +160,7 @@ static int cmd_multi_pack_index_write(int argc, const char **argv,
 
 	opts.flags |= MIDX_WRITE_BITMAP_HASH_CACHE;
 
-	repo_config(the_repository, git_multi_pack_index_write_config, NULL);
-
-	options = add_common_options(builtin_multi_pack_index_write_options);
+	repo_config(repo, git_multi_pack_index_write_config, &opts);
 
 	trace2_cmd_mode(argv[0]);
 
@@ -204,9 +188,7 @@ static int cmd_multi_pack_index_write(int argc, const char **argv,
 				   options);
 	}
 
-	packed_source = handle_object_dir_option(repo);
-
-	FREE_AND_NULL(options);
+	packed_source = handle_object_dir_option(repo, opts.object_dir);
 
 	if (opts.stdin_packs) {
 		struct string_list packs = STRING_LIST_INIT_DUP;
@@ -236,14 +218,15 @@ static int cmd_multi_pack_index_compact(int argc, const char **argv,
 					const char *prefix,
 					struct repository *repo)
 {
+	struct opts_multi_pack_index opts = { 0 };
 	struct multi_pack_index *m, *cur;
 	struct multi_pack_index *from_midx = NULL;
 	struct multi_pack_index *to_midx = NULL;
 	struct odb_source_packed *packed_source;
 	int ret;
 
-	struct option *options;
-	static struct option builtin_multi_pack_index_compact_options[] = {
+	struct option options[] = {
+		MULTI_PACK_INDEX_COMMON_OPTIONS(&opts),
 		OPT_STRING(0, "base", &opts.incremental_base, N_("checksum"),
 			   N_("base MIDX for incremental writes")),
 		OPT_BIT(0, "bitmap", &opts.flags, N_("write multi-pack bitmap"),
@@ -256,9 +239,7 @@ static int cmd_multi_pack_index_compact(int argc, const char **argv,
 		OPT_END(),
 	};
 
-	repo_config(repo, git_multi_pack_index_write_config, NULL);
-
-	options = add_common_options(builtin_multi_pack_index_compact_options);
+	repo_config(repo, git_multi_pack_index_write_config, &opts);
 
 	trace2_cmd_mode(argv[0]);
 
@@ -280,9 +261,7 @@ static int cmd_multi_pack_index_compact(int argc, const char **argv,
 				   options);
 	}
 
-	packed_source = handle_object_dir_option(the_repository);
-
-	FREE_AND_NULL(options);
+	packed_source = handle_object_dir_option(repo, opts.object_dir);
 
 	m = get_multi_pack_index(packed_source);
 
@@ -315,15 +294,14 @@ static int cmd_multi_pack_index_compact(int argc, const char **argv,
 
 static int cmd_multi_pack_index_verify(int argc, const char **argv,
 				       const char *prefix,
-				       struct repository *repo UNUSED)
+				       struct repository *repo)
 {
-	struct option *options;
-	static struct option builtin_multi_pack_index_verify_options[] = {
+	struct opts_multi_pack_index opts = { 0 };
+	struct option options[] = {
+		MULTI_PACK_INDEX_COMMON_OPTIONS(&opts),
 		OPT_END(),
 	};
 	struct odb_source_packed *packed_source;
-
-	options = add_common_options(builtin_multi_pack_index_verify_options);
 
 	trace2_cmd_mode(argv[0]);
 
@@ -335,24 +313,21 @@ static int cmd_multi_pack_index_verify(int argc, const char **argv,
 	if (argc)
 		usage_with_options(builtin_multi_pack_index_verify_usage,
 				   options);
-	packed_source = handle_object_dir_option(the_repository);
-
-	FREE_AND_NULL(options);
+	packed_source = handle_object_dir_option(repo, opts.object_dir);
 
 	return verify_midx_file(packed_source, opts.flags);
 }
 
 static int cmd_multi_pack_index_expire(int argc, const char **argv,
 				       const char *prefix,
-				       struct repository *repo UNUSED)
+				       struct repository *repo)
 {
-	struct option *options;
-	static struct option builtin_multi_pack_index_expire_options[] = {
+	struct opts_multi_pack_index opts = { 0 };
+	struct option options[] = {
+		MULTI_PACK_INDEX_COMMON_OPTIONS(&opts),
 		OPT_END(),
 	};
 	struct odb_source_packed *packed_source;
-
-	options = add_common_options(builtin_multi_pack_index_expire_options);
 
 	trace2_cmd_mode(argv[0]);
 
@@ -364,26 +339,23 @@ static int cmd_multi_pack_index_expire(int argc, const char **argv,
 	if (argc)
 		usage_with_options(builtin_multi_pack_index_expire_usage,
 				   options);
-	packed_source = handle_object_dir_option(the_repository);
-
-	FREE_AND_NULL(options);
+	packed_source = handle_object_dir_option(repo, opts.object_dir);
 
 	return expire_midx_packs(packed_source, opts.flags);
 }
 
 static int cmd_multi_pack_index_repack(int argc, const char **argv,
 				       const char *prefix,
-				       struct repository *repo UNUSED)
+				       struct repository *repo)
 {
-	struct option *options;
-	static struct option builtin_multi_pack_index_repack_options[] = {
+	struct opts_multi_pack_index opts = { 0 };
+	struct option options[] = {
+		MULTI_PACK_INDEX_COMMON_OPTIONS(&opts),
 		OPT_UNSIGNED(0, "batch-size", &opts.batch_size,
 		  N_("during repack, collect pack-files of smaller size into a batch that is larger than this size")),
 		OPT_END(),
 	};
 	struct odb_source_packed *packed_source;
-
-	options = add_common_options(builtin_multi_pack_index_repack_options);
 
 	trace2_cmd_mode(argv[0]);
 
@@ -396,9 +368,7 @@ static int cmd_multi_pack_index_repack(int argc, const char **argv,
 	if (argc)
 		usage_with_options(builtin_multi_pack_index_repack_usage,
 				   options);
-	packed_source = handle_object_dir_option(the_repository);
-
-	FREE_AND_NULL(options);
+	packed_source = handle_object_dir_option(repo, opts.object_dir);
 
 	return midx_repack(packed_source, (size_t)opts.batch_size, opts.flags);
 }
@@ -408,9 +378,8 @@ int cmd_multi_pack_index(int argc,
 			 const char *prefix,
 			 struct repository *repo)
 {
-	int res;
 	parse_opt_subcommand_fn *fn = NULL;
-	struct option builtin_multi_pack_index_options[] = {
+	struct option options[] = {
 		OPT_SUBCOMMAND("repack", &fn, cmd_multi_pack_index_repack),
 		OPT_SUBCOMMAND("write", &fn, cmd_multi_pack_index_write),
 		OPT_SUBCOMMAND("compact", &fn, cmd_multi_pack_index_compact),
@@ -418,23 +387,13 @@ int cmd_multi_pack_index(int argc,
 		OPT_SUBCOMMAND("expire", &fn, cmd_multi_pack_index_expire),
 		OPT_END(),
 	};
-	struct option *options = parse_options_concat(builtin_multi_pack_index_options, common_opts);
 
 	disable_replace_refs();
 
-	repo_config(the_repository, git_default_config, NULL);
-
-	if (the_repository &&
-	    the_repository->objects &&
-	    the_repository->objects->source)
-		opts.object_dir = xstrdup(the_repository->objects->source->path);
+	repo_config(repo, git_default_config, NULL);
 
 	argc = parse_options(argc, argv, prefix, options,
 			     builtin_multi_pack_index_usage, 0);
-	FREE_AND_NULL(options);
 
-	res = fn(argc, argv, prefix, repo);
-
-	free(opts.object_dir);
-	return res;
+	return fn(argc, argv, prefix, repo);
 }
