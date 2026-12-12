@@ -243,7 +243,7 @@ static void refresh_index_quietly(void)
 	if (!use_optional_locks())
 		return;
 
-	fd = repo_hold_locked_index(the_repository, &lock_file, 0);
+	fd = repo_try_hold_locked_index(the_repository, &lock_file, 0);
 	if (fd < 0)
 		return;
 	discard_index(the_repository->index);
