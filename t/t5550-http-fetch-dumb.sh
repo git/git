@@ -643,6 +643,20 @@ test_expect_success 'remote-http complains cleanly about malformed urls' '
 	test_grep "url has no scheme" stderr
 '
 
+test_expect_success 'remote-http does not accept abbreviated option names' '
+	cat >input <<-\EOF &&
+	option thin false
+	option th false
+
+	EOF
+	cat >expect <<-\EOF &&
+	ok
+	unsupported
+	EOF
+	git remote-http "$HTTPD_URL/dumb/repo.git" <input >actual &&
+	test_cmp expect actual
+'
+
 # NEEDSWORK: Writing commands to git-remote-curl can race against the latter
 # erroring out, producing SIGPIPE. Remove "ok=sigpipe" once transport-helper has
 # learned to handle early remote helper failures more cleanly.
