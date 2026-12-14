@@ -765,4 +765,46 @@ test_expect_success 'temporary graph layer is discarded upon failure' '
 	)
 '
 
+# Create commit X and its child Y and write them as a new commit-graph
+# layer to trigger the problematic layer merges below. The merge must
+# reach X before Y because reading Y first would cause X to be loaded as
+# well and not dropped. To ensure that, separate Y from the new commits
+# by a child Z, avoid tags, and generate X and Y until the object ID of
+# X sorts before that of Y.
+prepare_layer_with_missing_parent () {
+	i=0 &&
+	while true
+	do
+		X=$(git commit-tree -p HEAD -m X$i HEAD^{tree}) &&
+		Y=$(git commit-tree -p $X -m Y$i HEAD^{tree}) || return 1
+		printf "%s\n" $X $Y | sort -c 2>/dev/null && break
+		i=$((i + 1))
+	done &&
+	git update-ref HEAD $Y &&
+	test_commit --no-tag Z &&
+	git commit-graph write --reachable --split=no-merge
+}
+
+test_expect_success 'merging all layers fails gracefully if a commit is missing' '
+	git init merge-all-missing-parent &&
+	(
+		cd merge-all-missing-parent &&
+
+		test_commit --no-tag A &&
+		git commit-graph write --reachable --split &&
+		prepare_layer_with_missing_parent &&
+
+		# Delete the object of commit X, even though the commit graph
+		# still points to it.
+		rm $objdir/$(test_oid_to_path $X) &&
+
+		# Add two commits so the second layer gets merged with the base
+		# layer, leaving no layer that contains commit X.
+		test_commit_bulk 2 &&
+		test_must_fail git commit-graph write --reachable --split 2>err &&
+		test_grep "missing parent $X for commit $Y" err &&
+		test_path_is_missing $graphdir/commit-graph-chain.lock
+	)
+'
+
 test_done
