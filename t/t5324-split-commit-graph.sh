@@ -766,17 +766,23 @@ test_expect_success 'temporary graph layer is discarded upon failure' '
 '
 
 # Create commit X and its child Y and write them as a new commit-graph
-# layer to trigger the problematic layer merges below. The merge must
-# reach X before Y because reading Y first would cause X to be loaded as
-# well and not dropped. To ensure that, separate Y from the new commits
-# by a child Z, avoid tags, and generate X and Y until the object ID of
-# X sorts before that of Y.
+# layer to trigger the problematic layer merges below. Any commits passed
+# as arguments are added as parents of Y before X, making Y a merge
+# commit. The layer merge must reach X before Y because reading Y first
+# would cause X to be loaded as well and not dropped. To ensure that,
+# separate Y from the new commits by a child Z, avoid tags, and generate
+# X and Y until the object ID of X sorts before that of Y.
 prepare_layer_with_missing_parent () {
+	local other_parents= &&
+	for parent in "$@"
+	do
+		other_parents="$other_parents -p $parent"
+	done &&
 	i=0 &&
 	while true
 	do
 		X=$(git commit-tree -p HEAD -m X$i HEAD^{tree}) &&
-		Y=$(git commit-tree -p $X -m Y$i HEAD^{tree}) || return 1
+		Y=$(git commit-tree $other_parents -p $X -m Y$i HEAD^{tree}) || return 1
 		printf "%s\n" $X $Y | sort -c 2>/dev/null && break
 		i=$((i + 1))
 	done &&
@@ -806,5 +812,55 @@ test_expect_success 'merging all layers fails gracefully if a commit is missing'
 		test_path_is_missing $graphdir/commit-graph-chain.lock
 	)
 '
+
+test_merge_with_missing_parent () {
+	local which_parent="$1" other_parents="$2" &&
+	test_expect_failure "merging a layer does not write a wrong $which_parent if a commit is missing" '
+		test_when_finished rm -rf merge-missing-parent &&
+		git init merge-missing-parent &&
+		(
+			cd merge-missing-parent &&
+
+			# Create a base layer too large to be merged below.
+			test_commit_bulk 20 &&
+			git commit-graph write --reachable --split &&
+
+			# Write the second layer and keep a copy of the original
+			# chain and the parents of commit Y to check that the
+			# failing write leaves them untouched.
+			git rev-parse $other_parents >expect &&
+			prepare_layer_with_missing_parent $other_parents &&
+			echo $X >>expect &&
+			test_line_count = 2 $graphdir/commit-graph-chain &&
+			cp $graphdir/commit-graph-chain chain.before &&
+
+			# Delete the object of commit X, even though the commit
+			# graph still points to it.
+			rm $objdir/$(test_oid_to_path $X) &&
+
+			# Add two commits, just enough for the second layer to
+			# be merged into a new one, not touching the base layer.
+			test_commit_bulk 2 &&
+
+			# Commit X cannot be written as its object is missing,
+			# so the write must fail instead of silently recording a
+			# wrong parent for commit Y.
+			test_must_fail git commit-graph write --reachable --split 2>err &&
+			test_grep "missing parent $X for commit $Y" err &&
+			test_path_is_missing $graphdir/commit-graph-chain.lock &&
+			test_cmp chain.before $graphdir/commit-graph-chain &&
+
+			# The commit graph must still declare the original
+			# parents of commit Y, including commit X.
+			git log -1 --format=%P $Y >parents &&
+			tr " " "\\n" <parents >actual &&
+			test_cmp expect actual
+		)
+	'
+}
+
+test_merge_with_missing_parent "first parent" ""
+test_merge_with_missing_parent "second parent" "HEAD~1"
+test_merge_with_missing_parent "third parent" "HEAD~1 HEAD~2"
 
 test_done
