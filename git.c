@@ -686,6 +686,8 @@ static struct cmd_struct commands[] = {
 #endif
 	{ "worktree", cmd_worktree, RUN_SETUP },
 	{ "write-tree", cmd_write_tree, RUN_SETUP },
+	{ "xfile", cmd_xfile, RUN_SETUP_GENTLY | NO_PARSEOPT },
+	{ "xfile--service", cmd_xfile_service, RUN_SETUP_GENTLY | NO_PARSEOPT },
 };
 
 static struct cmd_struct *get_builtin(const char *s)

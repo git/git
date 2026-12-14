@@ -8,6 +8,7 @@
 #define DISABLE_SIGN_COMPARE_WARNINGS
 
 #include "builtin.h"
+#include "xfile/protect.h"
 #include "config.h"
 #include "environment.h"
 #include "gettext.h"
@@ -284,6 +285,9 @@ static int add_one_path(const struct cache_entry *old, const char *path, int len
 {
 	int option;
 	struct cache_entry *ce;
+
+	if (xfile_protected(the_repository, path))
+		return error(_("refusing to stage XFile-protected path: %s"), path);
 
 	/* Was the old index entry already up-to-date? */
 	if (old && !ce_stage(old) && !ie_match_stat(the_repository->index, old, st, 0))

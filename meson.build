@@ -579,6 +579,8 @@ libgit_sources = [
   'worktree.c',
   'wrapper.c',
   'write-or-die.c',
+  'xfile/protect.c',
+  'xfile/xfunicode.c',
   'ws.c',
   'wt-status.c',
   'xdiff-interface.c',
@@ -597,6 +599,32 @@ libgit_sources += custom_target(
   command: [shell, meson.current_source_dir() + '/tools/generate-cmdlist.sh', meson.current_source_dir(), '@OUTPUT@'],
   env: script_environment,
 )
+
+if host_machine.system() != 'windows'
+  libgit_sources += [
+    'xfile/xfaudit.c',
+    'xfile/xfcrypto.c',
+    'xfile/xfkeychain.c',
+    'xfile/xfrange.c',
+    'xfile/xfrate.c',
+    'xfile/xfgrant.c',
+    'xfile/xfhub.c',
+    'xfile/xfinvite.c',
+    'xfile/xflink-config.c',
+    'xfile/xflink-transport.c',
+    'xfile/xflink-service.c',
+    'xfile/xfbulletin.c',
+    'xfile/xfrgit.c',
+    'xfile/xfrnet.c',
+    'xfile/xfrpublish.c',
+    'xfile/xflan.c',
+    'xfile/xfnoise.c',
+    'xfile/xfpeer.c',
+    'xfile/xfprofile.c',
+    'xfile/xfrelay.c',
+    'xfile/xfvault.c',
+  ]
+endif
 
 builtin_sources = [
   hook_list,
@@ -729,6 +757,7 @@ builtin_sources = [
   'builtin/verify-tag.c',
   'builtin/worktree.c',
   'builtin/write-tree.c',
+  'builtin/xfile.c',
 ]
 
 third_party_excludes = [
@@ -1589,7 +1618,7 @@ sha1_backend = get_option('sha1_backend')
 sha1_unsafe_backend = get_option('sha1_unsafe_backend')
 sha256_backend = get_option('sha256_backend')
 
-security_framework = dependency('Security', required: 'CommonCrypto' in [https_backend, sha1_backend, sha1_unsafe_backend])
+security_framework = dependency('Security', required: host_machine.system() == 'darwin' or 'CommonCrypto' in [https_backend, sha1_backend, sha1_unsafe_backend])
 core_foundation_framework = dependency('CoreFoundation', required: security_framework.found())
 if https_backend == 'auto' and security_framework.found()
   https_backend = 'CommonCrypto'
@@ -1603,6 +1632,10 @@ openssl = dependency('openssl',
 )
 if https_backend == 'auto' and openssl.found()
   https_backend = 'openssl'
+endif
+
+if host_machine.system() == 'darwin' and https_backend != 'CommonCrypto'
+  libgit_dependencies += [security_framework, core_foundation_framework]
 endif
 
 if https_backend == 'CommonCrypto'
