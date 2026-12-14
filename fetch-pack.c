@@ -1134,9 +1134,9 @@ static struct ref *do_fetch_pack(struct fetch_pack_args *args,
 				 const struct ref *orig_ref,
 				 struct ref **sought, int nr_sought,
 				 struct shallow_info *si,
-				 struct string_list *pack_lockfiles)
+				 struct string_list *pack_lockfiles,
+				 struct fsck_options *fsck_opts)
 {
-	struct fsck_options fsck_options = { 0 };
 	struct repository *r = the_repository;
 	struct ref *ref = copy_ref_list(orig_ref);
 	struct object_id oid;
@@ -1263,15 +1263,13 @@ static struct ref *do_fetch_pack(struct fetch_pack_args *args,
 	} else
 		alternate_shallow_file = NULL;
 
-	fsck_options_init(&fsck_options, the_repository, FSCK_OPTIONS_MISSING_GITMODULES);
 	if (get_pack(args, fd, pack_lockfiles, NULL, sought, nr_sought,
-		     &fsck_options.gitmodules_found))
+		     &fsck_opts->gitmodules_found))
 		die(_("git fetch-pack: fetch failed."));
-	if (fsck_finish(&fsck_options))
+	if (fsck_finish(fsck_opts))
 		die("fsck failed");
 
  all_done:
-	fsck_options_clear(&fsck_options);
 	if (negotiator)
 		negotiator->release(negotiator);
 	return ref;
@@ -1674,10 +1672,10 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 				    struct ref **sought, int nr_sought,
 				    struct oid_array *shallows,
 				    struct shallow_info *si,
-				    struct string_list *pack_lockfiles)
+				    struct string_list *pack_lockfiles,
+				    struct fsck_options *fsck_opts)
 {
 	struct repository *r = the_repository;
-	struct fsck_options fsck_options;
 	struct ref *ref = copy_ref_list(orig_ref);
 	enum fetch_state state = FETCH_CHECK_LOCAL;
 	struct oidset common = OIDSET_INIT;
@@ -1695,8 +1693,6 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 	int i;
 	struct strvec index_pack_args = STRVEC_INIT;
 	const char *promisor_remote_config;
-
-	fsck_options_init(&fsck_options, the_repository, FSCK_OPTIONS_MISSING_GITMODULES);
 
 	if (server_feature_v2("promisor-remote", &promisor_remote_config))
 		promisor_remote_reply(promisor_remote_config, NULL);
@@ -1842,7 +1838,7 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 
 			if (get_pack(args, fd, pack_lockfiles,
 				     packfile_uris.nr ? &index_pack_args : NULL,
-				     sought, nr_sought, &fsck_options.gitmodules_found))
+				     sought, nr_sought, &fsck_opts->gitmodules_found))
 				die(_("git fetch-pack: fetch failed."));
 			do_check_stateless_delimiter(args->stateless_rpc, &reader);
 
@@ -1894,7 +1890,7 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 			die("fetch-pack: expected hash then LF in http-fetch output");
 		packhash[the_hash_algo->hexsz] = '\0';
 
-		parse_gitmodules_oids(cmd.out, &fsck_options.gitmodules_found);
+		parse_gitmodules_oids(cmd.out, &fsck_opts->gitmodules_found);
 
 		close(cmd.out);
 
@@ -1921,13 +1917,12 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 	string_list_clear(&packfile_uris, 0);
 	strvec_clear(&index_pack_args);
 
-	if (fsck_finish(&fsck_options))
+	if (fsck_finish(fsck_opts))
 		die("fsck failed");
 
 	if (negotiator)
 		negotiator->release(negotiator);
 
-	fsck_options_clear(&fsck_options);
 	oidset_clear(&common);
 	oidset_clear(&negotiation_include_oids);
 	return ref;
@@ -2151,8 +2146,25 @@ struct ref *fetch_pack(struct fetch_pack_args *args,
 	struct ref *ref_cpy;
 	struct shallow_info si;
 	struct oid_array shallows_scratch = OID_ARRAY_INIT;
+	struct strbuf fsck_msg_types = STRBUF_INIT;
+	struct fsck_options fsck_opts;
 
 	fetch_pack_setup();
+
+	fsck_options_init(&fsck_opts, the_repository,
+			  FSCK_OPTIONS_MISSING_GITMODULES);
+	if (fetch_pack_fsck_objects(the_repository, &fsck_msg_types) &&
+	    fsck_msg_types.len) {
+		/*
+		 * The message types are formatted so that they can be appended to
+		 * "--strict" and "--fsck-objects" and thus have a leading "=" that we
+		 * need to skip.
+		 */
+		if (fsck_msg_types.buf[0] != '=')
+			BUG("expected that fsck_msg_types starts with a '='");
+		fsck_set_msg_types(&fsck_opts, fsck_msg_types.buf + 1);
+	}
+
 	if (nr_sought)
 		nr_sought = remove_duplicates_in_refs(sought, nr_sought);
 
@@ -2166,11 +2178,11 @@ struct ref *fetch_pack(struct fetch_pack_args *args,
 		memset(&si, 0, sizeof(si));
 		ref_cpy = do_fetch_pack_v2(args, fd, ref, sought, nr_sought,
 					   &shallows_scratch, &si,
-					   pack_lockfiles);
+					   pack_lockfiles, &fsck_opts);
 	} else {
 		prepare_shallow_info(&si, shallow);
 		ref_cpy = do_fetch_pack(args, fd, ref, sought, nr_sought,
-					&si, pack_lockfiles);
+					&si, pack_lockfiles, &fsck_opts);
 	}
 	odb_reprepare(the_repository->objects);
 
@@ -2192,6 +2204,8 @@ struct ref *fetch_pack(struct fetch_pack_args *args,
 
 	update_shallow(args, sought, nr_sought, &si);
 cleanup:
+	strbuf_release(&fsck_msg_types);
+	fsck_options_clear(&fsck_opts);
 	clear_shallow_info(&si);
 	oid_array_clear(&shallows_scratch);
 	return ref_cpy;
