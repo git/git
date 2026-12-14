@@ -1250,7 +1250,8 @@ static int write_graph_chunk_data(struct hashfile *f,
 				uint32_t pos;
 				if (find_commit_pos_in_graph(parent->item,
 							     ctx->new_base_graph,
-							     &pos))
+							     &pos) &&
+				    pos < ctx->new_num_commits_in_base)
 					edge_value = pos;
 			}
 
@@ -1281,7 +1282,8 @@ static int write_graph_chunk_data(struct hashfile *f,
 				uint32_t pos;
 				if (find_commit_pos_in_graph(parent->item,
 							     ctx->new_base_graph,
-							     &pos))
+							     &pos) &&
+				    pos < ctx->new_num_commits_in_base)
 					edge_value = pos;
 			}
 
@@ -1425,7 +1427,8 @@ static int write_graph_chunk_extra_edges(struct hashfile *f,
 				uint32_t pos;
 				if (find_commit_pos_in_graph(parent->item,
 							     ctx->new_base_graph,
-							     &pos))
+							     &pos) &&
+				    pos < ctx->new_num_commits_in_base)
 					edge_value = pos;
 			}
 

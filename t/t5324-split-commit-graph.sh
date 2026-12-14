@@ -815,7 +815,7 @@ test_expect_success 'merging all layers fails gracefully if a commit is missing'
 
 test_merge_with_missing_parent () {
 	local which_parent="$1" other_parents="$2" &&
-	test_expect_failure "merging a layer does not write a wrong $which_parent if a commit is missing" '
+	test_expect_success "merging a layer does not write a wrong $which_parent if a commit is missing" '
 		test_when_finished rm -rf merge-missing-parent &&
 		git init merge-missing-parent &&
 		(
