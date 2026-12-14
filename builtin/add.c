@@ -326,7 +326,7 @@ static const char embedded_advice[] = N_(
 static void check_embedded_repo(const char *path)
 {
 	struct strbuf name = STRBUF_INIT;
-	static int adviced_on_embedded_repo = 0;
+	static int advised_on_embedded_repo = 0;
 
 	if (!warn_on_embedded_repo)
 		return;
@@ -338,10 +338,10 @@ static void check_embedded_repo(const char *path)
 	strbuf_strip_suffix(&name, "/");
 
 	warning(_("adding embedded git repository: %s"), name.buf);
-	if (!adviced_on_embedded_repo) {
+	if (!advised_on_embedded_repo) {
 		advise_if_enabled(ADVICE_ADD_EMBEDDED_REPO,
 				  embedded_advice, name.buf, name.buf);
-		adviced_on_embedded_repo = 1;
+		advised_on_embedded_repo = 1;
 	}
 
 	strbuf_release(&name);
