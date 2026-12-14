@@ -309,6 +309,20 @@ UI, Workflows & Features
    can query the comment string configured via 'core.commentString' or
    'core.commentChar' without parsing configuration keys themselves.
 
+ * The documentation for 'http.extraHeader' and related sections has been
+   updated to warn against using that configuration variable for
+   credentials, recommending credential helpers instead, and to remove it
+   as an example of passing secrets via '--config-env'.
+
+ * In 'Documentation/gitignore.adoc', the bullet explaining exclude
+   sources outside the working tree has been moved below the slash-rule
+   example so that the four closely related slash-rule bullets from an
+   earlier change remain contiguous.
+
+ * The documentation and short help for 'git ls-files --error-unmatch' have
+   been updated to clarify that '<file>' arguments are matched against
+   paths selected by the other options rather than index membership alone.
+
 
 Performance, Internal Implementation, Development Support etc.
 --------------------------------------------------------------
@@ -732,6 +746,16 @@ Performance, Internal Implementation, Development Support etc.
    modification, falling through to ce_modified_check_fs() so input
    filters and line-ending conversions are applied before reporting dirty
    paths.
+
+ * Tree entry path lengths are now kept as 'size_t' instead of 'int'
+   throughout tree-walk and its callers, preventing 32-bit wrapping on
+   names of 2^31 bytes or more, widening 'fsck.largePathname' parsing to
+   git_parse_size_t(), and documenting tree filename portability limits.
+
+ * Various integer overflow and bounds-checking issues reported by
+   Coverity have been addressed by guarding get_path_prefix(), adding
+   read_in_full_or_error(), changing write_in_full() to return status,
+   and preventing overflow in relative date parsing.
 
 
 Fixes since v2.56
