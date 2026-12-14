@@ -1228,10 +1228,12 @@ sub source {
 
 use Getopt::Long;
 
-my ($wildo, $havedone, $newer, $source);
+my ($wildo, $havedone, $newer, $source, $diff, $add);
 if (!GetOptions("wildo" => \$wildo,
 		"source" => \$source,
 		"newer" => \$newer,
+		"diff" => \$diff,
+		"add" => \$add,
 		"havedone" => \$havedone)) {
 	print STDERR "$0 [--wildo|--havedone]\n";
 	exit 1;
@@ -1266,6 +1268,10 @@ if ($wildo) {
 	source();
 } elsif ($havedone) {
 	havedone();
+} elsif ($diff) {
+	system(qw(git -C Meta diff whats-cooking.txt));
+} elsif ($add) {
+	system(qw(git -C Meta wsadd whats-cooking.txt));
 } elsif (@ARGV) {
 	print STDERR "$0 does not take extra args: @ARGV\n";
 	exit 1;
