@@ -95,16 +95,43 @@ jobs:
             --no-write-fetch-head \
             --filter=blob:none \
             -- origin "$GITHUB_REF" "$@"
-      - uses: actions/setup-go@v6
-        with:
-          go-version: '>=1.16'
-          cache: false
-      - name: Install git-po-helper
-        run: go install github.com/git-l10n/git-po-helper@main
-      - name: Install other dependencies
+      - name: Install gettext
         run: |
           sudo apt-get update -q &&
           sudo apt-get install -q -y gettext
+      - name: Install git-po-helper
+        env:
+          # Leave unset to follow the latest stable release.
+          GIT_PO_HELPER_VERSION: ${{ vars.GIT_PO_HELPER_VERSION }}
+        run: |
+          releases=https://github.com/git-l10n/git-po-helper/releases
+          tag="$GIT_PO_HELPER_VERSION"
+          if test -z "$tag"
+          then
+            release_url=$(curl --fail --silent --show-error --head --location \
+              --retry 3 --output /dev/null --write-out '%{url_effective}' \
+              "$releases/latest")
+            tag=${release_url#"$releases/tag/"}
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          then
+            echo 'Expected a git-po-helper release tag (vMAJOR.MINOR.PATCH)' >&2
+            exit 1
+          fi
+
+          url="$releases/download/$tag"
+          asset="git-po-helper-linux-$(dpkg --print-architecture)"
+          echo "Installing $asset from release $tag"
+          install_dir="$RUNNER_TEMP/git-po-helper-bin"
+          mkdir -p "$install_dir"
+          cd "$install_dir"
+          curl --fail --fail-early --silent --show-error --location --retry 3 --remote-name \
+            "$url/$asset" --remote-name "$url/$asset.sha256"
+          sha256sum --check --strict "$asset.sha256"
+          chmod +x "$asset"
+          mv "$asset" git-po-helper
+          ./git-po-helper version
+          printf '%s\n' "$install_dir" >>"$GITHUB_PATH"
       - name: Run git-po-helper
         id: check-commits
         env:
