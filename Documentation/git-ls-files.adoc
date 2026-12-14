@@ -129,8 +129,9 @@ OPTIONS
 	in each directory, and the user's global exclusion file.
 
 --error-unmatch::
-	If any <file> does not appear in the index, treat this as an
-	error (return 1).
+	If any <file> argument matches no path selected by the other
+	options, report an error and exit with status 1. For example,
+	`--others` checks for matches among untracked files.
 
 --with-tree=<tree-ish>::
 	When using --error-unmatch to expand the user supplied
