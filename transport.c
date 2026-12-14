@@ -173,19 +173,6 @@ static struct ref *get_refs_from_bundle(struct transport *transport,
 	return result;
 }
 
-static int fetch_fsck_config_cb(const char *var, const char *value,
-				const struct config_context *ctx UNUSED, void *cb)
-{
-	struct strbuf *msg_types = cb;
-	int ret;
-
-	ret = fetch_pack_fsck_config(var, value, msg_types);
-	if (ret > 0)
-		return 0;
-
-	return ret;
-}
-
 static int fetch_refs_from_bundle(struct transport *transport,
 				  int nr_heads UNUSED,
 				  struct ref **to_fetch UNUSED)
@@ -204,7 +191,7 @@ static int fetch_refs_from_bundle(struct transport *transport,
 	if (!data->get_refs_from_bundle_called)
 		get_refs_from_bundle_inner(transport);
 
-	repo_config(the_repository, fetch_fsck_config_cb, &msg_types);
+	repo_config(the_repository, fetch_pack_fsck_config, &msg_types);
 	opts.fsck_msg_types = msg_types.buf;
 
 	ret = unbundle(the_repository, &data->header, data->fd,

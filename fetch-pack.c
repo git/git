@@ -1934,8 +1934,9 @@ static struct ref *do_fetch_pack_v2(struct fetch_pack_args *args,
 }
 
 int fetch_pack_fsck_config(const char *var, const char *value,
-			   struct strbuf *msg_types)
+			   const struct config_context *ctx UNUSED, void *cb)
 {
+	struct strbuf *msg_types = cb;
 	const char *msg_id;
 
 	if (strcmp(var, "fetch.fsck.skiplist") == 0) {
@@ -1961,17 +1962,7 @@ int fetch_pack_fsck_config(const char *var, const char *value,
 		return 0;
 	}
 
-	return 1;
-}
-
-static int fetch_pack_config_cb(const char *var, const char *value,
-				const struct config_context *ctx UNUSED,
-				void *cb UNUSED)
-{
-	int ret = fetch_pack_fsck_config(var, value, &fsck_msg_types);
-	if (ret > 0)
-		return 0;
-	return ret;
+	return 0;
 }
 
 static void fetch_pack_setup(void)
@@ -2138,7 +2129,7 @@ int fetch_pack_fsck_objects(void)
 
 	repo_config_get_bool(the_repository, "fetch.fsckobjects", &fetch_fsck_objects);
 	repo_config_get_bool(the_repository, "transfer.fsckobjects", &transfer_fsck_objects);
-	repo_config(the_repository, fetch_pack_config_cb, NULL);
+	repo_config(the_repository, fetch_pack_fsck_config, &fsck_msg_types);
 
 	if (fetch_fsck_objects >= 0)
 		return fetch_fsck_objects;
