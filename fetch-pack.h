@@ -104,16 +104,9 @@ void negotiate_using_fetch(const struct oid_array *negotiation_restrict_tips,
 int report_unmatched_refs(struct ref **sought, int nr_sought);
 
 /*
- * Return true if checks for broken objects in received pack are required.
+ * Return true if checks for broken objects in received pack are required and
+ * populate `msg_types` with parameters that can be passed to "--strict".
  */
-int fetch_pack_fsck_objects(void);
-
-/*
- * Check if the provided config variable pertains to fetch fsck and if so append
- * the configuration. This callback can be passed to `repo_config()`, where the
- * provided value must be a strbuf to which the configuration will be appended.
- */
-int fetch_pack_fsck_config(const char *var, const char *value,
-			   const struct config_context *ctx, void *cb);
+bool fetch_pack_fsck_objects(struct repository *repo, struct strbuf *msg_types);
 
 #endif
