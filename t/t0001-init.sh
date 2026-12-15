@@ -874,11 +874,40 @@ test_expect_success "init.defaultRefStorageFormat overrides feature.experimental
 	test_cmp expect actual
 '
 
+test_expect_success "init.defaultRefStorageFormat set before feature.experimental=true still wins" '
+	test_when_finished "rm -rf refformat" &&
+	test_config_global init.defaultRefStorageFormat files &&
+	test_config_global feature.experimental true &&
+	(
+		sane_unset GIT_DEFAULT_REF_STORAGE_FORMAT &&
+		git init refformat
+	) &&
+	echo files >expect &&
+	git -C refformat rev-parse --show-ref-storage-format >actual &&
+	test_cmp expect actual
+'
+
 test_expect_success "GIT_DEFAULT_REF_STORAGE_FORMAT= overrides feature.experimental=true" '
 	test_when_finished "rm -rf refformat" &&
 	test_config_global feature.experimental true &&
 	GIT_DEFAULT_REF_STORAGE_FORMAT=files git init refformat &&
 	echo files >expect &&
+	git -C refformat rev-parse --show-ref-storage-format >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success "feature.experimental=false overrides earlier feature.experimental=true" '
+	test_when_finished "rm -rf default refformat" &&
+	(
+		sane_unset GIT_DEFAULT_REF_STORAGE_FORMAT &&
+		git init default
+	) &&
+	test_config_global feature.experimental true &&
+	(
+		sane_unset GIT_DEFAULT_REF_STORAGE_FORMAT &&
+		git -c feature.experimental=false init refformat
+	) &&
+	git -C default rev-parse --show-ref-storage-format >expect &&
 	git -C refformat rev-parse --show-ref-storage-format >actual &&
 	test_cmp expect actual
 '
