@@ -11,6 +11,7 @@ SYNOPSIS
 git objects pack [--progress[=<verbosity>]] [--include-tag] [--shallow]
 		 [--shallow-boundary=<object-id>] [--thin] [--delta-base-offset]
 		 [--filter=<filter-spec>] [--[no-]walk] < <rev-list>
+git objects unpack [--verify] [-n | --dry-run] [--max-input-size=<size>]
 
 DESCRIPTION
 -----------
@@ -38,6 +39,17 @@ COMMANDS
 +
 With `--no-walk`, each line instead names a single object that shall be packed.
 It is not valid to specify any edges in this case.
+
+`unpack`::
+	Read a packfile from the standard input and write all of its objects
+	into the object database. The packfile may be thin, in which case the
+	objects it omits must already exist in the object database.
++
+The objects only become available once the whole packfile has been processed
+successfully. If the command fails, none of the objects will have been
+written.
++
+It is up to the backend to decide how the unpacked objects are stored.
 
 OPTIONS
 -------
@@ -96,6 +108,28 @@ self-contained property.
 	from the given revisions are packed. Otherwise, the generated packfile
 	contains exactly those objects that the given revisions resolve to.
 	Defaults to `--walk`.
+
+The following options are understood by the `unpack` subcommand:
+
+`--verify`::
+	Verify that the objects contained in the packfile are well-formed and
+	that all objects they refer to exist, either in the packfile itself or
+	in the object database. If any of the objects is found to be malformed
+	or refers to a missing object the command fails and none of the objects
+	are written. By default, objects are not verified.
+
+`-n`::
+`--dry-run`::
+	Check the packfile without making any of its objects available in the
+	object database. The packfile is processed in the same way as it would
+	be without this option, including any checks requested via `--verify`,
+	so the command fails in the same situations. The backend may
+	temporarily store the objects while processing the packfile.
+
+`--max-input-size=<size>`::
+	Fail if the packfile is larger than _<size>_ bytes. The size may be
+	given with a `k`, `m` or `g` suffix. A value of `0`, which is the
+	default, means that there is no limit.
 
 GIT
 ---

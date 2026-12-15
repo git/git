@@ -5,6 +5,7 @@
 #include "list-objects-filter-options.h"
 #include "object-name.h"
 #include "odb.h"
+#include "odb/transaction.h"
 #include "oid-array.h"
 #include "parse-options.h"
 #include "replace-object.h"
@@ -14,6 +15,9 @@
 	N_("git objects pack [--progress[=<verbosity>]] [--include-tag] [--shallow]\n" \
 	   "                 [--shallow-boundary=<object-id>] [--thin] [--delta-base-offset]\n" \
 	   "                 [--filter=<filter-spec>] [--[no-]walk] < <rev-list>")
+
+#define OBJECTS_UNPACK_USAGE \
+	N_("git objects unpack [--verify] [-n | --dry-run] [--max-input-size=<size>]")
 
 static void read_pack_boundaries(struct repository *repo,
 				 struct odb_generate_pack_options *opts)
@@ -179,6 +183,67 @@ out:
 	return ret;
 }
 
+static int cmd_objects_unpack(int argc,
+			      const char **argv,
+			      const char *prefix,
+			      struct repository *repo)
+{
+	const char * const objects_unpack_usage[] = {
+		OBJECTS_UNPACK_USAGE,
+		NULL,
+	};
+	struct odb_transaction_write_pack_opts write_pack_opts = {
+		.fsck_msg_types = "",
+	};
+	int dry_run = 0;
+	struct option opts[] = {
+		OPT_BOOL(0, "verify", &write_pack_opts.fsck_objects,
+			 N_("whether to verify unpacked objects")),
+		OPT__DRY_RUN(&dry_run,
+			     N_("check the packfile without writing any objects")),
+		OPT_INTEGER(0, "max-input-size", &write_pack_opts.max_input_size,
+			    N_("maximum size of the packfile in bytes")),
+		OPT_END(),
+	};
+	struct strbuf errbuf = STRBUF_INIT;
+	struct odb_transaction *tx = NULL;
+	int ret;
+
+	argc = parse_options(argc, argv, prefix, opts, objects_unpack_usage, 0);
+	if (argc)
+		usage(_("command does not accept positional parameters"));
+
+	if (write_pack_opts.max_input_size < 0)
+		die(_("value for '%s' cannot be negative"), "--max-input-size");
+
+	ret = odb_transaction_begin(repo->objects, &tx, 0);
+	if (ret < 0)
+		goto out;
+
+	ret = odb_transaction_write_pack(tx, 0, &errbuf, &write_pack_opts);
+	if (ret < 0) {
+		error(_("could not unpack objects: %s"), errbuf.buf);
+		goto out;
+	}
+
+	/*
+	 * In dry-run mode we have fully ingested and checked the packfile by
+	 * now, but we never commit the transaction. Its objects are thus
+	 * discarded when the transaction is finalized.
+	 */
+	if (!dry_run) {
+		odb_transaction_commit_and_finalize_or_die(tx);
+		tx = NULL;
+	}
+
+	ret = 0;
+
+out:
+	odb_transaction_finalize(tx);
+	strbuf_release(&errbuf);
+	return ret;
+}
+
 int cmd_objects(int argc,
 		const char **argv,
 		const char *prefix,
@@ -186,11 +251,13 @@ int cmd_objects(int argc,
 {
 	const char * const objects_usage[] = {
 		OBJECTS_PACK_USAGE,
+		OBJECTS_UNPACK_USAGE,
 		NULL,
 	};
 	parse_opt_subcommand_fn *fn = NULL;
 	struct option opts[] = {
 		OPT_SUBCOMMAND("pack", &fn, cmd_objects_pack),
+		OPT_SUBCOMMAND("unpack", &fn, cmd_objects_unpack),
 		OPT_END(),
 	};
 
