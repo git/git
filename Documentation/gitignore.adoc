@@ -69,8 +69,8 @@ use patterns from the sources specified above.
 PATTERN FORMAT
 --------------
 
- - A blank line matches no files, so it can serve as a separator
-   for readability.
+ - A blank line or a line that consists of spaces only matches no
+   files, so it can serve as a separator for readability.
 
  - A line starting with # serves as a comment.
    Put a backslash ("`\`") in front of the first hash for patterns
