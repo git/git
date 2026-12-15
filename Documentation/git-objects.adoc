@@ -1,0 +1,31 @@
+git-objects(1)
+==============
+
+NAME
+----
+git-objects - Low-level access to objects
+
+
+SYNOPSIS
+--------
+[synopsis]
+git objects
+
+DESCRIPTION
+-----------
+
+This command provides low-level access to objects.
+
+COMMANDS
+--------
+
+No commands are supported yet.
+
+OPTIONS
+-------
+
+No options are supported yet.
+
+GIT
+---
+Part of the linkgit:git[1] suite

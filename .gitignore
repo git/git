@@ -118,6 +118,7 @@
 /git-mv
 /git-name-rev
 /git-notes
+/git-objects
 /git-p4
 /git-pack-redundant
 /git-pack-objects
