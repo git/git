@@ -13,6 +13,7 @@ git objects pack [--progress[=<verbosity>]] [--include-tag] [--shallow]
 		 [--shallow-boundary=<object-id>] [--thin] [--delta-base-offset]
 		 [--filter=<filter-spec>] [--[no-]walk] < <rev-list>
 git objects unpack [--verify] [-n | --dry-run] [--max-input-size=<size>]
+git objects verify [--strict] [--[no-]progress]
 
 DESCRIPTION
 -----------
@@ -56,6 +57,21 @@ successfully. If the command fails, none of the objects will have been
 written.
 +
 It is up to the backend to decide how the unpacked objects are stored.
+
+`verify`::
+	Verify the consistency of the object database and of the objects it
+	contains. This checks that all objects can be read, that their contents
+	match their object names and that they are well-formed. Furthermore,
+	this checks that any auxiliary data structures that the object database
+	backend uses to store objects are intact.
++
+Objects are subject to the same checks as with linkgit:git-fsck[1], and the
+severity of the individual checks can be configured in the same way via
+`fsck.<msg-id>` and `fsck.skipList`.
++
+This command only verifies objects on their own. In contrast to
+linkgit:git-fsck[1], it does not verify connectivity, that is whether all
+objects that are referenced by other objects or by references exist.
 
 OPTIONS
 -------
@@ -163,6 +179,18 @@ The following options are understood by the `unpack` subcommand:
 	Fail if the packfile is larger than _<size>_ bytes. The size may be
 	given with a `k`, `m` or `g` suffix. A value of `0`, which is the
 	default, means that there is no limit.
+
+The following options are understood by the `verify` subcommand:
+
+`--strict`::
+	Enable stricter checking of objects. This causes issues that would
+	otherwise only be reported as a warning to be treated as an error.
+
+`--progress`::
+`--no-progress`::
+	Whether or not to report progress on the standard error stream.
+	Progress is reported by default, even if the standard error stream is
+	not connected to a terminal.
 
 GIT
 ---

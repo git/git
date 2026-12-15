@@ -1,5 +1,7 @@
 #include "builtin.h"
+#include "config.h"
 #include "environment.h"
+#include "fsck.h"
 #include "gettext.h"
 #include "hex.h"
 #include "list-objects-filter-options.h"
@@ -21,6 +23,9 @@
 
 #define OBJECTS_OPTIMIZE_USAGE \
 	N_("git objects optimize [--strategy=<strategy>] [--[no-]progress] [--auto]")
+
+#define OBJECTS_VERIFY_USAGE \
+	N_("git objects verify [--strict] [--[no-]progress]")
 
 static void read_pack_boundaries(struct repository *repo,
 				 struct odb_generate_pack_options *opts)
@@ -308,6 +313,55 @@ out:
 	return ret;
 }
 
+static int verify_object_cb(const struct object_id *oid, enum object_type type,
+			    unsigned long size, void *buf, int *eaten UNUSED,
+			    void *payload)
+{
+	struct fsck_options *opts = payload;
+	if (fsck_buffer(oid, type, buf, size, opts))
+		return -1;
+	return 0;
+}
+
+static int cmd_objects_verify(int argc,
+			      const char **argv,
+			      const char *prefix,
+			      struct repository *repo)
+{
+	const char * const objects_verify_usage[] = {
+		OBJECTS_VERIFY_USAGE,
+		NULL,
+	};
+	struct fsck_options object_opts;
+	struct odb_fsck_options fsck_opts = {
+		.flags = ODB_FSCK_FULL | ODB_FSCK_PROGRESS,
+		.object_cb = verify_object_cb,
+		.object_payload = &object_opts,
+	};
+	struct option opts[] = {
+		OPT_BOOL(0, "strict", &object_opts.strict, N_("enable stricter checking")),
+		OPT_BIT(0, "progress", &fsck_opts.flags,
+			N_("show a progress meter"), ODB_FSCK_PROGRESS),
+		OPT_END(),
+	};
+	int ret;
+
+	fsck_options_init(&object_opts, repo, FSCK_OPTIONS_DEFAULT);
+
+	argc = parse_options(argc, argv, prefix, opts, objects_verify_usage, 0);
+	if (argc)
+		usage(_("command does not accept positional parameters"));
+
+	repo_config(repo, git_fsck_config, &object_opts);
+
+	ret = odb_fsck(repo->objects, &fsck_opts);
+	if (fsck_finish(&object_opts))
+		ret = -1;
+
+	fsck_options_clear(&object_opts);
+	return ret;
+}
+
 int cmd_objects(int argc,
 		const char **argv,
 		const char *prefix,
@@ -317,6 +371,7 @@ int cmd_objects(int argc,
 		OBJECTS_OPTIMIZE_USAGE,
 		OBJECTS_PACK_USAGE,
 		OBJECTS_UNPACK_USAGE,
+		OBJECTS_VERIFY_USAGE,
 		NULL,
 	};
 	parse_opt_subcommand_fn *fn = NULL;
@@ -324,6 +379,7 @@ int cmd_objects(int argc,
 		OPT_SUBCOMMAND("optimize", &fn, cmd_objects_optimize),
 		OPT_SUBCOMMAND("pack", &fn, cmd_objects_pack),
 		OPT_SUBCOMMAND("unpack", &fn, cmd_objects_unpack),
+		OPT_SUBCOMMAND("verify", &fn, cmd_objects_verify),
 		OPT_END(),
 	};
 
