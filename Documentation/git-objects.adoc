@@ -8,6 +8,7 @@ git-objects - Low-level access to objects
 SYNOPSIS
 --------
 [synopsis]
+git objects optimize [--strategy=<strategy>] [--[no-]progress] [--auto]
 git objects pack [--progress[=<verbosity>]] [--include-tag] [--shallow]
 		 [--shallow-boundary=<object-id>] [--thin] [--delta-base-offset]
 		 [--filter=<filter-spec>] [--[no-]walk] < <rev-list>
@@ -20,6 +21,11 @@ This command provides low-level access to objects.
 
 COMMANDS
 --------
+
+`optimize`::
+	Optimize the object database to improve repository performance and
+	reduce disk usage. How exactly objects are optimized depends on the
+	object database backend and on the chosen strategy.
 
 `pack`::
 	Generate a packfile from the object database and write it to the
@@ -53,6 +59,33 @@ It is up to the backend to decide how the unpacked objects are stored.
 
 OPTIONS
 -------
+
+The following options are understood by the `optimize` subcommand:
+
+`--strategy=(gc|geometric)`::
+	The strategy used to optimize objects. How the strategy is interpreted
+	depends on the object database backend and may change in the future.
+	Defaults to `geometric`.
++
+--
+`gc`;;
+	Perform the optimization as git-gc(1) would. This strategy typically
+	leads to regular full repacks and is thus generally not recommended.
+`geometric`;;
+	Perform the optimization by maintaining a geometric sequence. This
+	strategy leads to less frequent full repacks while still maintaining a
+	well-optimized database. It is generally recommended over `gc`.
+--
+
+`--auto`::
+	Let the object database backend decide whether and to what extent
+	objects need to be optimized based on the current state. The backend
+	may optimize fewer objects than it would without this option, or not
+	optimize any objects at all.
+
+`--progress`::
+`--no-progress`::
+	Report progress on standard error. By default, progress is reported.
 
 The following options are understood by the `pack` subcommand:
 
