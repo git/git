@@ -119,7 +119,13 @@ struct object_database *odb_new(struct repository *repo,
 void odb_free(struct object_database *o);
 
 enum odb_optimize_strategy {
-	ODB_OPTIMIZE_INCREMENTAL,
+	/* Perform optimizations as git-gc(1) does. */
+	ODB_OPTIMIZE_GC,
+
+	/*
+	 * Perform optimizations trying to maintain a geometric sequence for
+	 * data structures.
+	 */
 	ODB_OPTIMIZE_GEOMETRIC,
 };
 
