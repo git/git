@@ -648,6 +648,7 @@ struct option *parse_options_concat(const struct option *a, const struct option 
 /*----- some often used options -----*/
 int parse_opt_abbrev_cb(const struct option *, const char *, int);
 int parse_opt_expiry_date_cb(const struct option *, const char *, int);
+int parse_opt_jobs_cb(const struct option *, const char *, int);
 int parse_opt_color_flag_cb(const struct option *, const char *, int);
 int parse_opt_verbosity_cb(const struct option *, const char *, int);
 /* value is struct oid_array* */
@@ -694,6 +695,15 @@ int parse_opt_tracking_mode(const struct option *, const char *, int);
 	.help = N_("use <n> digits to display object names"), \
 	.flags = PARSE_OPT_OPTARG, \
 	.callback = &parse_opt_abbrev_cb, \
+}
+#define OPT__JOBS(s, v, h) { \
+	.type = OPTION_CALLBACK, \
+	.short_name = (s), \
+	.long_name = "jobs", \
+	.value = (v), \
+	.argh = N_("n"), \
+	.help = (h), \
+	.callback = parse_opt_jobs_cb, \
 }
 #define OPT__SUPER_PREFIX(var) \
 	OPT_STRING_F(0, "super-prefix", (var), N_("prefix"), \
