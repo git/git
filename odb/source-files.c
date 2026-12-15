@@ -1124,6 +1124,18 @@ static int odb_source_files_generate_pack(struct odb_source *source UNUSED,
 	struct child_process *cp;
 	FILE *in;
 
+	if (opts->flags & ODB_GENERATE_PACK_NO_WALK) {
+		if (opts->flags & (ODB_GENERATE_PACK_THIN | ODB_GENERATE_PACK_SHALLOW))
+			return error(_("cannot generate thin or shallow packs "
+				       "without an object walk"));
+		if (opts->haves.nr || opts->shallows.nr)
+			return error(_("cannot limit the packed objects "
+				       "without an object walk"));
+		if (opts->filter_spec)
+			return error(_("cannot filter objects "
+				       "without an object walk"));
+	}
+
 	CALLOC_ARRAY(generator, 1);
 	child_process_init(&generator->cp);
 	cp = &generator->cp;
@@ -1151,7 +1163,8 @@ static int odb_source_files_generate_pack(struct odb_source *source UNUSED,
 		strvec_push(&cp->args, "");
 	}
 	strvec_push(&cp->args, "pack-objects");
-	strvec_push(&cp->args, "--revs");
+	if (!(opts->flags & ODB_GENERATE_PACK_NO_WALK))
+		strvec_push(&cp->args, "--revs");
 	strvec_push(&cp->args, "--stdout");
 	if (opts->flags & ODB_GENERATE_PACK_THIN)
 		strvec_push(&cp->args, "--thin");
@@ -1205,10 +1218,11 @@ static int odb_source_files_generate_pack(struct odb_source *source UNUSED,
 		fprintf(in, "--shallow %s\n", oid_to_hex(&opts->shallows.oid[i]));
 	for (size_t i = 0; i < opts->wants.nr; i++)
 		fprintf(in, "%s\n", oid_to_hex(&opts->wants.oid[i]));
-	fprintf(in, "--not\n");
-	for (size_t i = 0; i < opts->haves.nr; i++)
-		fprintf(in, "%s\n", oid_to_hex(&opts->haves.oid[i]));
-	fprintf(in, "\n");
+	if (opts->haves.nr) {
+		fprintf(in, "--not\n");
+		for (size_t i = 0; i < opts->haves.nr; i++)
+			fprintf(in, "%s\n", oid_to_hex(&opts->haves.oid[i]));
+	}
 	fflush(in);
 	if (ferror(in)) {
 		error(_("error writing to pack-objects"));
