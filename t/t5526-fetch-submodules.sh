@@ -743,6 +743,15 @@ test_expect_success 'fetching submodules respects parallel settings' '
 	)
 '
 
+test_expect_success 'fetching submodules with --no-jobs uses one job' '
+	test_when_finished "rm -f downstream/trace.out" &&
+	(
+		cd downstream &&
+		GIT_TRACE=$(pwd)/trace.out git -c submodule.fetchJobs=4 fetch --no-jobs &&
+		test_grep "up to 1 tasks" trace.out
+	)
+'
+
 test_expect_success 'fetching submodule into a broken repository' '
 	# Prepare src and src/sub nested in it
 	git init src &&
