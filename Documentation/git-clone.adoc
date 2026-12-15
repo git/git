@@ -15,7 +15,8 @@ git clone [--template=<template-directory>]
 	  [--dissociate] [--separate-git-dir <git-dir>]
 	  [--depth <depth>] [--[no-]single-branch] [--[no-]tags]
 	  [--recurse-submodules[=<pathspec>]] [--[no-]shallow-submodules]
-	  [--[no-]remote-submodules] [--jobs <n>] [--sparse] [--[no-]reject-shallow]
+	  [--[no-]remote-submodules] [--no-jobs | --jobs <n>]
+	  [--sparse] [--[no-]reject-shallow]
 	  [--filter=<filter-spec> [--also-filter-submodules]] [--] <repository>
 	  [<directory>]
 
@@ -373,9 +374,11 @@ repository uses a non-default object storage.
 
 `-j<n>`::
 `--jobs=<n>`::
+`--no-jobs`::
 	The number of submodules fetched at the same time.
 	Defaults to the `submodule.fetchJobs` option.
 	A value of 0 will use some reasonable default.
+	`--no-jobs` is the same as `--jobs=1`.
 
 _<repository>_::
 	The (possibly remote) _<repository>_ to clone from.  See the
