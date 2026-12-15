@@ -97,7 +97,46 @@ jobs:
             -- origin "$GITHUB_REF" "$@"
       - name: Install gettext
         run: |
-          sudo apt-get update -q &&
+          if command -v msgfmt >/dev/null && command -v msgmerge >/dev/null
+          then
+            exit 0
+          fi
+
+          # Avoid the cost of updating the package index and running
+          # installation hooks by unpacking gettext directly.
+          dir=$(mktemp -d "$RUNNER_TEMP/gettext.XXXXXX")
+          cd "$dir"
+          updated=false
+          downloaded=true
+          if ! apt-get download gettext
+          then
+            sudo apt-get update -q
+            updated=true
+            apt-get download gettext || downloaded=false
+          fi
+
+          if $downloaded &&
+             dpkg-deb -x gettext_*.deb "$dir" &&
+             multiarch=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
+          then
+            bin="$dir/usr/bin"
+            lib="$dir/usr/lib/$multiarch"
+            lib="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+            if LD_LIBRARY_PATH="$lib" "$bin/msgfmt" --version &&
+               LD_LIBRARY_PATH="$lib" "$bin/msgmerge" --version
+            then
+              echo "$bin" >>"$GITHUB_PATH"
+              echo "LD_LIBRARY_PATH=$lib" >>"$GITHUB_ENV"
+              exit 0
+            fi
+          fi
+
+          # Fall back to a regular installation if we cannot set up
+          # or run the tools from the downloaded package.
+          if ! $updated
+          then
+            sudo apt-get update -q
+          fi
           sudo apt-get install -q -y gettext
       - name: Install git-po-helper
         env:
