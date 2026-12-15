@@ -2891,10 +2891,15 @@ static void repository_format_configure(struct repository_format *repo_fmt,
 	 *
 	 *   - The reftable format is used for new repositories, unless
 	 *     "init.defaultRefStorageFormat" is set.
+	 *
+	 *   - The SHA-256 object format is used for new repositories, unless
+	 *     "init.defaultObjectFormat" is set.
 	 */
 	if (cfg.experimental) {
 		if (cfg.ref_storage_format == REF_STORAGE_FORMAT_UNKNOWN)
 			cfg.ref_storage_format = REF_STORAGE_FORMAT_REFTABLE;
+		if (cfg.hash == GIT_HASH_UNKNOWN)
+			cfg.hash = GIT_HASH_SHA256;
 	}
 
 	/*
