@@ -1153,17 +1153,17 @@ static int odb_source_files_generate_pack(struct odb_source *source UNUSED,
 	strvec_push(&cp->args, "pack-objects");
 	strvec_push(&cp->args, "--revs");
 	strvec_push(&cp->args, "--stdout");
-	if (opts->thin)
+	if (opts->flags & ODB_GENERATE_PACK_THIN)
 		strvec_push(&cp->args, "--thin");
-	if (opts->shallow)
+	if (opts->flags & ODB_GENERATE_PACK_SHALLOW)
 		strvec_push(&cp->args, "--shallow");
-	if (opts->ofs_delta)
+	if (opts->flags & ODB_GENERATE_PACK_OFS_DELTA)
 		strvec_push(&cp->args, "--delta-base-offset");
-	if (opts->include_tag)
+	if (opts->flags & ODB_GENERATE_PACK_INCLUDE_TAG)
 		strvec_push(&cp->args, "--include-tag");
-	if (opts->missing_allow_promisor)
+	if (opts->flags & ODB_GENERATE_PACK_MISSING_ALLOW_PROMISOR)
 		strvec_push(&cp->args, "--missing=allow-promisor");
-	if (opts->disable_bitmaps)
+	if (opts->flags & ODB_GENERATE_PACK_DISABLE_BITMAPS)
 		strvec_push(&cp->args, "--no-use-bitmap-index");
 	switch (opts->progress) {
 	case ODB_GENERATE_PACK_PROGRESS_NONE:

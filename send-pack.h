@@ -1,6 +1,7 @@
 #ifndef SEND_PACK_H
 #define SEND_PACK_H
 
+#include "odb.h"
 #include "string-list.h"
 
 struct child_process;
@@ -20,20 +21,18 @@ struct send_pack_args {
 	const char *url;
 	const struct string_list *negotiation_include;
 	const struct string_list *negotiation_restrict;
+	enum odb_generate_pack_flags pack_flags;
 	unsigned verbose:1,
 		quiet:1,
 		porcelain:1,
 		progress:1,
 		send_mirror:1,
 		force_update:1,
-		use_thin_pack:1,
-		use_ofs_delta:1,
 		dry_run:1,
 		/* One of the SEND_PACK_PUSH_CERT_* constants. */
 		push_cert:2,
 		stateless_rpc:1,
-		atomic:1,
-		disable_bitmaps:1;
+		atomic:1;
 	const struct string_list *push_options;
 };
 
