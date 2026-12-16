@@ -199,28 +199,44 @@ git-po-helper check-commits <rev-list-opts>
 
 ## Preparing a "XX.po" file for commit
 
-Once you are done testing the translation, it's better to commit a
-location-less "po/XX.po" file to save repository space and make a
-user-friendly patch for review.
-
-To save a location-less "po/XX.po" automatically in the repository,
-follow these steps:
+Omitting line numbers from location comments saves repository space
+and makes patches easier to review. The "git-po-helper" program checks
+the format of these comments against the "filter" attribute defined
+in "po/.gitattributes".
 
 First, check which filter is configured for your "po/XX.po" file:
 
-```
+```shell
 git check-attr filter po/XX.po
 ```
 
-The filter configuration is defined in the "po/.gitattributes" file.
+If the filter attribute is "unset", the translation is currently
+unmaintained. To resume maintenance, remove the `XX.po -filter`
+entry from "po/.gitattributes" to use the default filter, or replace
+it with `XX.po filter=gettext-no-line-number` to keep filenames.
 
-Then define the driver for the filter. Most languages use the
-"gettext-no-location" clean filter, which strips out both filenames and line
-numbers from location comments. To set this up, run the following command:
+Since several languages share the same filter, running "msgcat" on
+all of them may rewrap other teams' translations, making their PO
+files appear modified and preventing you from running "git rebase".
+
+To avoid this, use "%f" in the filter driver to run "msgcat" only
+on your own "po/XX.po" file. Run one of the following commands
+according to the filter configured for your language, replacing XX
+with your language code.
+
+Most languages use the "gettext-no-location" clean filter, which
+removes location comments entirely.
 
 ```shell
-git config --global filter.gettext-no-location.clean \
-           "msgcat --no-location -"
+git config filter.gettext-no-location.clean \
+'case %f in
+po/XX.po)
+	msgcat --no-location -
+	;;
+*)
+	cat
+	;;
+esac'
 ```
 
 Some PO files use the "gettext-no-line-number" clean filter, which keeps
@@ -229,8 +245,15 @@ later. The only benefit is being able to locate source files from location
 comments when the .po file is not updated from the POT via `make po-update`.
 
 ```shell
-git config --global filter.gettext-no-line-number.clean \
-           "msgcat --add-location=file -"
+git config filter.gettext-no-line-number.clean \
+'case %f in
+po/XX.po)
+	msgcat --add-location=file -
+	;;
+*)
+	cat
+	;;
+esac'
 ```
 
 You're now ready to ask the l10n coordinator to pull from you.
