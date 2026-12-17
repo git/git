@@ -73,8 +73,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Git\n"
 "Report-Msgid-Bugs-To: Git Mailing List <git@vger.kernel.org>\n"
-"POT-Creation-Date: 2026-11-25 00:17-0300\n"
-"PO-Revision-Date: 2026-11-26 19:06-0300\n"
+"POT-Creation-Date: 2026-12-16 21:15-0300\n"
+"PO-Revision-Date: 2026-12-16 21:17-0300\n"
 "Last-Translator: Daniel Pereira <danielmaraboo@gmail.com>\n"
 "Language-Team: Brazilian Portuguese\n"
 "Language: pt_BR\n"
@@ -1027,12 +1027,36 @@ msgstr ""
 "o cabeçalho do git diff não contém informações de nome de arquivo (linha %d)"
 
 #, c-format
+msgid "git diff header has \"---\" before \"new file mode\" at %s:%d"
+msgstr ""
+"o cabeçalho do git diff tem \"---\" antes de \"new file mode\" em %s:%d"
+
+#, c-format
+msgid "git diff header has \"---\" before \"new file mode\" (line %d)"
+msgstr ""
+"o cabeçalho do git diff tem \"---\" antes de \"new file mode\" (linha %d)"
+
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" at %s:%d"
+msgstr ""
+"o cabeçalho do git diff tem \"+++\" antes de \"deleted file mode\" em %s:%d"
+
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" (line %d)"
+msgstr ""
+"o cabeçalho do git diff tem \"+++\" antes de \"deleted file mode\" (linha %d)"
+
+#, c-format
 msgid "recount: unexpected line: %.*s"
 msgstr "recontagem: linha inesperada: %.*s"
 
 #, c-format
 msgid "patch fragment without header at %s:%d: %.*s"
 msgstr "fragmento de patch sem cabeçalho em %s:%d: %.*s"
+
+#, c-format
+msgid "corrupt patch: empty \"diff --git\" header at %s:%d"
+msgstr "patch corrompido: cabeçalho \"diff --git\" vazio em %s:%d"
 
 msgid "new file depends on old contents"
 msgstr "novo arquivo depende do conteúdo antigo"
@@ -1541,14 +1565,6 @@ msgid "failed to unpack tree object %s"
 msgstr "falha ao descompactar o objeto tree %s"
 
 #, c-format
-msgid "File not found: %s"
-msgstr "Arquivo não encontrado: %s"
-
-#, c-format
-msgid "Not a regular file: %s"
-msgstr "Não é um arquivo regular: %s"
-
-#, c-format
 msgid "unclosed quote: '%s'"
 msgstr "aspas não fechadas: '%s'"
 
@@ -1623,6 +1639,14 @@ msgstr "a opção '%s' requer '%s'"
 
 msgid "Unexpected option --output"
 msgstr "Opção inesperada --output"
+
+#, c-format
+msgid "File not found: %s"
+msgstr "Arquivo não encontrado: %s"
+
+#, c-format
+msgid "Not a regular file: %s"
+msgstr "Não é um arquivo regular: %s"
 
 #, c-format
 msgid "extra command line parameter '%s'"
@@ -2889,6 +2913,10 @@ msgstr "esperando uma cor: %s"
 
 msgid "must end with a color"
 msgstr "deve terminar com uma cor"
+
+#, c-format
+msgid "missing value for '%s'"
+msgstr "valor ausente para '%s'"
 
 #, c-format
 msgid "unknown value for config '%s': %s"
@@ -5642,8 +5670,14 @@ msgid "missing value to set to the variable '%s'"
 msgstr "valor ausente para definir na variável '%s'"
 
 #, c-format
-msgid "did you mean \"git config set %s %s\"?"
-msgstr "você quis dizer \"git config set %s %s\"?"
+msgid ""
+"did you mean:\n"
+"\n"
+"\tgit config set %s"
+msgstr ""
+"você quis dizer:\n"
+"\n"
+"\tgit config set %s"
 
 #, c-format
 msgid "missing value to set to a variable with an invalid name '%s'"
@@ -7525,8 +7559,8 @@ msgstr "imprimir apenas refs que não contêm o commit"
 msgid "read reference patterns from stdin"
 msgstr "ler padrões de referência do stdin"
 
-msgid "also include HEAD ref and pseudorefs"
-msgstr "incluir também a ref HEAD e as pseudorefs"
+msgid "also include root refs"
+msgstr "incluir também as root refs"
 
 msgid "cannot use --start-after with custom sort options"
 msgstr ""
@@ -9704,8 +9738,9 @@ msgstr "adicionar as exclusões padrão do git"
 msgid "make the output relative to the project top directory"
 msgstr "tornar a saída relativa ao diretório superior do projeto"
 
-msgid "if any <file> is not in the index, treat this as an error"
-msgstr "se qualquer <file> não estiver no índice, tratar isso como um erro"
+msgid "report an error if any <file> matches no selected path"
+msgstr ""
+"relatar um erro se algum <file> não corresponder a nenhum caminho selecionado"
 
 msgid "tree-ish"
 msgstr "tree-ish"
@@ -9733,11 +9768,13 @@ msgstr ""
 msgid ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<key>]\n"
-"              [--symref] [<repository> [<patterns>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<repository> [<patterns>...]]"
 msgstr ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<key>]\n"
-"              [--symref] [<repository> [<patterns>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<repository> [<patterns>...]]"
 
 msgid "do not print remote URL"
 msgstr "não imprimir a URL do remoto"
@@ -9769,6 +9806,9 @@ msgstr ""
 
 msgid "show underlying ref in addition to the object pointed by it"
 msgstr "mostrar a ref subjacente em adição ao objeto apontado por ela"
+
+msgid "show the object format used by the remote repository"
+msgstr "mostrar o formato de objeto usado pelo repositório remoto"
 
 msgid "git ls-tree [<options>] <tree-ish> [<path>...]"
 msgstr "git ls-tree [<options>] <tree-ish> [<path>...]"
@@ -17906,10 +17946,6 @@ msgstr ""
 "recusando-se a trabalhar com linha excessivamente longa em '%s' na linha "
 "%<PRIuMAX>"
 
-#, c-format
-msgid "missing value for '%s'"
-msgstr "valor ausente para '%s'"
-
 msgid "the remote end hung up upon initial contact"
 msgstr "o remoto encerrou a conexão no contato inicial"
 
@@ -18491,6 +18527,10 @@ msgid "invalid argument to %s"
 msgstr "argumento inválido para %s"
 
 #, c-format
+msgid "invalid argument to --follow: '%s'"
+msgstr "argumento inválido para --follow: '%s'"
+
+#, c-format
 msgid "invalid regex given to -I: '%s'"
 msgstr "regex inválida fornecida a -I: '%s'"
 
@@ -18683,6 +18723,9 @@ msgstr "desativar detecção de renomeação"
 
 msgid "use empty blobs as rename source"
 msgstr "usar blobs vazios como origem de renomeação"
+
+msgid "merges"
+msgstr "merges"
 
 msgid "continue listing the history of a file beyond renames"
 msgstr "continuar listando o histórico de um arquivo além das renomeações"
@@ -19789,15 +19832,17 @@ msgstr ""
 "segundos)"
 
 #, c-format
-msgid ""
-"configured http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
-msgstr ""
-"o http.retryAfter configurado excede http.maxRetryTime (%ld > %ld segundos)"
+msgid "http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
+msgstr "http.retryAfter excede http.maxRetryTime (%ld > %ld segundos)"
 
 #, c-format
 msgid "rate limited, waiting %ld seconds before retry"
 msgstr ""
 "limite de taxa excedido, aguardando %ld segundos antes de tentar novamente"
+
+#, c-format
+msgid "HTTP %ld, waiting %ld seconds before retry"
+msgstr "HTTP %ld, aguardando %ld segundos antes de tentar novamente"
 
 #, c-format
 msgid ""
@@ -20724,6 +20769,10 @@ msgstr "não foi possível bloquear os packfiles"
 msgid "unable to migrate temporary objects"
 msgstr "não foi possível migrar objetos temporários"
 
+#, c-format
+msgid "unable to create temporary object directory in %s"
+msgstr "não foi possível criar o diretório de objetos temporário em %s"
+
 #. TRANSLATORS: This is a line of ambiguous object
 #. output shown when we cannot look up or parse the
 #. object in question. E.g. "deadbeef [bad object]".
@@ -21095,14 +21144,14 @@ msgstr "rev-index inválido para o pack '%s'"
 msgid "object database transaction already pending"
 msgstr "transação do banco de dados de objetos já pendente"
 
-msgid "failed to start ODB transaction"
-msgstr "falha ao iniciar a transação da ODB"
+msgid "failed to start object transaction"
+msgstr "falha ao iniciar a transação de objetos"
 
-msgid "failed to commit ODB transaction"
-msgstr "falha ao efetivar a transação da ODB"
+msgid "failed to commit object transaction"
+msgstr "falha ao efetivar a transação de objetos"
 
-msgid "failed to finalize ODB transaction"
-msgstr "falha ao finalizar a transação da ODB"
+msgid "failed to finalize object transaction"
+msgstr "falha ao finalizar a transação de objetos"
 
 #, c-format
 msgid "duplicate entry when writing bitmap index: %s"
@@ -22134,6 +22183,9 @@ msgstr ""
 "Você pode corrigir isso com 'git rebase --edit-todo' e, em seguida, executar "
 "'git rebase --continue'.\n"
 "Ou você pode abortar o rebase com 'git rebase --abort'.\n"
+
+msgid "missing value for option rebase.missingCommitsCheck. Ignoring."
+msgstr "valor ausente para a opção rebase.missingCommitsCheck. Ignorando."
 
 #, c-format
 msgid ""
@@ -23423,12 +23475,8 @@ msgstr "registros de resolve-undo indicam `%s`, que está ausente"
 msgid "%s exists but is a symbolic ref"
 msgstr "%s existe, mas é uma ref simbólica"
 
-msgid ""
-"--merge requires one of the pseudorefs MERGE_HEAD, CHERRY_PICK_HEAD, "
-"REVERT_HEAD or REBASE_HEAD"
-msgstr ""
-"--merge requer um dos pseudorefs MERGE_HEAD, CHERRY_PICK_HEAD, REVERT_HEAD "
-"ou REBASE_HEAD"
+msgid "--merge requires an ongoing merge, cherry-pick, revert or rebase"
+msgstr "--merge requer um merge, cherry-pick, revert ou rebase em andamento"
 
 #, c-format
 msgid "could not get commit for --ancestry-path argument %s"
@@ -24771,9 +24819,6 @@ msgstr "não foi possível lidar com o tipo de arquivo %d"
 msgid "unable to move %s to %s"
 msgstr "não foi possível mover %s para %s"
 
-msgid "attempt to reinitialize repository with different hash"
-msgstr "tentativa de reinicializar repositório com hash diferente"
-
 #, c-format
 msgid "unknown ref storage format specified via command line: '%s'"
 msgstr ""
@@ -24795,6 +24840,9 @@ msgstr ""
 msgid "unknown object storage format specified via %s: '%s'"
 msgstr ""
 "formato de armazenamento de objetos desconhecido especificado via %s: '%s'"
+
+msgid "attempt to reinitialize repository with different hash"
+msgstr "tentativa de reinicializar repositório com hash diferente"
 
 msgid ""
 "attempt to reinitialize repository with different reference storage format"
@@ -25087,8 +25135,9 @@ msgstr ""
 "'%s' para\n"
 "'%s'\n"
 
-msgid "could not start ls-files in .."
-msgstr "não foi possível iniciar ls-files em .."
+#, c-format
+msgid "could not start ls-files in %s"
+msgstr "não foi possível iniciar ls-files em %s"
 
 #, c-format
 msgid "ls-tree returned unexpected return code %d"
@@ -25975,10 +26024,6 @@ msgstr "o arquivo gitdir não existe"
 #, c-format
 msgid "unable to read gitdir file (%s)"
 msgstr "não foi possível ler o arquivo gitdir (%s)"
-
-#, c-format
-msgid "short read (expected %<PRIuMAX> bytes, read %<PRIuMAX>)"
-msgstr "leitura curta (esperado %<PRIuMAX> bytes, lido %<PRIuMAX>)"
 
 msgid "invalid gitdir file"
 msgstr "arquivo gitdir inválido"
