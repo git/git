@@ -4,6 +4,7 @@
 #include "environment.h"
 #include "hex.h"
 #include "odb.h"
+#include "odb/source.h"
 #include "path.h"
 #include "repository.h"
 #include "object.h"
@@ -1327,14 +1328,22 @@ static int fsck_blobs(struct oidset *blobs_found, struct oidset *blobs_done,
 
 	oidset_iter_init(blobs_found, &iter);
 	while ((oid = oidset_iter_next(&iter))) {
+		struct object_info oi = OBJECT_INFO_INIT;
 		enum object_type type;
 		size_t size;
-		char *buf;
+		void *buf = NULL;
 
 		if (oidset_contains(blobs_done, oid))
 			continue;
 
-		buf = odb_read_object(options->repo->objects, oid, &type, &size);
+		oi.typep = &type;
+		oi.sizep = &size;
+		oi.contentp = &buf;
+
+		if (!options->queued_checks_source ||
+		    odb_source_read_object_info(options->queued_checks_source,
+						oid, &oi, 0, NULL))
+			buf = odb_read_object(options->repo->objects, oid, &type, &size);
 		if (!buf) {
 			if (is_promisor_object(options->repo, oid))
 				continue;

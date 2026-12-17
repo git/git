@@ -170,6 +170,15 @@ test_expect_success 'index-pack --strict works for non-repo pack' '
 	test_grep gitmodulesName output
 '
 
+test_expect_success 'index-pack --verify --strict works for non-repo pack' '
+	rm -rf dst.git &&
+	git init --bare dst.git &&
+	cp odd.pack dst.git &&
+	git -C dst.git index-pack odd.pack &&
+	test_must_fail git -C dst.git index-pack --verify --strict odd.pack 2>output &&
+	test_grep gitmodulesName output
+'
+
 check_dotx_symlink () {
 	fsck_must_fail=test_must_fail
 	fsck_prefix=error
