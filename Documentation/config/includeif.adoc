@@ -4,3 +4,28 @@ includeIf.<condition>.path::
 	the "CONFIGURATION FILE" section in the main
 	linkgit:git-config[1] documentation,
 	specifically the "Includes" and "Conditional Includes" subsections.
+
+includeIf.<condition>.config::
+	A `config` variable in an `includeIf` section can set an ordinary
+	configuration variable when the condition matches. Its value has the
+	form `<name>=<value>`, where `<name>` is a fully qualified
+	configuration variable. An `=` inside a quoted subsection name is
+	part of `<name>`. Since config values are parsed first, escape the
+	quotes around such a subsection, as in
+	`branch.\"foo=bar\".remote=upstream`. A boolean variable may also be
+	specified without `=<value>`, which sets it to true. Inline
+	`include.path` and `includeIf.*` directives are rejected; use the
+	dedicated `path` variable to include another file. For example:
++
+----
+[includeIf "hasconfig:remote.*.url:git@github.com:work/**"]
+	config = user.name=Jane Doe
+	config = user.email=jane@work.example
+----
++
+	As with `path`, the condition is evaluated using the rules described
+	in linkgit:git-config[1]. Each matching `config` variable is
+	processed at its position in the config file, so the usual ordering
+	and precedence rules apply. The restrictions on configuring
+	`remote.*.url` from a file included by
+	`includeIf.hasconfig:remote.*.url:` also apply to inline values.

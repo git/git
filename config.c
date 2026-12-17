@@ -373,7 +373,7 @@ static int forbid_remote_url(const char *var, const char *value UNUSED,
 			      &key) &&
 	    remote_name &&
 	    !strcmp(key, "url"))
-		die(_("remote URLs cannot be configured in file directly or indirectly included by includeIf.hasconfig:remote.*.url"));
+		die(_("remote URLs cannot be configured in content included by includeIf.hasconfig:remote.*.url"));
 	return 0;
 }
 
@@ -434,6 +434,82 @@ static int include_condition_is_true(const struct key_value_info *kvi,
 	return 0;
 }
 
+static int inline_config_key_is_valid(const char *key)
+{
+	const char *p;
+	int quoted = 0;
+
+	for (p = key; *p; p++) {
+		if (quoted && *p == '\\' && p[1]) {
+			p++;
+			continue;
+		}
+		if (*p == '"')
+			quoted = !quoted;
+		else if (*p == '=' && !quoted)
+			return 0;
+	}
+
+	return !quoted && git_config_key_is_valid(key);
+}
+
+static int handle_inline_config(const char *value,
+				const struct config_context *ctx,
+				struct config_include_data *inc)
+{
+	struct key_value_info kvi = *ctx->kvi;
+	struct config_context inline_ctx = {
+		.kvi = &kvi,
+	};
+	const char *inline_value = NULL;
+	config_fn_t fn = inc->fn;
+	char *key, *canonical_key;
+	const char *equals;
+	int ret;
+
+	if (!value)
+		return config_error_nonbool("includeIf.config");
+
+	if (inc->opts->unconditional_remote_url)
+		fn = forbid_remote_url;
+	/*
+	 * Look for the first separator after a valid key. An '=' may appear
+	 * inside a quoted subsection name, e.g. branch."foo=bar".remote.
+	 */
+	equals = strchr(value, '=');
+	while (equals) {
+		key = xstrndup(value, equals - value);
+		if (inline_config_key_is_valid(key)) {
+			ret = git_config_parse_key(key, &canonical_key, NULL);
+			inline_value = equals + 1;
+			break;
+		}
+		free(key);
+		equals = strchr(equals + 1, '=');
+	}
+	if (!equals) {
+		key = xstrdup(value);
+		ret = git_config_parse_key(key, &canonical_key, NULL);
+		if (!ret && !inline_config_key_is_valid(key)) {
+			free(canonical_key);
+			ret = error(_("invalid inline configuration key: %s"), key);
+		}
+	}
+	if (!ret) {
+		if (!strcmp(canonical_key, "include.path") ||
+		    starts_with(canonical_key, "includeif.")) {
+			free(canonical_key);
+			free(key);
+			return error(_("include directives cannot be set with "
+				"includeIf.config"));
+		}
+		ret = fn(canonical_key, inline_value, &inline_ctx, inc->data);
+		free(canonical_key);
+	}
+	free(key);
+	return ret;
+}
+
 static int git_config_include(const char *var, const char *value,
 			      const struct config_context *ctx,
 			      void *data)
@@ -455,14 +531,17 @@ static int git_config_include(const char *var, const char *value,
 		ret = handle_path_include(ctx->kvi, value, inc);
 
 	if (!parse_config_key(var, "includeif", &cond, &cond_len, &key) &&
-	    cond && include_condition_is_true(ctx->kvi, inc, cond, cond_len) &&
-	    !strcmp(key, "path")) {
-		config_fn_t old_fn = inc->fn;
+	    cond && include_condition_is_true(ctx->kvi, inc, cond, cond_len)) {
+		if (!strcmp(key, "config"))
+			ret = handle_inline_config(value, ctx, inc);
+		else if (!strcmp(key, "path")) {
+			config_fn_t old_fn = inc->fn;
 
-		if (inc->opts->unconditional_remote_url)
-			inc->fn = forbid_remote_url;
-		ret = handle_path_include(ctx->kvi, value, inc);
-		inc->fn = old_fn;
+			if (inc->opts->unconditional_remote_url)
+				inc->fn = forbid_remote_url;
+			ret = handle_path_include(ctx->kvi, value, inc);
+			inc->fn = old_fn;
+		}
 	}
 
 	return ret;

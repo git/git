@@ -2961,6 +2961,129 @@ test_expect_success 'includeIf.hasconfig:remote.*.url respects last-config-wins'
 	test_cmp expect-main-config actual
 '
 
+test_expect_success 'includeIf.hasconfig:remote.*.url supports inline variables' '
+	git init hasremoteurlTest &&
+	test_when_finished "rm -rf hasremoteurlTest" &&
+
+	cat >>hasremoteurlTest/.git/config <<-EOF &&
+	[remote "foo"]
+		url = git@github.com:work/project.git
+	[user]
+		email = default@example.com
+	[includeIf "hasconfig:remote.*.url:git@github.com:work/**"]
+		config = user.name=Jane Doe
+		config = user.email=jane@work.example
+	[includeIf "hasconfig:remote.*.url:git@github.com:other/**"]
+		config = user.email=nobody@example.com
+	EOF
+
+	echo Jane Doe >expect-name &&
+	echo jane@work.example >expect-email &&
+	git -C hasremoteurlTest config --get user.name >actual &&
+	test_cmp expect-name actual &&
+	git -C hasremoteurlTest config --get user.email >actual &&
+	test_cmp expect-email actual
+'
+
+test_expect_success 'includeIf.gitdir supports inline variables' '
+	git init hasgitdirTest &&
+	test_when_finished "rm -rf hasgitdirTest" &&
+
+	cat >>hasgitdirTest/.git/config <<-EOF &&
+	[includeIf "gitdir:$(pwd)/hasgitdirTest/.git"]
+		config = user.email=work@example.com
+	EOF
+
+	echo work@example.com >expect-email &&
+	git -C hasgitdirTest config --get user.email >actual &&
+	test_cmp expect-email actual
+'
+
+test_expect_success 'includeIf.config supports equals in names and values' '
+	git init inline-equals-test &&
+	test_when_finished "rm -rf inline-equals-test" &&
+
+	cat >>inline-equals-test/.git/config <<-EOF &&
+	[includeIf "gitdir:$(pwd)/inline-equals-test/.git"]
+		config = branch.\"foo=bar\".remote=upstream
+		config = user.name=Jane.Doe=work
+	EOF
+
+	echo upstream >expect &&
+	git -C inline-equals-test config --get "branch.\"foo=bar\".remote" >actual &&
+	test_cmp expect actual &&
+
+	echo Jane.Doe=work >expect &&
+	git -C inline-equals-test config --get user.name >actual 2>err &&
+	test_must_be_empty err &&
+	test_cmp expect actual
+'
+
+test_expect_success 'includeIf.config preserves value quoting and escapes' '
+	git init inline-value-test &&
+	test_when_finished "rm -rf inline-value-test" &&
+
+	cat >>inline-value-test/.git/config <<-EOF &&
+	[includeIf "gitdir:$(pwd)/inline-value-test/.git"]
+		config = user.inline=
+		config = user.inline="  padded value  "
+		config = user.inline="said \"hello\""
+		config = user.inline="one\\\\two"
+		config = user.inline="a # b"
+		config = user.inline="line1\nline2"
+	EOF
+
+	printf "%s\\0" "" "  padded value  " "said \"hello\"" \
+		"one\\two" "a # b" >expect &&
+	printf "line1\\nline2\\0" >>expect &&
+	git -C inline-value-test config --null --get-all user.inline >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success 'includeIf.config supports valueless boolean variables' '
+	git init inline-bool-test &&
+	test_when_finished "rm -rf inline-bool-test" &&
+
+	cat >>inline-bool-test/.git/config <<-EOF &&
+	[includeIf "gitdir:$(pwd)/inline-bool-test/.git"]
+		config = user.useConfigOnly
+		config = branch.\"foo=bar\".remote
+	EOF
+
+	echo true >expect &&
+	git -C inline-bool-test config --bool --get user.useConfigOnly >actual &&
+	test_cmp expect actual &&
+	git -C inline-bool-test config --bool --get \
+		"branch.\"foo=bar\".remote" >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success 'includeIf.config rejects unbalanced subsection quotes' '
+	git init inline-malformed-key-test &&
+	test_when_finished "rm -rf inline-malformed-key-test" &&
+
+	cat >>inline-malformed-key-test/.git/config <<-EOF &&
+	[includeIf "gitdir:$(pwd)/inline-malformed-key-test/.git"]
+		config = branch.\"foo=bar.remote
+	EOF
+
+	test_must_fail git -C inline-malformed-key-test config --list 2>err &&
+	test_grep "invalid inline configuration key" err
+'
+
+test_expect_success 'includeIf.config refuses inline include directives' '
+	git init inline-include-test &&
+	test_when_finished "rm -rf inline-include-test" &&
+
+	cat >>inline-include-test/.git/config <<-EOF &&
+	[includeIf "gitdir:$(pwd)/inline-include-test/.git"]
+		config = include.path=other-config
+	EOF
+
+	test_must_fail git -C inline-include-test config --list 2>err &&
+	test_grep "include directives cannot be set with includeIf.config" err
+'
+
 test_expect_success 'includeIf.hasconfig:remote.*.url globs' '
 	git init hasremoteurlTest &&
 	test_when_finished "rm -rf hasremoteurlTest" &&
@@ -3014,7 +3137,22 @@ test_expect_success 'includeIf.hasconfig:remote.*.url forbids remote url in such
 
 	# test with any Git command
 	test_must_fail git -C hasremoteurlTest status 2>err &&
-	test_grep "fatal: remote URLs cannot be configured in file directly or indirectly included by includeIf.hasconfig:remote.*.url" err
+	test_grep "fatal: remote URLs cannot be configured in content included by includeIf.hasconfig:remote.*.url" err
+'
+
+test_expect_success 'includeIf.hasconfig:remote.*.url forbids inline remote URLs' '
+	git init hasremoteurlTest &&
+	test_when_finished "rm -rf hasremoteurlTest" &&
+
+	cat >>hasremoteurlTest/.git/config <<-EOF &&
+	[remote "foo"]
+		url = foourl
+	[includeIf "hasconfig:remote.*.url:foourl"]
+		config = remote.bar.url=barurl
+	EOF
+
+	test_must_fail git -C hasremoteurlTest status 2>err &&
+	test_grep "fatal: remote URLs cannot be configured in content included by includeIf.hasconfig:remote.*.url" err
 '
 
 test_expect_success 'includeIf.hasconfig:remote.*.url skips a url without a value' '
