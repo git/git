@@ -1658,11 +1658,7 @@ static void final(const char *final_pack_name, const char *curr_pack_name,
 	rename_tmp_packfile(&final_index_name, curr_index_name, &index_name,
 			    hash, "idx", 1);
 
-	if (do_fsck_object && startup_info->have_repository) {
-		struct odb_source_files *files =
-			odb_source_files_downcast(the_repository->objects->source);
-		packfile_store_load_pack(files->dirs->packed, final_index_name, 0);
-	}
+	setup_packfile_for_queued_checks(final_index_name);
 
 	if (!from_stdin) {
 		printf("%s\n", hash_to_hex(hash));
