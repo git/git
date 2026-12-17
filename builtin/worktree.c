@@ -18,16 +18,13 @@
 #include "strvec.h"
 #include "branch.h"
 #include "ref-filter.h"
-#include "read-cache-ll.h"
 #include "refs.h"
 #include "remote.h"
 #include "run-command.h"
 #include "hook.h"
 #include "sigchain.h"
-#include "submodule.h"
 #include "utf8.h"
 #include "worktree.h"
-#include "wt-status.h"
 #include "quote.h"
 
 #define BUILTIN_WORKTREE_ADD_USAGE \
@@ -1253,43 +1250,7 @@ static int unlock_worktree(int ac, const char **av, const char *prefix,
 
 static void validate_no_submodules(const struct worktree *wt)
 {
-	struct index_state istate = INDEX_STATE_INIT(the_repository);
-	struct strbuf path = STRBUF_INIT;
-	int i, found_submodules = 0;
-	char *wt_gitdir;
-
-	wt_gitdir = get_worktree_git_dir(wt);
-
-	if (is_directory(worktree_git_path(wt, "modules"))) {
-		/*
-		 * There could be false positives, e.g. the "modules"
-		 * directory exists but is empty. But it's a rare case and
-		 * this simpler check is probably good enough for now.
-		 */
-		found_submodules = 1;
-	} else if (read_index_from(&istate, worktree_git_path(wt, "index"),
-				   wt_gitdir) > 0) {
-		for (i = 0; i < istate.cache_nr; i++) {
-			struct cache_entry *ce = istate.cache[i];
-			int err;
-
-			if (!S_ISGITLINK(ce->ce_mode))
-				continue;
-
-			strbuf_reset(&path);
-			strbuf_addf(&path, "%s/%s", wt->path, ce->name);
-			if (!is_submodule_populated_gently(path.buf, &err))
-				continue;
-
-			found_submodules = 1;
-			break;
-		}
-	}
-	discard_index(&istate);
-	strbuf_release(&path);
-	free(wt_gitdir);
-
-	if (found_submodules)
+	if (worktree_has_submodules(wt))
 		die(_("working trees containing submodules cannot be moved or removed"));
 }
 
@@ -1362,49 +1323,18 @@ static int move_worktree(int ac, const char **av, const char *prefix,
 	return 0;
 }
 
-/*
- * Note, "git status --porcelain" is used to determine if it's safe to
- * delete a whole worktree. Untracked files and changes in submodules
- * are asked for explicitly, so that status.showUntrackedFiles and the
- * submodule ignore settings cannot hide them.
- */
 static void check_clean_worktree(struct worktree *wt,
 				 const char *original_path)
 {
-	struct child_process cp;
-	char buf[1];
-	int ret;
-
 	/*
 	 * Until we sort this out, all submodules are "dirty" and
 	 * will abort this function.
 	 */
 	validate_no_submodules(wt);
 
-	child_process_init(&cp);
-	strvec_pushf(&cp.env, "%s=%s/.git",
-		     GIT_DIR_ENVIRONMENT, wt->path);
-	strvec_pushf(&cp.env, "%s=%s",
-		     GIT_WORK_TREE_ENVIRONMENT, wt->path);
-	strvec_pushl(&cp.args, "status",
-		     "--porcelain", "--ignore-submodules=none",
-		     "--untracked-files=normal", NULL);
-	cp.git_cmd = 1;
-	cp.dir = wt->path;
-	cp.out = -1;
-	ret = start_command(&cp);
-	if (ret)
-		die_errno(_("failed to run 'git status' on '%s'"),
-			  original_path);
-	ret = xread(cp.out, buf, sizeof(buf));
-	if (ret)
+	if (worktree_has_changes(wt))
 		die(_("'%s' contains modified or untracked files, use --force to delete it"),
 		    original_path);
-	close(cp.out);
-	ret = finish_command(&cp);
-	if (ret)
-		die_errno(_("failed to run 'git status' on '%s', code %d"),
-			  original_path, ret);
 }
 
 /*
@@ -1415,28 +1345,28 @@ static void check_clean_worktree(struct worktree *wt,
 static void check_no_operation_in_progress(struct worktree *wt,
 					   const char *original_path)
 {
-	struct wt_status_state state = { 0 };
-
-	if (wt_status_check_rebase(wt, &state)) {
-		if (state.am_in_progress)
-			die(_("'%s' is in the middle of an am session, use --force to delete it"),
-			    original_path);
+	switch (worktree_operation_in_progress(wt)) {
+	case WORKTREE_OPERATION_NONE:
+		break;
+	case WORKTREE_OPERATION_AM:
+		die(_("'%s' is in the middle of an am session, use --force to delete it"),
+		    original_path);
+	case WORKTREE_OPERATION_REBASE:
 		die(_("'%s' is in the middle of a rebase, use --force to delete it"),
 		    original_path);
-	}
-	if (wt_status_check_bisect(wt, &state))
+	case WORKTREE_OPERATION_BISECT:
 		die(_("'%s' is in the middle of a bisect, use --force to delete it"),
 		    original_path);
-	wt_status_state_free_buffers(&state);
-	if (refs_ref_exists(get_worktree_ref_store(wt), "CHERRY_PICK_HEAD"))
+	case WORKTREE_OPERATION_CHERRY_PICK:
 		die(_("'%s' is in the middle of a cherry-pick, use --force to delete it"),
 		    original_path);
-	if (refs_ref_exists(get_worktree_ref_store(wt), "REVERT_HEAD"))
+	case WORKTREE_OPERATION_REVERT:
 		die(_("'%s' is in the middle of a revert, use --force to delete it"),
 		    original_path);
-	if (is_directory(worktree_git_path(wt, "sequencer")))
+	case WORKTREE_OPERATION_CHERRY_PICK_OR_REVERT:
 		die(_("'%s' is in the middle of a cherry-pick or revert, use --force to delete it"),
 		    original_path);
+	}
 }
 
 static int delete_git_work_tree(struct worktree *wt)
