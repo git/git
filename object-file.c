@@ -655,9 +655,11 @@ static int index_core(struct index_state *istate,
 static int already_written(struct odb_transaction_files *transaction,
 			   struct object_id *oid)
 {
-	/* The object may already exist in the repository */
-	if (odb_has_object(transaction->base.source->odb, oid,
-			   ODB_HAS_OBJECT_RECHECK_PACKED | ODB_HAS_OBJECT_FETCH_PROMISOR))
+	/*
+	 * The object may already exist in the repository. Only skip the
+	 * write if it could be freshened, so a stale copy is not pruned.
+	 */
+	if (odb_freshen_object(transaction->base.source->odb, oid))
 		return 1;
 
 	/* Might want to keep the list sorted */
