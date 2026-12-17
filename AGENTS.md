@@ -384,6 +384,14 @@ only set by `linux-TEST-vars`; there is no equivalent `osx-TEST-vars` or
 `windows-TEST-vars` job. A bug that only manifests under split-index
 testing may be present on all platforms but only caught on Linux.
 
+**Tag pushes skip the expensive tests.** Upstream's `ci/lib.sh` sets
+`GIT_TEST_LONG` (which enables tests marked `EXPENSIVE`) only for pull
+requests and pushes to integration branches, not for tag pushes. To
+triage an upstream release tag, inspect the CI run of `master` at the
+tagged commit, not the run triggered by the tag push. For v2.98.0-rc1,
+the t1600 large-tree failures appeared only in the `master` run. (Git
+for Windows' own `ci/lib.sh` additionally limits this to Windows jobs.)
+
 **5. Add comprehensive diagnostics on first attempt.** If you must push to
 CI to test, make that push count:
 
@@ -937,6 +945,23 @@ and verify semantics are preserved.
 
 **New abstractions**: When upstream introduces new layers, ensure downstream
 code uses the correct instance.
+
+**New libcurl functions**: Git for Windows loads libcurl lazily:
+`compat/lazyload-curl.c` wraps every `curl_*` function Git calls. When
+upstream starts calling a new one, the Windows build fails to link with
+``undefined reference to `curl_...'`` (e.g. `curl_easy_header` and
+`curl_getdate` after upstream e56db94c5c). Add the wrapper, copying the
+signature from curl's headers, in a
+`fixup! http: optionally load libcurl lazily` commit. Before pushing a
+rebase, this must print nothing:
+
+```bash
+comm -23 \
+	<(git grep -h -o -E '\bcurl_[a-z_]+\(' HEAD -- '*.c' |
+	  tr -d '(' | grep -v '_func$' | sort -u) \
+	<(git grep -h -o -E '^[A-Za-z].*\bcurl_[a-z_]+\(' HEAD -- '*.c' |
+	  grep -o -E 'curl_[a-z_]+\($' | tr -d '(' | sort -u)
+```
 
 ## Coding Conventions
 
