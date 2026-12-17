@@ -17,13 +17,11 @@
 #include "path.h"
 #include "strvec.h"
 #include "branch.h"
-#include "read-cache-ll.h"
 #include "refs.h"
 #include "remote.h"
 #include "run-command.h"
 #include "hook.h"
 #include "sigchain.h"
-#include "submodule.h"
 #include "utf8.h"
 #include "worktree.h"
 #include "quote.h"
@@ -1251,43 +1249,7 @@ static int unlock_worktree(int ac, const char **av, const char *prefix,
 
 static void validate_no_submodules(const struct worktree *wt)
 {
-	struct index_state istate = INDEX_STATE_INIT(the_repository);
-	struct strbuf path = STRBUF_INIT;
-	int i, found_submodules = 0;
-	char *wt_gitdir;
-
-	wt_gitdir = get_worktree_git_dir(wt);
-
-	if (is_directory(worktree_git_path(wt, "modules"))) {
-		/*
-		 * There could be false positives, e.g. the "modules"
-		 * directory exists but is empty. But it's a rare case and
-		 * this simpler check is probably good enough for now.
-		 */
-		found_submodules = 1;
-	} else if (read_index_from(&istate, worktree_git_path(wt, "index"),
-				   wt_gitdir) > 0) {
-		for (i = 0; i < istate.cache_nr; i++) {
-			struct cache_entry *ce = istate.cache[i];
-			int err;
-
-			if (!S_ISGITLINK(ce->ce_mode))
-				continue;
-
-			strbuf_reset(&path);
-			strbuf_addf(&path, "%s/%s", wt->path, ce->name);
-			if (!is_submodule_populated_gently(path.buf, &err))
-				continue;
-
-			found_submodules = 1;
-			break;
-		}
-	}
-	discard_index(&istate);
-	strbuf_release(&path);
-	free(wt_gitdir);
-
-	if (found_submodules)
+	if (worktree_has_submodules(wt))
 		die(_("working trees containing submodules cannot be moved or removed"));
 }
 
@@ -1374,40 +1336,15 @@ static int move_worktree(int ac, const char **av, const char *prefix,
 static void check_clean_worktree(struct worktree *wt,
 				 const char *original_path)
 {
-	struct child_process cp;
-	char buf[1];
-	int ret;
-
 	/*
 	 * Until we sort this out, all submodules are "dirty" and
 	 * will abort this function.
 	 */
 	validate_no_submodules(wt);
 
-	child_process_init(&cp);
-	strvec_pushf(&cp.env, "%s=%s/.git",
-		     GIT_DIR_ENVIRONMENT, wt->path);
-	strvec_pushf(&cp.env, "%s=%s",
-		     GIT_WORK_TREE_ENVIRONMENT, wt->path);
-	strvec_pushl(&cp.args, "status",
-		     "--porcelain", "--ignore-submodules=none",
-		     NULL);
-	cp.git_cmd = 1;
-	cp.dir = wt->path;
-	cp.out = -1;
-	ret = start_command(&cp);
-	if (ret)
-		die_errno(_("failed to run 'git status' on '%s'"),
-			  original_path);
-	ret = xread(cp.out, buf, sizeof(buf));
-	if (ret)
+	if (worktree_has_changes(wt))
 		die(_("'%s' contains modified or untracked files, use --force to delete it"),
 		    original_path);
-	close(cp.out);
-	ret = finish_command(&cp);
-	if (ret)
-		die_errno(_("failed to run 'git status' on '%s', code %d"),
-			  original_path, ret);
 }
 
 static int delete_git_work_tree(struct worktree *wt)

@@ -5,10 +5,13 @@
 #include "environment.h"
 #include "gettext.h"
 #include "path.h"
+#include "read-cache-ll.h"
 #include "repository.h"
 #include "refs.h"
+#include "run-command.h"
 #include "setup.h"
 #include "strbuf.h"
+#include "submodule.h"
 #include "worktree.h"
 #include "dir.h"
 #include "wt-status.h"
@@ -429,6 +432,74 @@ done:
 	strbuf_release(&wt_path);
 	strbuf_release(&realpath);
 	return ret;
+}
+
+bool worktree_has_submodules(const struct worktree *wt)
+{
+	struct index_state istate = INDEX_STATE_INIT(wt->repo);
+	struct strbuf path = STRBUF_INIT;
+	bool found_submodules = false;
+	char *wt_gitdir;
+
+	wt_gitdir = get_worktree_git_dir(wt);
+
+	if (is_directory(worktree_git_path(wt, "modules"))) {
+		/*
+		 * There could be false positives, e.g. the "modules"
+		 * directory exists but is empty. But it's a rare case and
+		 * this simpler check is probably good enough for now.
+		 */
+		found_submodules = true;
+	} else if (read_index_from(&istate, worktree_git_path(wt, "index"),
+				   wt_gitdir) > 0) {
+		for (unsigned int i = 0; i < istate.cache_nr; i++) {
+			struct cache_entry *ce = istate.cache[i];
+			int err;
+
+			if (!S_ISGITLINK(ce->ce_mode))
+				continue;
+
+			strbuf_reset(&path);
+			strbuf_addf(&path, "%s/%s", wt->path, ce->name);
+			if (!is_submodule_populated_gently(path.buf, &err))
+				continue;
+
+			found_submodules = true;
+			break;
+		}
+	}
+	discard_index(&istate);
+	strbuf_release(&path);
+	free(wt_gitdir);
+	return found_submodules;
+}
+
+bool worktree_has_changes(const struct worktree *wt)
+{
+	struct child_process cp = CHILD_PROCESS_INIT;
+	char buf[1];
+	bool has_changes;
+	int ret;
+
+	strvec_pushf(&cp.env, "%s=%s/.git",
+		     GIT_DIR_ENVIRONMENT, wt->path);
+	strvec_pushf(&cp.env, "%s=%s",
+		     GIT_WORK_TREE_ENVIRONMENT, wt->path);
+	strvec_pushl(&cp.args, "status",
+		     "--porcelain", "--ignore-submodules=none",
+		     NULL);
+	cp.git_cmd = 1;
+	cp.dir = wt->path;
+	cp.out = -1;
+	if (start_command(&cp))
+		die_errno(_("failed to run 'git status' on '%s'"), wt->path);
+	has_changes = xread(cp.out, buf, sizeof(buf)) != 0;
+	close(cp.out);
+	ret = finish_command(&cp);
+	if (ret && !has_changes)
+		die_errno(_("failed to run 'git status' on '%s', code %d"),
+			  wt->path, ret);
+	return has_changes;
 }
 
 void update_worktree_location(struct worktree *wt, const char *path_,
