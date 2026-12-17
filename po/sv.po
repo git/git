@@ -5,10 +5,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: git 2.56.0\n"
+"Project-Id-Version: git 2.98.0\n"
 "Report-Msgid-Bugs-To: Git Mailing List <git@vger.kernel.org>\n"
-"POT-Creation-Date: 2026-09-27 15:58+0800\n"
-"PO-Revision-Date: 2026-09-21 14:24+0100\n"
+"POT-Creation-Date: 2026-12-15 21:38+0100\n"
+"PO-Revision-Date: 2026-12-17 07:59+0100\n"
 "Last-Translator: Peter Krefting <peter@softwolves.pp.se>\n"
 "Language-Team: Svenska <tp-sv@listor.tp-sv.se>\n"
 "Language: sv\n"
@@ -539,6 +539,7 @@ msgstr "Applicera dem på arbetskatalogen trots det? "
 msgid "Nothing was applied.\n"
 msgstr "Ingenting applicerades.\n"
 
+# Översättningen måste innehålla "HUNKS SUMMARY" oöversatt!
 #, c-format
 msgid ""
 "j - go to the next undecided hunk, roll over at the bottom\n"
@@ -569,7 +570,7 @@ msgstr ""
 "> - gå till nästa fil, börja om vid slutet\n"
 "< - gå till föregående fil, börja om vid början\n"
 "? - visa hjälp\n"
-"STYCKESAMMANFATTNING - Stycken: %d, ANVÄND: %d, HOPPA ÖVER: %d\n"
+"HUNKS SUMMARY (styckesammanfattning) - Stycken: %d, ANVÄND: %d, HOPPA ÖVER: %d\n"
 
 msgid "'git apply' failed"
 msgstr "”git apply” misslyckades"
@@ -670,10 +671,10 @@ msgstr "Revisionen pekar inte på en incheckning"
 #, c-format
 msgid ""
 "\n"
-"Disable this message with \"git config set advice.%s false\""
+"Disable this message with \"git config set --global advice.%s false\""
 msgstr ""
 "\n"
-"Slå av meddelandet med ”git config set advice.%s false”"
+"Slå av meddelandet med ”git config set --global advice.%s false”"
 
 #, c-format
 msgid "%shint:%s%.*s%s\n"
@@ -945,12 +946,32 @@ msgid "git diff header lacks filename information (line %d)"
 msgstr "git-diff-huvudet saknar filnamnsinformation (rad %d)"
 
 #, c-format
+msgid "git diff header has \"---\" before \"new file mode\" at %s:%d"
+msgstr "git-diff-huvudet har ”---” före ”new file mode” på %s:%d"
+
+#, c-format
+msgid "git diff header has \"---\" before \"new file mode\" (line %d)"
+msgstr "git-diff-huvudet har ”---” före ”new file mode” (rad %d)"
+
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" at %s:%d"
+msgstr "git-diff-huvudet har ”+++” före ”deleted file mode” på %s:%d"
+
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" (line %d)"
+msgstr "git-diff-huvudet har ”+++” före ”deleted file mode” (rad %d)"
+
+#, c-format
 msgid "recount: unexpected line: %.*s"
 msgstr "recount: oväntad rad: %.*s"
 
 #, c-format
 msgid "patch fragment without header at %s:%d: %.*s"
 msgstr "patch-fragment utan huvud på %s:%d: %.*s"
+
+#, c-format
+msgid "corrupt patch: empty \"diff --git\" header at %s:%d"
+msgstr "trasig patch: tomt ”diff --git”-huvud på %s:%d"
 
 msgid "new file depends on old contents"
 msgstr "ny fil beror på gammalt innehåll"
@@ -1405,8 +1426,10 @@ msgid "path is not valid UTF-8: %s"
 msgstr "sökvägen är inte giltig UTF-8: %s"
 
 #, c-format
-msgid "path too long (%d chars, SHA1: %s): %s"
-msgstr "sökvägen för lång (%d tecken, SHA1: %s): %s"
+msgid "path too long (%d char, SHA1: %s): %s"
+msgid_plural "path too long (%d chars, SHA1: %s): %s"
+msgstr[0] "sökvägen för lång (%d tecken, SHA1: %s): %s"
+msgstr[1] "sökvägen för lång (%d tecken, SHA1: %s): %s"
 
 #, c-format
 msgid "timestamp too large for this system: %<PRIuMAX>"
@@ -1451,14 +1474,6 @@ msgstr "inte ett trädobjekt: %s"
 #, c-format
 msgid "failed to unpack tree object %s"
 msgstr "misslyckades packa upp trädobjektet %s"
-
-#, c-format
-msgid "File not found: %s"
-msgstr "Hittar inte filen: %s"
-
-#, c-format
-msgid "Not a regular file: %s"
-msgstr "Inte en vanlig fil: %s"
 
 #, c-format
 msgid "unclosed quote: '%s'"
@@ -1537,6 +1552,14 @@ msgid "Unexpected option --output"
 msgstr "Oväntad flagga --output"
 
 #, c-format
+msgid "File not found: %s"
+msgstr "Hittar inte filen: %s"
+
+#, c-format
+msgid "Not a regular file: %s"
+msgstr "Inte en vanlig fil: %s"
+
+#, c-format
 msgid "extra command line parameter '%s'"
 msgstr "falsk konfigureringsparameter: ”%s”"
 
@@ -1576,11 +1599,11 @@ msgstr "kan inte utföra fstat på gitattributes-filen ”%s”"
 
 #, c-format
 msgid "ignoring overly large gitattributes file '%s'"
-msgstr "ignorerar allt för stor gitattributes-fil ”%s”"
+msgstr "ignorerar alltför stor gitattributes-fil ”%s”"
 
 #, c-format
 msgid "ignoring overly large gitattributes blob '%s'"
-msgstr "ignorerar allt för stor gitattributes-objekt ”%s”"
+msgstr "ignorerar alltför stor gitattributes-objekt ”%s”"
 
 msgid "cannot use --attr-source or GIT_ATTR_SOURCE without repo"
 msgstr "kan inte använda --attr-source eller GIT_ATTR_SOURCE utan arkiv"
@@ -2654,7 +2677,7 @@ msgstr "felaktigt HEAD - Jag behöver ett HEAD"
 
 #, c-format
 msgid "checking out '%s' failed. Try 'git bisect start <valid-branch>'."
-msgstr "misslyckades checka ut ”%s”. Försök ”git bisect reset <giltig_gren>”."
+msgstr "misslyckades checka ut ”%s”. Försök ”git bisect start <giltig_gren>”."
 
 msgid "bad HEAD - strange symbolic ref"
 msgstr "felaktigt HEAD - konstig symbolisk referens"
@@ -2783,6 +2806,10 @@ msgid "must end with a color"
 msgstr "måste sluta med en färg"
 
 #, c-format
+msgid "missing value for '%s'"
+msgstr "värde saknas för ”%s”"
+
+#, c-format
 msgid "unknown value for config '%s': %s"
 msgstr "okänt värde för inställningen ”%s”: %s"
 
@@ -2791,6 +2818,14 @@ msgid ""
 "\"histogram\""
 msgstr ""
 "flaggan diff-algorithm godtar ”myers”, ”minimal”, ”patience” och ”histogram”"
+
+#, c-format
+msgid "ignoring overly large ignore-revs blob '%s'"
+msgstr "ignorerar alltför stort ignore-revs-objekt ”%s”"
+
+#, c-format
+msgid "ignoring overly large ignore-revs file '%s'"
+msgstr "ignorerar alltför stor ignore-revs-fil ”%s”"
 
 #, c-format
 msgid "cannot find revision %s to ignore"
@@ -3305,8 +3340,8 @@ msgid ""
 "the '--set-upstream' option is no longer supported. Please use '--track' or "
 "'--set-upstream-to' instead"
 msgstr ""
-"flaggan ”--set-upstream” rekommenderas ej och kommer tas bort. Använd ”--"
-"track” eller ”--set-upstream-to” istället"
+"flaggan ”--set-upstream” stöds ej längre. Använd ”--track” eller ”--set-"
+"upstream-to” istället"
 
 msgid "git version:\n"
 msgstr "git version:\n"
@@ -3346,7 +3381,7 @@ msgid ""
 "Please review the rest of the bug report below.\n"
 "You can delete any lines you don't wish to share.\n"
 msgstr ""
-"Tack för att du skriver en buggraport för Git!\n"
+"Tack för att du skriver en buggrapport för Git!\n"
 "Om du svarar på följande frågor är det lättare för oss att förstå "
 "problemet.\n"
 "Skriv gärna på engelska\n"
@@ -3873,7 +3908,9 @@ msgstr "Växlade till grenen ”%s”\n"
 
 #, c-format
 msgid " ... and %d more.\n"
-msgstr " ... och %d till.\n"
+msgid_plural " ... and %d more.\n"
+msgstr[0] " ... och %d till.\n"
+msgstr[1] " ... och %d till.\n"
 
 #, c-format
 msgid ""
@@ -3981,7 +4018,9 @@ msgstr "endast en referens förväntades"
 
 #, c-format
 msgid "only one reference expected, %d given."
-msgstr "endast en referens förväntades, %d gavs."
+msgid_plural "only one reference expected, %d given."
+msgstr[0] "endast en referens förväntades, %d gavs."
+msgstr[1] "endast en referens förväntades, %d gavs."
 
 #, c-format
 msgid "invalid reference: %s"
@@ -4187,7 +4226,7 @@ msgid "create/reset and switch to a branch"
 msgstr "skapa/nollställ och växla till en gren"
 
 msgid "second guess 'git switch <no-such-branch>'"
-msgstr "förutspå ”git checkout <gren-saknas>”"
+msgstr "förutspå ”git switch <gren-saknas>”"
 
 msgid "throw away local modifications"
 msgstr "kasta bort lokala ändringar"
@@ -4518,8 +4557,11 @@ msgstr "gitkat"
 msgid "separate git dir from working tree"
 msgstr "separera gitkatalogen från arbetskatalogen"
 
-msgid "specify the reference format to use"
-msgstr "använd referensformatet som ska användas"
+msgid "specify the reference storage format to use"
+msgstr "ange referenslagringsformatet som ska användas"
+
+msgid "specify the object storage format to use"
+msgstr "ange objektlagringsformatet som ska användas"
 
 msgid "key=value"
 msgstr "nyckel=värde"
@@ -4560,6 +4602,10 @@ msgstr "Du måste ange ett arkiv att klona."
 #, c-format
 msgid "unknown ref storage format '%s'"
 msgstr "okänt format för lagring av referenser ”%s”"
+
+#, c-format
+msgid "unknown object storage format '%s'"
+msgstr "okänt format för lagring av objekt ”%s”"
 
 #, c-format
 msgid "repository '%s' does not exist"
@@ -4625,6 +4671,15 @@ msgstr "källarkivet är grunt, tillåter inte kloning."
 
 msgid "source repository is shallow, ignoring --local"
 msgstr "källarkivet är grunt, ignorerar --local"
+
+msgid "cannot perform local clone with non-default object storage format"
+msgstr "kan inte utföra lokal kloning med icke-förvalt objektlagringsformat"
+
+msgid ""
+"falling back to non-local clone because of non-default object storage format"
+msgstr ""
+"faller tillbaka på icke-lokal klon eftersom objektlagringsformatet inte är "
+"det förvalda"
 
 msgid "--local is ignored"
 msgstr "--local ignoreras"
@@ -4711,7 +4766,11 @@ msgid "the object directory to store the graph"
 msgstr "objektkatalogen där grafen ska lagras"
 
 msgid "if the commit-graph is split, only verify the tip file"
-msgstr "om incheckningsgrafen är delad, kontrollera bara spetsfilen"
+msgstr "om incheckningsgrafen är delad, kontrollera bara ändpunktsfilen"
+
+#, c-format
+msgid "could not find object directory matching %s"
+msgstr "kunde inte hitta objektkatalog för %s"
 
 #, c-format
 msgid "Could not open commit-graph '%s'"
@@ -5469,8 +5528,14 @@ msgid "missing value to set to the variable '%s'"
 msgstr "saknar värde att sätta för variabeln ”%s”"
 
 #, c-format
-msgid "did you mean \"git config set %s %s\"?"
-msgstr "menade du ”git config set %s %s”?"
+msgid ""
+"did you mean:\n"
+"\n"
+"\tgit config set %s"
+msgstr ""
+"menade du:\n"
+"\n"
+"\tgit config set %s"
 
 #, c-format
 msgid "missing value to set to a variable with an invalid name '%s'"
@@ -5745,7 +5810,7 @@ msgstr "kan inte erhålla låset för lagring av inloggningsuppgifter på %d ms"
 msgid ""
 "git describe [--all] [--tags] [--contains] [--abbrev=<n>] [<commit-ish>...]"
 msgstr ""
-"git describe [--all] [--tag] [--contains] [--abbrev=<n>] [<incheckning-"
+"git describe [--all] [--tags] [--contains] [--abbrev=<n>] [<incheckning-"
 "igt>...]"
 
 msgid ""
@@ -6753,6 +6818,10 @@ msgid "unknown --signed-tags mode '%s'"
 msgstr "okänt läge ”%s” för --signed-tags"
 
 #, c-format
+msgid "option '%s' forbidden in input without --allow-unsafe-features"
+msgstr "flaggan ”%s” förbjuden i indata utan --allow-unsafe-features"
+
+#, c-format
 msgid "feature '%s' forbidden in input without --allow-unsafe-features"
 msgstr "funktionen ”%s” förbjuden i indata utan --allow-unsafe-features"
 
@@ -6882,6 +6951,9 @@ msgstr "git fetch --all [<flaggor>]"
 
 msgid "fetch.parallel cannot be negative"
 msgstr "fetch.parallel kan inte vara negativt"
+
+msgid "missing value for 'fetch.followRemoteHEAD'"
+msgstr "värde saknas för ”fetch.followRemoteHEAD”"
 
 #, c-format
 msgid "unrecognized fetch.followRemoteHEAD value '%s' ignored"
@@ -7025,7 +7097,7 @@ msgid ""
 "migrate your repository to use the 'reftable' backend with the\n"
 "following command:\n"
 "\n"
-"    git refs migrate --ref-format=reftable\n"
+"    git refs migrate --ref-storage-format=reftable\n"
 "\n"
 "Please keep in mind that not all implementations of Git support this\n"
 "new format yet. So if you use tools other than Git to access this\n"
@@ -7039,9 +7111,9 @@ msgstr ""
 "Eller så kan du migrera ditt arkiv till att använda bakändan\n"
 "”reftable” med hjälp av följande kommando:\n"
 "\n"
-"    git refs migrate --ref-format=reftable\n"
+"    git refs migrate --ref-storage-format=reftable\n"
 "\n"
-"Tänk på att alla implementationer av Git ännu inte stöder detta\n"
+"Tänk på att inte alla implementationer av Git ännu stöder detta\n"
 "format. Så om du använder andra verktyg än Git för att läsa detta\n"
 "arkiv är migrering till referenstabeller kanske inte ett alternativ.\n"
 
@@ -7329,8 +7401,8 @@ msgstr "visa endast referenser som inte innehåller incheckningen"
 msgid "read reference patterns from stdin"
 msgstr "läs referensmönster från standard in"
 
-msgid "also include HEAD ref and pseudorefs"
-msgstr "ta också med HEAD- och pseudo-referenser"
+msgid "also include root refs"
+msgstr "ta också med rotreferenser"
 
 msgid "cannot use --start-after with custom sort options"
 msgstr "kan inte använda --start-after med skräddarsydda sorteringsalternativ"
@@ -7423,8 +7495,10 @@ msgstr "Kontrollerar %s"
 # Vague original, not networking-related, but rather related to the actual
 # objects in the database.
 #, c-format
-msgid "Checking connectivity (%d objects)"
-msgstr "Kontrollerar konnektivitet (%d objekt)"
+msgid "Checking connectivity (%d object)"
+msgid_plural "Checking connectivity (%d objects)"
+msgstr[0] "Kontrollerar konnektivitet (%d objekt)"
+msgstr[1] "Kontrollerar konnektivitet (%d objekt)"
 
 #, c-format
 msgid "%s: object corrupt or missing"
@@ -8262,28 +8336,39 @@ msgstr "”git help config” för mer information"
 
 msgid ""
 "git history drop <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"empty=(drop|keep|abort)]"
+"empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
 "git history drop <incheckning> [--dry-run] [--update-refs=(branches|head)] "
-"[--empty=(drop|keep|abort)]"
+"[--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<nyckel-id>]]"
 
 msgid ""
 "git history fixup <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"reedit-message] [--empty=(drop|keep|abort)]"
+"reedit-message] [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
 "git history fixup <incheckning> [--dry-run] [--update-refs=(branches|head)] "
-"[--reedit-message] [--empty=(drop|keep|abort)]"
-
-msgid "git history reword <commit> [--dry-run] [--update-refs=(branches|head)]"
-msgstr ""
-"git history reword <incheckning> [--dry-run] [--update-refs=(branches|head)]"
+"[--reedit-message] [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<nyckel-"
+"id>]]"
 
 msgid ""
-"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--] "
-"[<pathspec>...]"
+"git history reword <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]]"
+msgstr ""
+"git history reword <incheckning> [--dry-run] [--update-refs=(branches|head)] "
+"[--[no-]gpg-sign[=<nyckel-id>]]"
+
+msgid ""
+"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]] [--] [<pathspec>...]"
 msgstr ""
 "git history split <incheckning> [--dry-run] [--update-refs=(branches|head)] "
-"[--] [<sökvägsangivelse>...]"
+"[--[no-]gpg-sign[=<nyckel-id>]] [--] [<sökvägsangivelse>...]"
+
+msgid ""
+"git history squash [--dry-run] [--update-refs=(branches|head)] [--[no-]edit] "
+"[--[no-]gpg-sign[=<key-id>]] <revision-range>"
+msgstr ""
+"git history squash [--dry-run] [--update-refs=(branches|head)] [--[no-]edit] "
+"[--[no-]gpg-sign[=<nyckel-id>]] <revisions-intervall>"
 
 # %s = action (antagligen ett kommando)
 #, c-format
@@ -8302,6 +8387,9 @@ msgstr "kunde inte skriva till ”%s”"
 msgid "Aborting commit as launching the editor failed.\n"
 msgstr ""
 "Avbryter incheckning eftersom textredigeringsprogrammet inte kunde startas.\n"
+
+msgid "GPG-sign rewritten commits"
+msgstr "GPG-signera omskrivna incheckningar"
 
 #, c-format
 msgid "unable to parse parent commit %s"
@@ -8339,11 +8427,7 @@ msgstr "misslyckades uppdatera referensen ”%s”: %s"
 
 #, c-format
 msgid "failed to commit ref transaction: %s"
-msgstr "misslyckades checka in referenstransaktionen: %s"
-
-#, c-format
-msgid "unable to parse parent of %s"
-msgstr "kan inte tolka förälder till %s"
+msgstr "misslyckades överlämna referenstransaktionen: %s"
 
 #, c-format
 msgid ""
@@ -8452,6 +8536,92 @@ msgstr "kommandot förväntar en incheckning-igt"
 
 msgid "cannot split up merge commit"
 msgstr "kan inte dela sammanslagningsincheckning"
+
+#, c-format
+msgid "ignoring %s (%s): message body is empty"
+msgstr "ignorerar %s (%s): meddelandekroppen är tom"
+
+#, c-format
+msgid ""
+"squashing %s (%s) would overwrite 'squash!' message, please combine them "
+"using '--edit'"
+msgstr ""
+"platta till %s (%s) skulle skriva över ”squash!”-meddelandet, kombinera dem "
+"genom att använda ”--edit”"
+
+#, c-format
+msgid "cannot squash %s (%s) that does not target base commit without '--edit'"
+msgstr ""
+"kan inte platta till %s (%s) som inte har basincheckningen som mål utan ”--"
+"edit”"
+
+#, c-format
+msgid ""
+"squashing %s (%s) would discard its message, please combine them using '--"
+"edit'"
+msgstr ""
+"platta till %s (%s) skulle kasta dess meddelande, kombinera dem genom att "
+"använda ”--edit”"
+
+#, c-format
+msgid "cannot squash %s (%s): its target is not being squashed"
+msgstr "kan inte platta till %s (%s): dess mål plattas inte till"
+
+msgid "ignoring rev-list options that would change how the range is walked"
+msgstr "ignorerar rev-list-flaggor som skulle ändra hur intervallet gås igenom"
+
+msgid "not a '<base>..<tip>' revision range"
+msgstr "inte ett revisions-intervall på formen ”<bas>..<spets>”"
+
+msgid "cannot squash down to root commit"
+msgstr "kan inte platta till ned till rotincheckningen"
+
+msgid "cannot parse commit"
+msgstr "kan inte tolka incheckning"
+
+#, c-format
+msgid "parent %s of commit %s is outside the revision range"
+msgstr "föräldern %s till incheckningen %s är utanför incheckningsintervallet"
+
+msgid "the revision range is empty"
+msgstr "revisionsintervallet är tomt"
+
+msgid "the revision range contains more than one tip commit"
+msgstr "incheckningsintervallet innehåller fler än en ändpunktsincheckning"
+
+msgid "the revision range holds a single commit; nothing to squash"
+msgstr ""
+"incheckningsintervallet innehåller en enda incheckning; inget att platta till"
+
+msgid "could not filter refs"
+msgstr "kunde inte filtrera referenser"
+
+#, c-format
+msgid ""
+"the following branches cannot be rewritten as descendants of the squashed "
+"commit:%s"
+msgstr ""
+"följande grenar kan inte skrivas om som ättlingar till den tillplattade "
+"incheckningen:%s"
+
+msgid ""
+"Use --update-refs=head to rewrite only the current branch and leave such "
+"branches untouched."
+msgstr ""
+"Använd --update-refs=head för att endast skriva om aktuell gren och lämna "
+"sådana grenar orörda."
+
+msgid "could not prepare the squash message"
+msgstr "kunde inte förbereda tillplattningsmeddelandet"
+
+msgid "edit the commit message"
+msgstr "redigera incheckningsmeddelandet"
+
+msgid "command expects a revision range"
+msgstr "kommandot förväntar ett revisionsintervall"
+
+msgid "failed writing squashed commit"
+msgstr "misslyckades skriva tillplattad incheckning"
 
 msgid "cannot resolve HEAD commit"
 msgstr "kan inte bestämma HEAD:s incheckning"
@@ -8781,13 +8951,13 @@ msgstr "fsck-fel i packat objekt"
 msgid ""
 "git init [-q | --quiet] [--bare] [--template=<template-directory>]\n"
 "         [--separate-git-dir <git-dir>] [--object-format=<format>]\n"
-"         [--ref-format=<format>]\n"
+"         [--ref-storage-format=<format>] [--object-storage-format=<format>]\n"
 "         [-b <branch-name> | --initial-branch=<branch-name>]\n"
 "         [--shared[=<permissions>]] [<directory>]"
 msgstr ""
 "git init [-q | --quiet] [--bare] [--template=<mallkatalog>]\n"
 "         [--separate-git-dir <git-kat>] [--object-format=<format>]\n"
-"         [--ref-format=<format>]\n"
+"         [--ref-storage-format=<format>] [--object-storage-format=<format>]\n"
 "         [-b <grennamn> | --initial-branch=<grennamn>]\n"
 "         [--shared[=<behörigheter>]] [<katalog>]"
 
@@ -8828,6 +8998,22 @@ msgstr "Kan inte komma åt arbetskatalogen ”%s”"
 
 msgid "--separate-git-dir incompatible with bare repository"
 msgstr "--separate-git-dir är inkompatibelt med naket arkiv"
+
+#, c-format
+msgid "Reinitialized existing shared Git repository in %s%s\n"
+msgstr "Ominitierade befintligt delat Git-arkiv i %s%s\n"
+
+#, c-format
+msgid "Reinitialized existing Git repository in %s%s\n"
+msgstr "Ominitierade befintligt Git-arkiv i %s%s\n"
+
+#, c-format
+msgid "Initialized empty shared Git repository in %s%s\n"
+msgstr "Initierade tomt delat Git-arkiv i %s%s\n"
+
+#, c-format
+msgid "Initialized empty Git repository in %s%s\n"
+msgstr "Initierade tomt Git-arkiv i %s%s\n"
 
 msgid ""
 "git interpret-trailers [--in-place] [--trim-empty]\n"
@@ -9227,6 +9413,12 @@ msgid "show changes against <refspec> in cover letter or single patch"
 msgstr ""
 "visa ändringar mot <referensspecifikation> i omslagsbrev eller ensam patch"
 
+msgid "note"
+msgstr "anteckning"
+
+msgid "override notes behavior for the range diff"
+msgstr "överstyr anteckningar-beteende för intervall-diffen"
+
 msgid "percentage by which creation is weighted"
 msgstr "procent som skapelse vägs med"
 
@@ -9361,8 +9553,8 @@ msgstr "lägg till git:s standardexkluderingar"
 msgid "make the output relative to the project top directory"
 msgstr "gör utdata relativ till projektets toppkatalog"
 
-msgid "if any <file> is not in the index, treat this as an error"
-msgstr "om en <fil> inte är indexet, betrakta det som ett fel"
+msgid "report an error if any <file> matches no selected path"
+msgstr "rapportera ett fel om någon <fil> inte motsvarar en vald sökväg"
 
 msgid "tree-ish"
 msgstr "träd-igt"
@@ -9389,11 +9581,13 @@ msgstr ""
 msgid ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<key>]\n"
-"              [--symref] [<repository> [<patterns>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<repository> [<patterns>...]]"
 msgstr ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<nyckel>]\n"
-"              [--symref] [<arkiv> [<mönster>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<arkiv> [<mönster>...]]"
 
 msgid "do not print remote URL"
 msgstr "visa inte fjärr-URL"
@@ -9424,6 +9618,9 @@ msgstr "avsluta med felkod 2 om motsvarande referenser inte hittas"
 
 msgid "show underlying ref in addition to the object pointed by it"
 msgstr "visa underliggande referens och objektet det pekar på"
+
+msgid "show the object format used by the remote repository"
+msgstr "visa objektformatet som används av fjärrarkivet"
 
 msgid "git ls-tree [<options>] <tree-ish> [<path>...]"
 msgstr "git ls-tree [<flaggor>] <träd-igt> [<sökväg>...]"
@@ -11309,7 +11506,7 @@ msgid ""
 "use 'git pull' before pushing again.\n"
 "See the 'Note about fast-forwards' in 'git push --help' for details."
 msgstr ""
-"Uppdateringar avvisades då änden på din befintliga gren är bakom\n"
+"Uppdateringar avvisades då ändpunkten på din befintliga gren är bakom\n"
 "dess fjärrmotsvarighet. Om du vill integrera fjärrändringarna,\n"
 "använd ”git pull” innan du sänder igen.\t\n"
 "Se avsnittet ”Note about fast-forward” i ”git push --help” för detaljer."
@@ -11320,7 +11517,7 @@ msgid ""
 "before pushing again.\n"
 "See the 'Note about fast-forwards' in 'git push --help' for details."
 msgstr ""
-"Uppdateringar avvisades då änden på en gren som sänds in är bakom dess\n"
+"Uppdateringar avvisades då ändpunkten på en gren som sänds in är bakom dess\n"
 "fjärrmotsvarighet. Om du vill integrera fjärrändringarna, använd ”git pull”\n"
 "innan du sänder igen.\n"
 "Se avsnittet ”Note about fast-forward” i ”git push --help” för detaljer."
@@ -11357,7 +11554,7 @@ msgid ""
 "remote changes, use 'git pull' before pushing again.\n"
 "See the 'Note about fast-forwards' in 'git push --help' for details."
 msgstr ""
-"Uppdateringar avvisades då änden på din befintliga gren är bakom\n"
+"Uppdateringar avvisades då ändpunkten på din befintliga gren är bakom\n"
 "dess fjärrmotsvarighet. Om du vill integrera fjärrändringarna,\n"
 "använd ”git pull” innan du sänder igen.\n"
 "Se avsnittet ”Note about fast-forward” i ”git push --help” för detaljer."
@@ -11506,13 +11703,14 @@ msgstr "--atomic kan bara användas vid sändning till en fjärr"
 
 msgid "git range-diff [<options>] <old-base>..<old-tip> <new-base>..<new-tip>"
 msgstr ""
-"git range-diff [<flaggor>] <gammal-bas>..<gammal-ända> <ny-bas>..<ny-ända>"
+"git range-diff [<flaggor>] <gammal-bas>..<gammal-ändpunkt> <ny-bas>..<ny-"
+"ändpunkt>"
 
 msgid "git range-diff [<options>] <old-tip>...<new-tip>"
-msgstr "git range-diff [<flaggor>] <gammal-bas>..<ny-ända>"
+msgstr "git range-diff [<flaggor>] <gammal-bas>...<ny-ändpunkt>"
 
 msgid "git range-diff [<options>] <base> <old-tip> <new-tip>"
-msgstr "git range-diff [<flaggor>] <bas> <gammal-ända> <ny-ända>"
+msgstr "git range-diff [<flaggor>] <bas> <gammal-ändpunkt> <ny-ändpunkt>"
 
 #, c-format
 msgid "invalid max-memory value: %s"
@@ -12134,7 +12332,7 @@ msgid ""
 "prune entries older than <time> that are not reachable from the current tip "
 "of the branch"
 msgstr ""
-"rensa poster äldre än <tid> som inte kan nås från nuvarande ände av grenen"
+"rensa poster äldre än <tid> som inte kan nås från grenens nuvarande ändpunkt"
 
 msgid "prune any reflog entries that point to broken commits"
 msgstr "rensa alla referensloggposter som pekar på trasiga incheckningar"
@@ -12202,8 +12400,10 @@ msgstr "kan inte köa referenslogguppdatering: %s"
 msgid "cannot commit reflog update: %s"
 msgstr "kan inte spara referenslogguppdatering: %s"
 
-msgid "git refs migrate --ref-format=<format> [--no-reflog] [--dry-run]"
-msgstr "git refs migrate --ref-format=<format> [--no-reflog] [--dry-run]"
+msgid ""
+"git refs migrate --ref-storage-format=<format> [--no-reflog] [--dry-run]"
+msgstr ""
+"git refs migrate --ref-storage-format=<format> [--no-reflog] [--dry-run]"
 
 msgid "git refs verify [--strict] [--verbose]"
 msgstr "git refs verify [--strict] [--verbose]"
@@ -12235,8 +12435,8 @@ msgstr ""
 msgid "git refs rename [--message=<reason>] <old-ref> <new-ref>"
 msgstr "git refs rename [--message=<orsak>] <gammal-ref> <ny-ref>"
 
-msgid "specify the reference format to convert to"
-msgstr "ange referensformatet att konvertera till"
+msgid "specify the reference storage format to convert to"
+msgstr "ange referenslagringsformatet att konvertera till"
 
 msgid "perform a non-destructive dry-run"
 msgstr "utför ett icke-destruktiv testkörning"
@@ -12244,8 +12444,8 @@ msgstr "utför ett icke-destruktiv testkörning"
 msgid "drop reflogs entirely during the migration"
 msgstr "kasta referensloggar helt under migreringen"
 
-msgid "missing --ref-format=<format>"
-msgstr "saknad --ref-format=<format>"
+msgid "missing --ref-storage-format=<format>"
+msgstr "saknad --ref-storage-format=<format>"
 
 #, c-format
 msgid "repository already uses '%s' format"
@@ -12318,6 +12518,42 @@ msgstr "referensen existerar inte: ”%s”"
 #, c-format
 msgid "reference already exists: '%s'"
 msgstr "referensen finns redan: ”%s”"
+
+msgid "Reference database"
+msgstr "Referensdatabas"
+
+msgid "migrate the reference database to a different format"
+msgstr "migrera referensdatabasen till ett annat format"
+
+msgid "verify the consistency of the reference database"
+msgstr "bekräfta referensdatabasens konsistens"
+
+msgid "optimize the reference database"
+msgstr "optimera referensdatabasen"
+
+msgid "Reading references"
+msgstr "Läser referenser"
+
+msgid "list references"
+msgstr "visa referenser"
+
+msgid "check whether a reference exists"
+msgstr "kontrollera om en referens existerar"
+
+msgid "Writing references"
+msgstr "Skriver referenser"
+
+msgid "create a new reference"
+msgstr "skapa en ny referens"
+
+msgid "delete a reference"
+msgstr "ta bort en referens"
+
+msgid "update an existing reference"
+msgstr "uppdatera en existerande referens"
+
+msgid "rename a reference"
+msgstr "byt namn på en referens"
 
 msgid ""
 "git remote add [-t <branch>] [-m <master>] [-f] [--tags | --no-tags] [--"
@@ -13279,6 +13515,9 @@ msgstr ""
 msgid "register clean resolutions in index"
 msgstr "registrera rena lösningar i indexet"
 
+msgid "skip gc while another process holds the lock"
+msgstr "hoppa över gc medan annan process håller låset"
+
 msgid "'git rerere forget' without paths is deprecated"
 msgstr "”git rerere forget” utan sökvägar är föråldrat"
 
@@ -13395,6 +13634,10 @@ msgid "Could not write new index file."
 msgstr "Kunde inte skriva ny indexfil."
 
 #, c-format
+msgid "unknown --connectivity-check mode '%s'"
+msgstr "okänt läge ”%s” för --connectivity-check"
+
+#, c-format
 msgid "unable to get disk usage of %s"
 msgstr "kan inte hämta diskanvändning för %s"
 
@@ -13414,6 +13657,9 @@ msgstr "rev-list stöder inte visning av anteckningar"
 #, c-format
 msgid "marked counting and '%s' cannot be used together"
 msgstr "markerad räkning och ”%s” kan inte användas samtidigt"
+
+msgid "connectivity check failed"
+msgstr "konnektivitetskontroll misslyckades"
 
 msgid "git rev-parse --parseopt [<options>] -- [<args>...]"
 msgstr "git rev-parse --parseopt [<options>] -- [<argument>...]"
@@ -13542,9 +13788,6 @@ msgstr "hoppa över nuvarande incheckning och fortsätt"
 
 msgid "don't automatically commit"
 msgstr "checka inte in automatiskt"
-
-msgid "edit the commit message"
-msgstr "redigera incheckningsmeddelandet"
 
 msgid "parent-number"
 msgstr "nummer-på-förälder"
@@ -13788,7 +14031,7 @@ msgid "show only commits not on the first branch"
 msgstr "visa endast incheckningar inte på den första grenen"
 
 msgid "show merges reachable from only one tip"
-msgstr "visa sammanslagningar som endast kan nås från en spets"
+msgstr "visa sammanslagningar som endast kan nås från en ändpunkt"
 
 msgid "topologically sort, maintaining date order where possible"
 msgstr "sortera topologiskt, behåll datumordning när möjligt"
@@ -14185,15 +14428,11 @@ msgstr ""
 msgid "cannot apply a stash in the middle of a merge"
 msgstr "kan inte tillämpa en ”stash” mitt i en sammanslagning"
 
-#, c-format
-msgid "could not generate diff %s^!."
-msgstr "kunde inte skapa diff %s^!."
+msgid "index merge failed"
+msgstr "sammanslagning av index misslyckades"
 
 msgid "conflicts in index. Try without --index."
 msgstr "konflikter i indexet. Testa utan --index."
-
-msgid "could not save index tree"
-msgstr "kunde inte spara indexträd"
 
 #, c-format
 msgid "Merging %s with %s"
@@ -14294,11 +14533,11 @@ msgstr ""
 msgid "Did you forget to 'git add'?"
 msgstr "Glömde du använda ”git add”?"
 
-msgid "No local changes to save"
-msgstr "Inga lokala ändringar att spara"
-
 msgid "Cannot initialize stash"
 msgstr "Kan inte initiera ”stash”"
+
+msgid "No local changes to save"
+msgstr "Inga lokala ändringar att spara"
 
 msgid "Cannot save the current status"
 msgstr "Kan inte spara aktuell status"
@@ -15464,6 +15703,15 @@ msgstr "komponent"
 msgid "which URL component to extract"
 msgstr "vilken URL-komponent som ska hämtas ut"
 
+msgid "git var [-z] -l"
+msgstr "git var [-z] -l"
+
+msgid "git var [-z] <variable>..."
+msgstr "git var [-z] <variabel>..."
+
+msgid "list all variables"
+msgstr "visa alla variabler"
+
 msgid "git verify-commit [-v | --verbose] [--raw] <commit>..."
 msgstr "git verify-commit [-v | --verbose] [--raw] <incheckning>..."
 
@@ -16328,7 +16576,7 @@ msgid "Reads tree information into the index"
 msgstr "Läser trädinformation in i indexet"
 
 msgid "Reapply commits on top of another base tip"
-msgstr "Applicera incheckningar på nytt ovanpå en annan bastopp"
+msgstr "Applicera incheckningar på nytt ovanpå en annan basändpunkt"
 
 msgid "Receive what is pushed into the repository"
 msgstr "Ta emot det som sänds till arkivet"
@@ -16548,6 +16796,9 @@ msgstr "Bläddraren för Git-arkiv"
 msgid "Map author/committer names and/or E-Mail addresses"
 msgstr "Kopplar författar-/incheckarnamn och/eller -e-postadresser"
 
+msgid "Guide to handling merge conflicts"
+msgstr "Guide för hantering av sammanslagningskonflikter"
+
 msgid "Defining submodule properties"
 msgstr "Ange egenskaper för undermoduler"
 
@@ -16578,14 +16829,14 @@ msgstr "Gits arkivlayout"
 msgid "Specifying revisions and ranges for Git"
 msgstr "Ange versioner och intervall i Git"
 
+msgid "Git's security boundary"
+msgstr "Gits säkerhetsgräns"
+
 msgid "Mounting one repository inside another"
 msgstr "Monterar ett arkiv inuti ett annat"
 
-msgid "A tutorial introduction to Git"
-msgstr "Introduktion till Git"
-
-msgid "A tutorial introduction to Git: part two"
-msgstr "Introduktion till Git: del två"
+msgid "Introduction to Git for beginners"
+msgstr "Introduktion till Git för nybörjare"
 
 msgid "Git web interface (web frontend to Git repositories)"
 msgstr "Git-webbgränssnitt (webbframända för Git-arkiv)"
@@ -17389,6 +17640,10 @@ msgid "no multi-line comment allowed: '%s'"
 msgstr "inga flerradiga kommentarer tillåtna: ”%s”"
 
 #, c-format
+msgid "file %s unwritable"
+msgstr "filen %s är inte skrivbar"
+
+#, c-format
 msgid "could not lock config file %s"
 msgstr "kunde inte låsa konfigurationsfilen %s"
 
@@ -17427,10 +17682,6 @@ msgstr "felaktigt namn på stycke: %s"
 #, c-format
 msgid "refusing to work with overly long line in '%s' on line %<PRIuMAX>"
 msgstr "vägrar arbeta med för långa rader i ”%s” på rad %<PRIuMAX>"
-
-#, c-format
-msgid "missing value for '%s'"
-msgstr "värde saknas för ”%s”"
 
 msgid "the remote end hung up upon initial contact"
 msgstr "fjärren lade på vid inledande kontakt"
@@ -17477,6 +17728,15 @@ msgstr "ogiltigt paket"
 #, c-format
 msgid "protocol error: unexpected '%s'"
 msgstr "protokollfel: förväntade inte ”%s”"
+
+#, c-format
+msgid "remote advertised invalid symref-target '%s', ignoring"
+msgstr ""
+"fjärren annonserade ogiltigt mål ”%s” för symbolisk referens, ignorerar"
+
+#, c-format
+msgid "remote advertised invalid ref name '%s', ignoring"
+msgstr "fjärren annonserade ogiltigt referensnamn ”%s”, ignorerar"
 
 #, c-format
 msgid "unknown object format '%s' specified by server"
@@ -17584,6 +17844,10 @@ msgstr "konstigt sökvägsnamn ”%s” blockerat"
 
 msgid "unable to fork"
 msgstr "kan inte grena (fork)"
+
+#, c-format
+msgid "unknown transfer.connectivityCheck algorithm '%s', using 'full'"
+msgstr "okänd algoritm ”%s” för transfer.connectivityCheck, använder ”full”"
 
 msgid "Could not run 'git rev-list'"
 msgstr "Kunde inte köra ”git rev-list”"
@@ -17806,8 +18070,10 @@ msgid "island regex from config has too many capture groups (max=%d)"
 msgstr "ö-regex från konfiguration har för många fångstgrupper (max=%d)"
 
 #, c-format
-msgid "Marked %d islands, done.\n"
-msgstr "Markerade %d öar, klar.\n"
+msgid "Marked %d island, done.\n"
+msgid_plural "Marked %d islands, done.\n"
+msgstr[0] "Markerade %d ö, klar.\n"
+msgstr[1] "Markerade %d öar, klar.\n"
 
 #, c-format
 msgid "invalid --%s value '%s'"
@@ -17995,6 +18261,10 @@ msgid "invalid argument to %s"
 msgstr "ogiltigt argument för %s"
 
 #, c-format
+msgid "invalid argument to --follow: '%s'"
+msgstr "ogiltigt argument till --follow: ”%s”"
+
+#, c-format
 msgid "invalid regex given to -I: '%s'"
 msgstr "ogiltigt reguljärt uttryck angavs för -I: ”%s”"
 
@@ -18055,7 +18325,7 @@ msgid "synonym for --dirstat=cumulative"
 msgstr "synonym för --dirstat=cumulative"
 
 msgid "synonym for --dirstat=files,<param1>,<param2>..."
-msgstr "synonym för --dirstat=filer,<param1>,<param2>..."
+msgstr "synonym för --dirstat=files,<param1>,<param2>..."
 
 msgid "warn if changes introduce conflict markers or whitespace errors"
 msgstr "varna om ändringar introducerar konfliktmarkörer eller blankstegsfel"
@@ -18182,6 +18452,9 @@ msgstr "inaktivera detektering av namnbyten"
 
 msgid "use empty blobs as rename source"
 msgstr "använd tomma blob:ar som namnändringskälla"
+
+msgid "merges"
+msgstr "sammanslagningar"
 
 msgid "continue listing the history of a file beyond renames"
 msgstr "fortsätt lista historiken för en fil bortom namnändringar"
@@ -18491,6 +18764,10 @@ msgstr "felformat värde för %s: %s"
 
 msgid "must be one of nothing, matching, simple, upstream or current"
 msgstr "måste vara en av nothing, matching, simple, upstream eller current"
+
+#, c-format
+msgid "value for '%s' exceeds maximum of %d"
+msgstr "värdet för ”%s” överstiger maxvärdet %d"
 
 #, c-format
 msgid "too many args to run %s"
@@ -19272,15 +19549,16 @@ msgstr ""
 "svaret bad om en fördröjning större än http.maxRetryTime (%ld > %ld sekunder)"
 
 #, c-format
-msgid ""
-"configured http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
-msgstr ""
-"konfigurerad http.retryAfter är större än http.maxRetryTime (%ld > %ld "
-"sekunder)"
+msgid "http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
+msgstr "http.retryAfter är större än http.maxRetryTime (%ld > %ld sekunder)"
 
 #, c-format
 msgid "rate limited, waiting %ld seconds before retry"
 msgstr "hastighetsbegränsad, nytt försök om %ld sekunder"
+
+#, c-format
+msgid "HTTP %ld, waiting %ld seconds before retry"
+msgstr "HTTP %ld, nytt försök om %ld sekunder"
 
 #, c-format
 msgid ""
@@ -19481,12 +19759,16 @@ msgid "unable to create temporary object directory"
 msgstr "kan inte skapa temporär objektkatalog"
 
 #, c-format
-msgid "could not write loose object index %s"
-msgstr "kunde inte skriva löst objektindex %s"
-
-#, c-format
 msgid "failed to write loose object index %s"
 msgstr "misslyckades skriva löst objektindex %s"
+
+#, c-format
+msgid "unable to read loose object index %s"
+msgstr "kan inte läsa löst objektindex %s"
+
+#, c-format
+msgid "unable to lock %s"
+msgstr "kan inte låsa %s"
 
 #, c-format
 msgid "unexpected line: '%s'"
@@ -19501,6 +19783,10 @@ msgstr "citerad CRLF upptäcktes"
 #, c-format
 msgid "unable to format message: %s"
 msgstr "kan inte formatera meddelandet: %s"
+
+#, c-format
+msgid "unable to close %s"
+msgstr "kan inte stänga %s"
 
 #, c-format
 msgid "invalid marker-size '%s', expecting an integer"
@@ -19844,9 +20130,6 @@ msgstr "föredraget paket ”%s” har löpt ut"
 msgid "no pack files to index."
 msgstr "inga paketfiler att indexera."
 
-msgid "refusing to write multi-pack .bitmap without any objects"
-msgstr "vägrar skriva fler-paketsbitkarta utan några objekt"
-
 msgid "unable to create temporary MIDX layer"
 msgstr "kan inte skapa temporärt MIDX-lager"
 
@@ -19975,6 +20258,10 @@ msgstr "multi-pack-index innehåller 64-bitars offset, men off_t är för liten"
 
 msgid "multi-pack-index large offset out of bounds"
 msgstr "stort offset för multi-pack-index utanför gränsen"
+
+#, c-format
+msgid "bad pack-int-id: %<PRIu32> (%<PRIu32> total packs)"
+msgstr "felaktigt pack-int-id: %<PRIu32> (%<PRIu32> paket totalt)"
 
 #, c-format
 msgid "failed to clear multi-pack-index chain at %s"
@@ -20163,8 +20450,27 @@ msgstr "kan inte tolka typen från huvudet ”%s” för %s"
 msgid "unable to unpack contents of %s"
 msgstr "kan inte tolka innehåll i %s"
 
+#, c-format
+msgid "unable to create '%s'"
+msgstr "kan inte skapa ”%s”"
+
+#, c-format
+msgid "unable to write '%s'"
+msgstr "kan inte skriva ”%s”"
+
+#, c-format
+msgid "unable to close '%s'"
+msgstr "kan inte stänga ”%s”"
+
+msgid "unable to lock packfiles"
+msgstr "kan inte låsa paketfiler"
+
 msgid "unable to migrate temporary objects"
 msgstr "kan inte migrera temporära objekt"
+
+#, c-format
+msgid "unable to create temporary object directory in %s"
+msgstr "kan inte skapa temporär objektkatalog i %s"
 
 #. TRANSLATORS: This is a line of ambiguous object
 #. output shown when we cannot look up or parse the
@@ -20339,18 +20645,6 @@ msgid "hash mismatch %s"
 msgstr "hashvärde stämmer inte överens %s"
 
 #, c-format
-msgid "object directory %s does not exist; check .git/objects/info/alternates"
-msgstr "objektkatalogen %s finns inte; se .git/objects/info/alternates"
-
-#, c-format
-msgid "unable to normalize alternate object path: %s"
-msgstr "kan inte normalisera supplerande objektsökväg: %s"
-
-#, c-format
-msgid "%s: ignoring alternate object stores, nesting too deep"
-msgstr "%s: ignorerar supplerande objektlager, för djup nästling"
-
-#, c-format
 msgid "path '%s' does not exist"
 msgstr "sökvägen ”%s” finns inte"
 
@@ -20369,10 +20663,6 @@ msgstr "referensarkivet ”%s” är grunt"
 #, c-format
 msgid "reference repository '%s' is grafted"
 msgstr "referensarkivet ”%s” är ympat"
-
-#, c-format
-msgid "could not find object directory matching %s"
-msgstr "kunde inte hitta objektkatalog för %s"
 
 #, c-format
 msgid "invalid line while parsing alternate refs: %s"
@@ -20407,8 +20697,27 @@ msgstr "kan inte utföra ”fdopen” på suppleantlåsfil"
 msgid "unable to read alternates file"
 msgstr "kan inte läsa ”alternates”-filen"
 
-msgid "unable to move new alternates file into place"
-msgstr "kan inte flytta ny ”alternates”-fil på plats"
+msgid "unable to write alternates file"
+msgstr "kan inte skriva ”alternates”-filen"
+
+msgid "unable to commit alternates file"
+msgstr "kan inte överlämna ”alternates”-filen"
+
+#, c-format
+msgid "object directory %s does not exist; check .git/objects/info/alternates"
+msgstr "objektkatalogen %s finns inte; se .git/objects/info/alternates"
+
+#, c-format
+msgid "unable to normalize alternate object path: %s"
+msgstr "kan inte normalisera supplerande objektsökväg: %s"
+
+#, c-format
+msgid "unable to read alternates file '%s'"
+msgstr "kan inte läsa ”alternates”-filen ”%s”"
+
+#, c-format
+msgid "%s: ignoring alternate object stores, nesting too deep"
+msgstr "%s: ignorerar supplerande objektlager, för djup nästling"
 
 msgid ""
 "There are too many unreachable loose objects; run 'git prune' to remove them."
@@ -20523,14 +20832,14 @@ msgstr "ogiltigt rev-index för paketet ”%s”"
 msgid "object database transaction already pending"
 msgstr "objektdatabastransaktion väntar redan"
 
-msgid "failed to start ODB transaction"
-msgstr "misslyckades starta ODB-transaktion"
+msgid "failed to start object transaction"
+msgstr "misslyckades starta objekttransaktionen"
 
-msgid "failed to commit ODB transaction"
-msgstr "misslyckades checka in ODB-transaktion"
+msgid "failed to commit object transaction"
+msgstr "misslyckades överlämna objekttransaktionen"
 
-msgid "failed to finalize ODB transaction"
-msgstr "misslyckades slutföra ODB-transaktion"
+msgid "failed to finalize object transaction"
+msgstr "misslyckades avsluta objekttransaktionen"
 
 #, c-format
 msgid "duplicate entry when writing bitmap index: %s"
@@ -20897,6 +21206,13 @@ msgstr " <%s>"
 msgid "..."
 msgstr "..."
 
+msgid "-NUM"
+msgstr "-TAL"
+
+#, c-format
+msgid "opposite of --no-%s"
+msgstr "motsatsen mot --no-%s"
+
 #, c-format
 msgid "usage: %s"
 msgstr "användning: %s"
@@ -20934,13 +21250,6 @@ msgstr "%*s%s"
 #, c-format
 msgid "    %s"
 msgstr "    %s"
-
-msgid "-NUM"
-msgstr "-TAL"
-
-#, c-format
-msgid "opposite of --no-%s"
-msgstr "motsatsen mot --no-%s"
 
 msgid "expiry-date"
 msgstr "giltig-till"
@@ -21137,10 +21446,6 @@ msgstr "kan inte tolka format för --pretty"
 msgid "%s is not supported by this command"
 msgstr "%s hanteras inte av det här kommandot"
 
-msgid "lazy fetching disabled; some objects may not be available"
-msgstr ""
-"fördröjd hämtning inaktiverad; några objekt kanske inte är tillgängliga"
-
 msgid "promisor-remote: unable to fork off fetch subprocess"
 msgstr "promisor-remote: kan inte grena (fork) av underprocessen för fetch"
 
@@ -21154,6 +21459,18 @@ msgstr ""
 #, c-format
 msgid "promisor remote name cannot begin with '/': %s"
 msgstr "kontraktsfjärr kan inte börja med ”/”: %s"
+
+msgid "lazy fetching disabled; some objects may not be available"
+msgstr ""
+"fördröjd hämtning inaktiverad; några objekt kanske inte är tillgängliga"
+
+#, c-format
+msgid ""
+"too many nested lazy fetches (%d); is a promisor remote pointing at the "
+"repository itself?"
+msgstr ""
+"för många nästlade lata hämtningar (%d); pekar en kontraktsfjärr på själva "
+"arkivet?"
 
 #, c-format
 msgid "could not fetch %s from promisor remote"
@@ -21365,10 +21682,14 @@ msgstr "kunde inte tolka loggen för ”%s”"
 
 #, c-format
 msgid "invalid extra cruft tip: '%s'"
-msgstr "ogiltig extra överbliven ände: ”%s”"
+msgstr "ogiltig extra överbliven ändpunkt: ”%s”"
 
 msgid "unable to enumerate additional recent objects"
 msgstr "kan inte räkna ytterligare nyliga objekt"
+
+#, c-format
+msgid "index entry path is too long (%<PRIuMAX> bytes)"
+msgstr "sökvägen i indexposten är för lång (%<PRIuMAX> byte)"
 
 #, c-format
 msgid "remove '%s'\n"
@@ -21537,6 +21858,9 @@ msgstr ""
 "Du kan rätta detta med ”git rebase --edit-todo” följt av ”git rebase --"
 "continue”.\n"
 "Avbryt ombaseringen med ”git rebase --abort”.\n"
+
+msgid "missing value for option rebase.missingCommitsCheck. Ignoring."
+msgstr "värde saknas för flaggan rebase.missingCommitsCheck. Ignorerar."
 
 #, c-format
 msgid ""
@@ -22465,6 +22789,9 @@ msgstr "uppströmsgrenen ”%s” är inte lagrad som en fjärrspårande gren"
 msgid "push destination '%s' on remote '%s' has no local tracking branch"
 msgstr "push-målet ”%s” på fjärren ”%s” har ingen lokalt spårande gren"
 
+msgid "cannot resolve 'simple' push to a single destination"
+msgstr "”enkel push” motsvarar flera olika mål"
+
 #, c-format
 msgid "branch '%s' has no remote for pushing"
 msgstr "grenen ”%s” har ingen fjärr för ”push”"
@@ -22475,9 +22802,6 @@ msgstr "”push”-referensspecifikation för ”%s” innehåller inte ”%s”
 
 msgid "push has no destination (push.default is 'nothing')"
 msgstr "”push” har inget mål (push.default är ”ingenting”)"
-
-msgid "cannot resolve 'simple' push to a single destination"
-msgstr "”enkel push” motsvarar flera olika mål"
 
 #, c-format
 msgid "couldn't find remote ref %s"
@@ -22565,6 +22889,10 @@ msgid "  (use \"git branch --unset-upstream\" to fixup)\n"
 msgstr "  (använd ”git branch --unset-upstream” för att rätta)\n"
 
 #, c-format
+msgid "'%s' is not a valid refname"
+msgstr "”%s” är inte ett giltigt referensnamn"
+
+#, c-format
 msgid "cannot parse expected object name '%s'"
 msgstr "kan inte tolka förväntat objektnamn ”%s”"
 
@@ -22606,12 +22934,12 @@ msgstr "förväntade exakt en rad under MIDX-skrivning, fick: %<PRIuMAX>"
 msgid "unexpected MIDX output: '%s'"
 msgstr "oväntade MIDX-utdata: ”%s”"
 
+msgid "too many objects in MIDX compaction step"
+msgstr "för många objekt i MIDX-kompakteringssteg"
+
 #, c-format
 msgid "could not load pack %<PRIu32> from MIDX"
 msgstr "kunde inte läsa det paketet %<PRIu32> från MIDX"
-
-msgid "too many objects in MIDX compaction step"
-msgstr "för många objekt i MIDX-kompakteringssteg"
 
 #, c-format
 msgid "could not find preferred pack for MIDX %s"
@@ -22708,10 +23036,6 @@ msgstr "”--linearize” kan inte användas med flera grenar"
 msgid "'--ref' cannot be used with multiple revision ranges"
 msgstr "”--ref” kan inte användas med flera revisionsintervall"
 
-#, c-format
-msgid "'%s' is not a valid refname"
-msgstr "”%s” är inte ett giltigt referensnamn"
-
 msgid "compatibility hash algorithm support requires Rust"
 msgstr "kompatibilitets-hashningsalgoritmen kräver Rust"
 
@@ -22740,6 +23064,10 @@ msgstr "misslyckades skriva ”%s”"
 #, c-format
 msgid "Staged '%s' using previous resolution."
 msgstr "Köade ”%s” med sparad lösning."
+
+#, c-format
+msgid "could not copy resolution for '%s'"
+msgstr "kunde inte kopiera lösningen för ”%s”"
 
 #, c-format
 msgid "Recorded resolution for '%s'."
@@ -22801,12 +23129,10 @@ msgstr "resolve-undo registrerar ”%s” som saknas"
 msgid "%s exists but is a symbolic ref"
 msgstr "%s finns men är en symbolisk referens"
 
-msgid ""
-"--merge requires one of the pseudorefs MERGE_HEAD, CHERRY_PICK_HEAD, "
-"REVERT_HEAD or REBASE_HEAD"
+msgid "--merge requires an ongoing merge, cherry-pick, revert or rebase"
 msgstr ""
-"--merge kräver en av pseudoreferenserna MERGE_HEAD, CHERRY_PICK_HEAD, "
-"REVERT_HEAD eller REBASE_HEAD"
+"--merge kräver en pågående sammanslagning, ”cherry-pick”, återställning "
+"eller ombasering"
 
 #, c-format
 msgid "could not get commit for --ancestry-path argument %s"
@@ -24026,8 +24352,8 @@ msgid "failed to stat '%*s%s%s'"
 msgstr "misslyckades ta status på ”%*ss%s%s”"
 
 #, c-format
-msgid "safe.directory '%s' not absolute"
-msgstr "safe.directory ”%s” är inte absolut"
+msgid "%s '%s' not absolute"
+msgstr "%s ”%s” är inte absolut"
 
 #, c-format
 msgid ""
@@ -24076,6 +24402,10 @@ msgstr "kan inte använda naket arkiv ”%s” (safe.bareRepository är ”%s”
 #, c-format
 msgid "unknown ref storage format: '%s'"
 msgstr "okänt format för lagring av referenser: ”%s”"
+
+#, c-format
+msgid "unknown object storage format: '%s'"
+msgstr "okänt format för lagring av objekt: ”%s”"
 
 #, c-format
 msgid ""
@@ -24139,6 +24469,22 @@ msgstr "kan inte hantera filtyp %d"
 msgid "unable to move %s to %s"
 msgstr "kan inte flytta %s till %s"
 
+#, c-format
+msgid "unknown ref storage format specified via command line: '%s'"
+msgstr "okänt format för lagring av referenser angavs på kommandoraden: ”%s”"
+
+#, c-format
+msgid "unknown ref storage format specified via %s: '%s'"
+msgstr "okänt format för lagring av referenser angavs via %s: ”%s”"
+
+#, c-format
+msgid "unknown object storage format specified via command line: '%s'"
+msgstr "okänt format för lagring av objekt angavs på kommandoraden: ”%s”"
+
+#, c-format
+msgid "unknown object storage format specified via %s: '%s'"
+msgstr "okänt format för lagring av objekt angavs via %s: ”%s”"
+
 msgid "attempt to reinitialize repository with different hash"
 msgstr "försöker initiera arkivet på nytt med annan hash"
 
@@ -24146,29 +24492,24 @@ msgid ""
 "attempt to reinitialize repository with different reference storage format"
 msgstr "försöker initiera arkivet på nytt med annat referenslagringsformat"
 
+msgid ""
+"attempt to reinitialize repository with different reference storage payload"
+msgstr "försöker initiera arkivet på nytt med annan referenslagringsnyttolast"
+
+msgid "attempt to reinitialize repository with different object storage format"
+msgstr "försöker initiera arkivet på nytt med annat objektlagringsformat"
+
+msgid ""
+"attempt to reinitialize repository with different object storage payload"
+msgstr "försöker initiera arkivet på nytt med annan objektlagringsnyttolast"
+
 #, c-format
 msgid "%s already exists"
 msgstr "%s finns redan"
 
 #, c-format
-msgid "Reinitialized existing shared Git repository in %s%s\n"
-msgstr "Ominitierade befintligt delat Git-arkiv i %s%s\n"
-
-#, c-format
-msgid "Reinitialized existing Git repository in %s%s\n"
-msgstr "Ominitierade befintligt Git-arkiv i %s%s\n"
-
-#, c-format
-msgid "Initialized empty shared Git repository in %s%s\n"
-msgstr "Initierade tomt delat Git-arkiv i %s%s\n"
-
-#, c-format
-msgid "Initialized empty Git repository in %s%s\n"
-msgstr "Initierade tomt Git-arkiv i %s%s\n"
-
-#, c-format
-msgid "unrecognized value for '%s': '%s'"
-msgstr "okänt värde för ”%s”: ”%s”"
+msgid "unrecognized value for '%s': '%.*s'"
+msgstr "okänt värde för ”%s”: ”%.*s”"
 
 #, c-format
 msgid "index entry is a directory, but not sparse (%08x)"
@@ -24428,8 +24769,9 @@ msgstr ""
 "”%s” till\n"
 "”%s”\n"
 
-msgid "could not start ls-files in .."
-msgstr "kunde inte starta ls-files i .."
+#, c-format
+msgid "could not start ls-files in %s"
+msgstr "kunde inte starta ls-files i %s"
 
 #, c-format
 msgid "ls-tree returned unexpected return code %d"
@@ -24517,6 +24859,9 @@ msgstr "för många incheckningar markerade nåbara"
 #, c-format
 msgid "could not find MIDX with checksum %s"
 msgstr "kunde inte hitta MIDX med kontrollsumma %s"
+
+msgid "failed to load pack entry"
+msgstr "misslyckades läsa paketpost"
 
 msgid "could not determine MIDX preferred pack"
 msgstr "kunde inte bestämma det föredragna MIDX-paketet"
@@ -24887,6 +25232,20 @@ msgstr "kunde inte hämta bundle-uri-listan som servern annonserade"
 
 msgid "operation not supported by protocol"
 msgstr "funktionen stöds inte av protokollet"
+
+#, c-format
+msgid "missing %s object %s"
+msgstr "saknat %s-objekt %s"
+
+#, c-format
+msgid "unable to read %s object %s"
+msgstr "kan inte läsa %s-objektet %s"
+
+msgid "exceeded maximum allowed tree depth"
+msgstr "överskred maximalt tillåtet träddjup"
+
+msgid "cycle detected in incoming commit graph"
+msgstr "cykel detekterad i den inkommande incheckningsgrafen"
 
 msgid "too-short tree object"
 msgstr "trädobjekt för kort"
@@ -25283,10 +25642,6 @@ msgstr "”gitdir”-filen existerar inte"
 msgid "unable to read gitdir file (%s)"
 msgstr "kan inte läsa ”gitdir”-filen (%s)"
 
-#, c-format
-msgid "short read (expected %<PRIuMAX> bytes, read %<PRIuMAX>)"
-msgstr "kort läsning (förväntade %<PRIuMAX> byte, läste %<PRIuMAX>)"
-
 msgid "invalid gitdir file"
 msgstr "ogiltig ”gitdir”-fil"
 
@@ -25314,10 +25669,6 @@ msgstr "misslyckades ändra inställningen extensions.relativeWorktrees"
 #, c-format
 msgid "could not setenv '%s'"
 msgstr "kunde inte lagra miljövariabeln ”%s”"
-
-#, c-format
-msgid "unable to create '%s'"
-msgstr "kan inte skapa ”%s”"
 
 #, c-format
 msgid "could not open '%s' for reading and writing"
@@ -25478,8 +25829,8 @@ msgstr ""
 msgid "You have unmerged paths."
 msgstr "Du har ej sammanslagna sökvägar."
 
-msgid "  (fix conflicts and run \"git commit\")"
-msgstr "  (rätta konflikter och kör ”git commit”)"
+msgid "  (fix conflicts and run \"git merge --continue\")"
+msgstr "  (rätta konflikter och kör sedan ”git merge --continue”)"
 
 msgid "  (use \"git merge --abort\" to abort the merge)"
 msgstr "  (använd ”git merge --abort” för att avbryta sammanslagningen)"
@@ -25487,8 +25838,9 @@ msgstr "  (använd ”git merge --abort” för att avbryta sammanslagningen)"
 msgid "All conflicts fixed but you are still merging."
 msgstr "Alla konflikter har rättats men du är fortfarande i en sammanslagning."
 
-msgid "  (use \"git commit\" to conclude merge)"
-msgstr "  (använd ”git commit” för att slutföra sammanslagningen)"
+msgid "  (use \"git merge --continue\" to conclude the merge)"
+msgstr ""
+"  (använd ”git merge --continue” för att färdigställa sammanslagningen)"
 
 msgid "You are in the middle of an am session."
 msgstr "Du är i mitten av en körning av ”git am”."
@@ -26192,27 +26544,3 @@ msgstr ""
 #, perl-format
 msgid "Do you really want to send %s? [y|N]: "
 msgstr "Vill du verkligen sända %s? [y=ja, n=nej]: "
-
-#~ msgid "cannot do a partial commit during a revert."
-#~ msgstr "kan inte utföra en delvis incheckning under en återställning."
-
-#~ msgid "cannot do a partial commit during an am session."
-#~ msgstr "kan inte utföra en delvis incheckning under en am-körning."
-
-#~ msgid ""
-#~ "cannot do a partial commit while resolving conflicts during a rebase."
-#~ msgstr ""
-#~ "kan inte utföra en delvis incheckning vid konfliktlösning under en "
-#~ "ombasering."
-
-#~ msgid "The now-empty commit has been dropped -- cannot amend."
-#~ msgstr "Den numera tomma incheckningen har kastats -- kan inte utöka."
-
-#~ msgid "You are in the middle of a revert -- cannot amend."
-#~ msgstr "Du är i mitten av en återställning -- kan inte utöka."
-
-#~ msgid "You are in the middle of an am session -- cannot amend."
-#~ msgstr "Du är i mitten av en am-körning -- kan inte utöka."
-
-#~ msgid "You are resolving conflicts during a rebase -- cannot amend."
-#~ msgstr "Du löser konflikter under en ombasering -- kan inte utöka."
