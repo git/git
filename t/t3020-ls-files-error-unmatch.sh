@@ -26,4 +26,13 @@ test_expect_success 'git ls-files --error-unmatch should succeed with matched pa
 	git ls-files --error-unmatch foo bar
 '
 
+test_expect_success 'disabling advice leaves the pathspec error intact' '
+	echo "error: pathspec ${SQ}missing${SQ} did not match any file(s) known to git" >expect &&
+	test_expect_code 1 git --no-advice ls-files --error-unmatch missing 2>err &&
+	test_cmp expect err &&
+	test_expect_code 1 git -c advice.lsFilesErrorUnmatch=false \
+		ls-files --error-unmatch missing 2>err &&
+	test_cmp expect err
+'
+
 test_done

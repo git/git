@@ -9,6 +9,7 @@
 #define DISABLE_SIGN_COMPARE_WARNINGS
 
 #include "builtin.h"
+#include "advice.h"
 #include "config.h"
 #include "convert.h"
 #include "environment.h"
@@ -780,7 +781,8 @@ int cmd_ls_files(int argc,
 		show_ru_info(repo, repo->index);
 
 	if (ps_matched && report_path_error(ps_matched, &pathspec)) {
-		fprintf(stderr, "Did you forget to 'git add'?\n");
+		if (advice_enabled(ADVICE_LS_FILES_ERROR_UNMATCH))
+			advise(_("Did you forget to 'git add'?"));
 		ret = 1;
 	}
 
