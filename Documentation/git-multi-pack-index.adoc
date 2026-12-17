@@ -9,16 +9,17 @@ git-multi-pack-index - Write and verify multi-pack-indexes
 SYNOPSIS
 --------
 [verse]
-'git multi-pack-index' [<options>] write [--preferred-pack=<pack>]
-		         [--[no-]bitmap] [--[no-]incremental] [--[no-]stdin-packs]
-		         [--refs-snapshot=<path>] [--[no-]write-chain-file]
-			 [--base=<checksum>]
-'git multi-pack-index' [<options>] compact [--[no-]incremental]
-		         [--[no-]bitmap] [--base=<checksum>] [--[no-]write-chain-file]
-			 <from> <to>
-'git multi-pack-index' [<options>] verify
-'git multi-pack-index' [<options>] expire
-'git multi-pack-index' [<options>] repack [--batch-size=<size>]
+'git multi-pack-index' write [--object-dir=<dir>] [--[no-]progress]
+		         [--preferred-pack=<pack>] [--[no-]bitmap] [--[no-]incremental]
+		         [--[no-]stdin-packs] [--refs-snapshot=<path>]
+		         [--[no-]write-chain-file] [--base=<checksum>]
+'git multi-pack-index' compact [--object-dir=<dir>] [--[no-]progress]
+		         [--[no-]incremental] [--[no-]bitmap] [--base=<checksum>]
+		         [--[no-]write-chain-file] <from> <to>
+'git multi-pack-index' verify [--object-dir=<dir>] [--[no-]progress]
+'git multi-pack-index' expire [--object-dir=<dir>] [--[no-]progress]
+'git multi-pack-index' repack [--object-dir=<dir>] [--[no-]progress]
+		         [--batch-size=<size>]
 
 DESCRIPTION
 -----------
@@ -183,7 +184,7 @@ $ git multi-pack-index write --preferred-pack=<pack> --bitmap
 * Write a MIDX file for the packfiles in an alternate object store.
 +
 -----------------------------------------------
-$ git multi-pack-index --object-dir <alt> write
+$ git multi-pack-index write --object-dir <alt>
 -----------------------------------------------
 
 * Verify the MIDX file for the packfiles in the current `.git` directory.
