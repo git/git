@@ -130,6 +130,17 @@ int validate_worktree(const struct worktree *wt,
 		      unsigned flags);
 
 /*
+ * Return true if the worktree has populated submodules.
+ */
+bool worktree_has_submodules(const struct worktree *wt);
+
+/*
+ * Return true if the worktree has modified or untracked files. Dies if
+ * "git status" cannot be run there.
+ */
+bool worktree_has_changes(const struct worktree *wt);
+
+/*
  * Update worktrees/xxx/gitdir with the new path.
  */
 void update_worktree_location(struct worktree *wt, const char *path_,
