@@ -154,10 +154,10 @@ references from multiple remotes to the same local namespace.
 
 Since keeping up-to-date with both branches and tags on the remote is
 a common use-case the `--prune-tags` option can be supplied along with
-`--prune` to prune local tags that don't exist on the remote, and
-force-update those tags that differ. Tag pruning can also be enabled
-with `fetch.pruneTags` or `remote.<name>.pruneTags` in the config. See
-linkgit:git-config[1].
+`--prune` to prune local tags that don't exist on the remote. Tags
+that differ on the remote are not updated unless `--force` is also
+given. Tag pruning can also be enabled with `fetch.pruneTags` or
+`remote.<name>.pruneTags` in the config. See linkgit:git-config[1].
 
 The `--prune-tags` option is equivalent to having
 `refs/tags/*:refs/tags/*` declared in the refspecs of the remote. This

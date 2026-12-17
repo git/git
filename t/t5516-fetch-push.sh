@@ -1149,6 +1149,29 @@ test_force_fetch_tag () {
 			child1_tag_matches_testrepo
 		)
 	"
+
+	test_expect_success "fetch --prune-tags needs --force to clobber an existing $tag_type_description" "
+		mk_test testrepo heads/main &&
+		mk_child testrepo child1 &&
+		(
+			cd testrepo &&
+			git tag testTag &&
+			git tag oldTag &&
+			git -C ../child1 fetch origin tag testTag tag oldTag &&
+			>file1 &&
+			git add file1 &&
+			git commit -m 'file1' &&
+			git tag $tag_args testTag &&
+			git tag -d oldTag &&
+			test_must_fail git -C ../child1 fetch --prune --prune-tags origin &&
+			git rev-parse HEAD^ >expect &&
+			git -C ../child1 rev-parse testTag >actual &&
+			test_cmp expect actual &&
+			git -C ../child1 fetch --force --prune --prune-tags origin &&
+			child1_tag_matches_testrepo &&
+			test_must_fail git -C ../child1 rev-parse --verify refs/tags/oldTag
+		)
+	"
 }
 
 test_force_fetch_tag "lightweight tag" "-f"
