@@ -104,6 +104,23 @@ test_expect_success 'add large file with loose object in batch fsync' '
 	)
 '
 
+test_expect_success 'add large file freshens existing stale loose object' '
+	test_when_finished "rm -rf freshen" &&
+	git init freshen &&
+	(
+		cd freshen &&
+		echo foobar >large &&
+		oid=$(git -c core.bigFileThreshold=1m hash-object -w large) &&
+		obj=.git/objects/$(test_oid_to_path $oid) &&
+		test_path_is_file "$obj" &&
+		test-tool chmtime =-86400 "$obj" &&
+		old=$(test-tool chmtime --get "$obj") &&
+		git -c core.bigFileThreshold=5 add large &&
+		new=$(test-tool chmtime --get "$obj") &&
+		test "$new" -gt "$old"
+	)
+'
+
 test_expect_success 'checkout a large file' '
 	large1=$(git rev-parse :large1) &&
 	git update-index --add --cacheinfo 100644 $large1 another &&
