@@ -1392,4 +1392,21 @@ test_expect_success 'verify correct error message' '
 	test_grep "git bisect good.*exited with error code" error
 '
 
+test_expect_success 'bisect syncs its refs' '
+	test_when_finished "git bisect reset && rm -f before.txt after.txt" &&
+	git bisect start &&
+	GIT_TRACE2_EVENT="$(pwd)/before.txt" \
+	GIT_TEST_FSYNC=true \
+		git -c core.fsync=none -c core.fsyncMethod=fsync \
+		bisect bad &&
+	git bisect reset &&
+	git bisect start &&
+	GIT_TRACE2_EVENT="$(pwd)/after.txt" \
+	GIT_TEST_FSYNC=true \
+		git -c core.fsync=reference -c core.fsyncMethod=fsync \
+		bisect bad &&
+	test_grep ! hardware-flush before.txt &&
+	test_grep "\"name\":\"hardware-flush\",\"count\":[1-9][0-9]*}" after.txt
+'
+
 test_done
