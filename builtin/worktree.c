@@ -1363,14 +1363,9 @@ static int move_worktree(int ac, const char **av, const char *prefix,
 
 /*
  * Note, "git status --porcelain" is used to determine if it's safe to
- * delete a whole worktree. "git status" does not ignore user
- * configuration, so if a normal "git status" shows "clean" for the
- * user, then it's ok to remove it.
- *
- * This assumption may be a bad one. We may want to ignore
- * (potentially bad) user settings and only delete a worktree when
- * it's absolutely safe to do so from _our_ point of view because we
- * know better.
+ * delete a whole worktree. Untracked files and changes in submodules
+ * are asked for explicitly, so that status.showUntrackedFiles and the
+ * submodule ignore settings cannot hide them.
  */
 static void check_clean_worktree(struct worktree *wt,
 				 const char *original_path)
@@ -1392,7 +1387,7 @@ static void check_clean_worktree(struct worktree *wt,
 		     GIT_WORK_TREE_ENVIRONMENT, wt->path);
 	strvec_pushl(&cp.args, "status",
 		     "--porcelain", "--ignore-submodules=none",
-		     NULL);
+		     "--untracked-files=normal", NULL);
 	cp.git_cmd = 1;
 	cp.dir = wt->path;
 	cp.out = -1;
