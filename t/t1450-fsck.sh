@@ -647,6 +647,16 @@ test_expect_success 'fsck notices excessively large tree entry name' '
 	)
 '
 
+test_expect_success 'fsck rejects a negative largePathname limit' '
+	git init negative-large-name &&
+	(
+		cd negative-large-name &&
+		test_commit a-name &&
+		test_must_fail git -c fsck.largePathname=warn:-1 fsck 2>out &&
+		test_grep "unable to parse max tree entry len" out
+	)
+'
+
 while read name path pretty; do
 	while read mode type; do
 		: ${pretty:=$path}
