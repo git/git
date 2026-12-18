@@ -1890,6 +1890,10 @@ int cmd_commit(int argc,
 					: "commit";
 		commit_list_insert(current_head, &parents);
 	}
+	if (!amend && sequencer_append_extra_parents(&parents)) {
+		rollback_index_files();
+		die(_("could not append extra parents"));
+	}
 
 	/* Finally, get the commit message */
 	strbuf_reset(&sb);

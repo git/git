@@ -641,4 +641,29 @@ test_expect_success 'reword fast-forwarded empty merge commit' '
 	EOF
 '
 
+test_expect_success 'rebase --first-parent replays merges and keeps other parents' '
+	test_create_repo first-parent &&
+	(
+		cd first-parent &&
+		test_commit base &&
+		git branch sidebranch &&
+		git checkout sidebranch &&
+		test_commit sideside &&
+		side=$(git rev-parse HEAD) &&
+		git checkout main &&
+		test_commit mainline &&
+		git merge --no-ff sidebranch -m merge &&
+		git branch source &&
+		git checkout -b onto base &&
+		test_commit onto &&
+		onto=$(git rev-parse HEAD) &&
+		git checkout source &&
+		git rebase --first-parent --onto "$onto" base &&
+		test "$(git rev-parse HEAD^^)" = "$onto" &&
+		test "$(git rev-parse HEAD^2)" = "$side" &&
+		test -f mainline.t &&
+		test -f sideside.t
+	)
+'
+
 test_done

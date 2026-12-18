@@ -79,6 +79,44 @@ test_expect_success 'cherry pick a merge (2)' '
 
 '
 
+test_expect_success 'cherry-pick --keep-parents preserves other parents' '
+
+	git reset --hard &&
+	git checkout a^0 &&
+	git cherry-pick -m 1 --keep-parents c &&
+	test "$(git rev-parse HEAD^)" = "$(git rev-parse a)" &&
+	test "$(git rev-parse HEAD^2)" = "$(git rev-parse b)" &&
+	git diff --exit-code c
+'
+
+test_expect_success 'cherry-pick --continue preserves merge parents after a conflict' '
+	test_create_repo conflict &&
+	(
+		cd conflict &&
+		test_commit base file base &&
+		git branch side &&
+		git checkout side &&
+		test_commit side file side &&
+		side=$(git rev-parse HEAD) &&
+		git checkout main &&
+		test_commit main file main &&
+		test_must_fail git merge side &&
+		echo resolved >file &&
+		git add file &&
+		git commit -m merge &&
+		merge=$(git rev-parse HEAD) &&
+		git checkout -b target HEAD^1 &&
+		test_commit target file target &&
+		test_must_fail git cherry-pick -m 1 --keep-parents "$merge" &&
+		echo resolved >file &&
+		git add file &&
+		git cherry-pick --continue &&
+		test "$(git rev-parse HEAD^)" = "$(git rev-parse target)" &&
+		test "$(git rev-parse HEAD^2)" = "$side" &&
+		test "$(cat file)" = resolved
+	)
+'
+
 test_expect_success 'cherry pick a merge relative to nonexistent parent should fail' '
 
 	git reset --hard &&
