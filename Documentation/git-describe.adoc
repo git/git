@@ -81,9 +81,15 @@ OPTIONS
 	supplied commit).  This is a synonym for `--candidates=0`.
 
 `--debug`::
-	Verbosely display information about the searching strategy
-	being employed to standard error.  The tag name will still
-	be printed to standard out.
+	Show on standard error how the candidate tags were searched
+	for. This includes each argument being described, each
+	candidate tag with its type (head, lightweight or annotated)
+	and its distance from the commit being described, the number
+	of commits traversed, and where the search stopped. This helps
+	to understand why a particular tag was chosen. The exact
+	format of this output is not guaranteed to be stable. The
+	description itself is still printed to standard output.
+	This option has no effect when used with `--contains`.
 
 `--long`::
 	Always output the long format (the tag, the number of commits
