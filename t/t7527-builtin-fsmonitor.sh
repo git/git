@@ -1454,4 +1454,94 @@ test_expect_success UNTRACKED_CACHE 'untracked cache is checked after a trivial 
 	test_cmp expect actual
 '
 
+# The daemon started by start_watching (with "--tk true") must still be
+# the one answering: a daemon that died is started again by the next
+# query, and the new one uses a token id that is not "test_00000001".
+same_daemon () {
+	test-tool -C "$1" fsmonitor-client query \
+		--token "builtin:test_00000001:0" >"$1.token" &&
+	nul_to_q <"$1.token" >"$1.token.q" &&
+	test_grep "^builtin:test_00000001:" "$1.token.q"
+}
+
+# Agree with a full scan, and still be the same daemon.
+check_fsmonitor_status () {
+	git -C "$1" status --porcelain >"$1.actual" &&
+	git -C "$1" -c core.fsmonitor=false status --porcelain >"$1.expect" &&
+	test_cmp "$1.expect" "$1.actual" &&
+	same_daemon "$1"
+}
+
+# Commit a file in each given directory of a new repository $1, then
+# start a daemon for it and turn on core.fsmonitor.
+start_watching () {
+	git init "$1" &&
+	(
+		cd "$1" &&
+		shift &&
+		for d in "$@"
+		do
+			mkdir -p "$d" &&
+			echo a >"$d/file" || exit 1
+		done &&
+		git add . &&
+		git commit -q --allow-empty -m initial
+	) &&
+	start_daemon -C "$1" --tk true &&
+	git -C "$1" config core.fsmonitor true &&
+	git -C "$1" update-index --fsmonitor &&
+	git -C "$1" status
+}
+
+# Rename a directory onto an existing empty one; "mv" cannot do this portably.
+rename_onto () {
+	"$PERL_PATH" -e 'rename($ARGV[0], $ARGV[1]) or die "rename: $!\n"' \
+		"$1" "$2"
+}
+
+test_expect_success !MINGW,PERL_TEST_HELPERS 'rename onto an empty directory' '
+	test_when_finished "stop_daemon_delete_repo onto" &&
+	start_watching onto A A/sub &&
+	mkdir onto/B &&
+	rename_onto onto/A onto/B &&
+	git -C onto status &&
+	mv onto/B onto/C &&
+	check_fsmonitor_status onto
+'
+
+test_expect_success 'rename a directory again after its old path came back' '
+	test_when_finished "stop_daemon_delete_repo back" &&
+	start_watching back T1 T1/T2 T1/T2/T3 T1/T2/T3/T4 &&
+	mkdir back/T1/new &&
+	mv back/T1/T2 back/T1/new/ &&
+	git -C back status &&
+	git -C back reset -q --hard &&
+	git -C back clean -q -fd &&
+	git -C back status &&
+	mv back/T1/T2/T3 back/T1/ &&
+	check_fsmonitor_status back
+'
+
+test_expect_success 'edits below a renamed directory are reported' '
+	test_when_finished "stop_daemon_delete_repo below" &&
+	start_watching below old old/sub &&
+	git -C below mv old new &&
+	git -C below commit -q -m rename &&
+	echo b >>below/new/sub/file &&
+	check_fsmonitor_status below
+'
+
+test_expect_success 'edits in a directory moved in from outside are seen' '
+	test_when_finished "stop_daemon_delete_repo into && rm -rf outside" &&
+	start_watching into &&
+	mkdir -p outside/pkg/sub &&
+	echo a >outside/pkg/top &&
+	echo a >outside/pkg/sub/file &&
+	mv outside/pkg into/pkg &&
+	git -C into add pkg &&
+	git -C into commit -q -m add &&
+	echo b >>into/pkg/top &&
+	check_fsmonitor_status into
+'
+
 test_done

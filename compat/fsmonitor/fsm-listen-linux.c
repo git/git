@@ -37,7 +37,7 @@ struct rename_entry {
 	struct hashmap_entry ent;
 	time_t whence;
 	uint32_t cookie;
-	const char *dir;
+	int wd;
 };
 
 struct fsm_listen_data {
@@ -60,16 +60,24 @@ static int watch_entry_cmp(const void *cmp_data UNUSED,
 	return e1->wd != e2->wd;
 }
 
+/*
+ * Entries are looked up by path. When "keydata" points to a watch
+ * descriptor, the entry must also belong to that watch: two watches can
+ * be known under the same path for a while, e.g. when a directory is
+ * renamed onto an empty directory that is still being watched.
+ */
 static int revwatches_entry_cmp(const void *cmp_data UNUSED,
 				const struct hashmap_entry *eptr,
 				const struct hashmap_entry *entry_or_key,
-				const void *keydata UNUSED)
+				const void *keydata)
 {
 	const struct watch_entry *e1, *e2;
 
 	e1 = container_of(eptr, const struct watch_entry, ent);
 	e2 = container_of(entry_or_key, const struct watch_entry, ent);
-	return strcmp(e1->dir, e2->dir);
+	if (strcmp(e1->dir, e2->dir))
+		return 1;
+	return keydata && e1->wd != *(const int *)keydata;
 }
 
 static int rename_entry_cmp(const void *cmp_data UNUSED,
@@ -84,29 +92,17 @@ static int rename_entry_cmp(const void *cmp_data UNUSED,
 	return e1->cookie != e2->cookie;
 }
 
-/*
- * Register an inotify watch, add watch descriptor to path mapping
- * and the reverse mapping.
- */
-static int add_watch(const char *path, struct fsm_listen_data *data)
-{
-	const char *interned = strintern(path);
-	struct watch_entry *w1, *w2;
+/* All events but reads and opens, and only for directories. */
+#define WATCH_MASK \
+	((IN_ALL_EVENTS | IN_ONLYDIR) ^ IN_ACCESS ^ IN_CLOSE ^ IN_OPEN)
 
-	/* add the inotify watch, don't allow watches to be modified */
-	int wd = inotify_add_watch(data->fd_inotify, interned,
-				   (IN_ALL_EVENTS | IN_ONLYDIR | IN_MASK_CREATE)
-				    ^ IN_ACCESS ^ IN_CLOSE ^ IN_OPEN);
-	if (wd < 0) {
-		if (errno == ENOENT || errno == ENOTDIR)
-			return 0; /* directory was deleted or is not a directory */
-		if (errno == EEXIST)
-			return 0; /* watch already exists, no action needed */
-		if (errno == ENOSPC)
-			return error(_("inotify watch limit reached; "
-				       "increase fs.inotify.max_user_watches"));
-		return error_errno(_("inotify_add_watch('%s') failed"), interned);
-	}
+/*
+ * Add watch descriptor to path mapping and the reverse mapping.
+ */
+static void record_watch(int wd, const char *interned,
+			 struct fsm_listen_data *data)
+{
+	struct watch_entry *w1, *w2;
 
 	/* add watch descriptor -> directory mapping */
 	CALLOC_ARRAY(w1, 1);
@@ -121,7 +117,81 @@ static int add_watch(const char *path, struct fsm_listen_data *data)
 	w2->dir = interned;
 	hashmap_entry_init(&w2->ent, strhash(w2->dir));
 	hashmap_add(&data->revwatches, &w2->ent);
+}
 
+/*
+ * The directory is already watched, for example because it is below a
+ * directory that was renamed: a watch follows the directory, not its
+ * path, so we still know it by the path it had before the rename.
+ * Record its new path.
+ */
+static int update_watch_path(const char *interned,
+			     struct fsm_listen_data *data)
+{
+	struct watch_entry k, *w1, *w2;
+
+	/*
+	 * Without IN_MASK_CREATE, this returns the existing watch. It also
+	 * replaces the event mask of that watch, which is harmless, as it
+	 * is the same WATCH_MASK.
+	 */
+	int wd = inotify_add_watch(data->fd_inotify, interned, WATCH_MASK);
+	if (wd < 0) {
+		if (errno == ENOENT || errno == ENOTDIR)
+			return 0; /* deleted, or not a directory */
+		return error_errno(_("inotify_add_watch('%s') failed"),
+				   interned);
+	}
+
+	k.wd = wd;
+	hashmap_entry_init(&k.ent, memhash(&k.wd, sizeof(int)));
+	w1 = hashmap_get_entry(&data->watches, &k, ent, NULL);
+	if (!w1) {
+		/* the old watch went away in the meantime */
+		record_watch(wd, interned, data);
+		return 0;
+	}
+	if (w1->dir == interned)
+		return 0; /* already known under this path */
+
+	k.dir = w1->dir;
+	hashmap_entry_init(&k.ent, strhash(k.dir));
+	w2 = hashmap_remove_entry(&data->revwatches, &k, ent, &wd);
+	if (!w2)
+		BUG("no reverse watch for '%s'", w1->dir);
+
+	trace_printf_key(&trace_fsmonitor, "watch for '%s' is now '%s'",
+			 w1->dir, interned);
+	w1->dir = interned;
+	w2->dir = interned;
+	hashmap_entry_init(&w2->ent, strhash(w2->dir));
+	hashmap_add(&data->revwatches, &w2->ent);
+	return 0;
+}
+
+/*
+ * Register an inotify watch, add watch descriptor to path mapping
+ * and the reverse mapping.
+ */
+static int add_watch(const char *path, struct fsm_listen_data *data)
+{
+	const char *interned = strintern(path);
+
+	/* add the inotify watch, don't allow watches to be modified */
+	int wd = inotify_add_watch(data->fd_inotify, interned,
+				   WATCH_MASK | IN_MASK_CREATE);
+	if (wd < 0) {
+		if (errno == ENOENT || errno == ENOTDIR)
+			return 0; /* directory was deleted or is not a directory */
+		if (errno == EEXIST)
+			return update_watch_path(interned, data);
+		if (errno == ENOSPC)
+			return error(_("inotify watch limit reached; "
+				       "increase fs.inotify.max_user_watches"));
+		return error_errno(_("inotify_add_watch('%s') failed"), interned);
+	}
+
+	record_watch(wd, interned, data);
 	return 0;
 }
 
@@ -148,7 +218,7 @@ static void remove_watch(struct watch_entry *w, struct fsm_listen_data *data)
 
 	k2.dir = w->dir;
 	hashmap_entry_init(&k2.ent, strhash(k2.dir));
-	w2 = hashmap_remove_entry(&data->revwatches, &k2, ent, NULL);
+	w2 = hashmap_remove_entry(&data->revwatches, &k2, ent, &w->wd);
 	if (!w2)
 		BUG("double remove of reverse watch for '%s'", w->dir);
 
@@ -214,7 +284,7 @@ static void add_dir_rename(uint32_t cookie, const char *path,
 
 	/* add the pending rename to match against later */
 	CALLOC_ARRAY(re, 1);
-	re->dir = w->dir;
+	re->wd = w->wd;
 	re->cookie = w->cookie;
 	re->whence = time(NULL);
 	hashmap_entry_init(&re->ent, memhash(&re->cookie, sizeof(uint32_t)));
@@ -226,28 +296,33 @@ static void add_dir_rename(uint32_t cookie, const char *path,
  *
  * Once an IN_MOVED_TO event is received, lookup the rename tracking information
  * via the event cookie and use this information to update the watch.
+ *
+ * Returns -1 if the directory cannot be watched under its new path.
  */
-static void rename_dir(uint32_t cookie, const char *path,
-		       struct fsm_listen_data *data)
+static int rename_dir(uint32_t cookie, const char *path,
+		      struct fsm_listen_data *data)
 {
 	struct rename_entry rek, *re;
 	struct watch_entry k, *w;
+	int ret = 0;
 
 	/* lookup a pending rename to match */
 	rek.cookie = cookie;
 	hashmap_entry_init(&rek.ent, memhash(&rek.cookie, sizeof(uint32_t)));
 	re = hashmap_get_entry(&data->renames, &rek, ent, NULL);
 	if (re) {
-		k.dir = re->dir;
-		hashmap_entry_init(&k.ent, strhash(k.dir));
-		w = hashmap_get_entry(&data->revwatches, &k, ent, NULL);
+		k.wd = re->wd;
+		hashmap_entry_init(&k.ent, memhash(&k.wd, sizeof(int)));
+		w = hashmap_get_entry(&data->watches, &k, ent, NULL);
 		if (w) {
 			w->cookie = 0; /* rename handled */
 			remove_watch(w, data);
-			if (add_watch(path, data))
+			if (add_watch(path, data)) {
 				trace_printf_key(&trace_fsmonitor,
 						 "failed to add watch for renamed dir '%s'",
 						 path);
+				ret = -1;
+			}
 		} else {
 			/* Directory was moved out of watch tree */
 			trace_printf_key(&trace_fsmonitor,
@@ -259,7 +334,13 @@ static void rename_dir(uint32_t cookie, const char *path,
 		/* Directory was moved from outside the watch tree */
 		trace_printf_key(&trace_fsmonitor,
 				 "no matching cookie for rename to '%s'", path);
+		if (add_watch(path, data)) {
+			trace_printf_key(&trace_fsmonitor,
+					 "failed to add watch for '%s'", path);
+			ret = -1;
+		}
 	}
+	return ret;
 }
 
 /*
@@ -556,7 +637,10 @@ static int process_event(const char *path,
 
 		/* received IN_MOVE_TO, update watch to reflect new path */
 		if (em_rename_dir_to(event->mask)) {
-			rename_dir(event->cookie, path, state->listen_data);
+			if (rename_dir(event->cookie, path, state->listen_data)) {
+				state->listen_data->shutdown = SHUTDOWN_ERROR;
+				goto done;
+			}
 			if (register_inotify(path, state, *batch)) {
 				state->listen_data->shutdown = SHUTDOWN_ERROR;
 				goto done;
