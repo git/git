@@ -30,8 +30,8 @@ static const char * const revert_usage[] = {
 };
 
 static const char * const cherry_pick_usage[] = {
-	N_("git cherry-pick [--edit] [-n] [-m <parent-number>] [-s] [-x] [--ff]\n"
-	   "                [-S[<keyid>]] <commit>..."),
+	N_("git cherry-pick [--edit] [-n] [-m <parent-number>] [--keep-parents]\n"
+	   "                [-s] [-x] [--ff] [-S[<keyid>]] <commit>..."),
 	N_("git cherry-pick (--continue | --skip | --abort | --quit)"),
 	NULL
 };
@@ -152,6 +152,8 @@ static int run_sequencer(int argc, const char **argv, const char *prefix,
 		struct option cp_extra[] = {
 			OPT_BOOL('x', NULL, &opts->record_origin, N_("append commit name")),
 			OPT_BOOL(0, "ff", &opts->allow_ff, N_("allow fast-forward")),
+			OPT_BOOL(0, "keep-parents", &opts->keep_parents,
+				 N_("record non-mainline parents of a merge commit")),
 			OPT_BOOL(0, "allow-empty", &opts->allow_empty, N_("preserve initially empty commits")),
 			OPT_BOOL(0, "allow-empty-message", &opts->allow_empty_message, N_("allow commits with empty messages")),
 			OPT_BOOL(0, "keep-redundant-commits", &opts->keep_redundant_commits, N_("deprecated: use --empty=keep instead")),
@@ -209,6 +211,7 @@ static int run_sequencer(int argc, const char **argv, const char *prefix,
 				"--no-commit", opts->no_commit,
 				"--signoff", opts->signoff,
 				"--mainline", opts->mainline,
+				"--keep-parents", opts->keep_parents,
 				"--strategy", opts->strategy ? 1 : 0,
 				"--strategy-option", opts->xopts.nr ? 1 : 0,
 				"-x", opts->record_origin,
@@ -218,6 +221,15 @@ static int run_sequencer(int argc, const char **argv, const char *prefix,
 				"--keep-redundant-commits", opts->keep_redundant_commits,
 				"--empty", empty_opt != EMPTY_COMMIT_UNSPECIFIED,
 				NULL);
+	}
+
+	if (opts->keep_parents) {
+		if (opts->no_commit)
+			die(_("options '%s' and '%s' cannot be used together"),
+			    "--keep-parents", "--no-commit");
+		if (!opts->mainline)
+			die(_("'%s' requires '%s'"),
+			    "--keep-parents", "--mainline");
 	}
 
 	if (!opts->strategy && opts->default_strategy) {

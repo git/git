@@ -7,6 +7,7 @@
 #include "wt-status.h"
 
 struct commit;
+struct commit_list;
 struct index_state;
 struct repository;
 
@@ -61,6 +62,11 @@ struct replay_opts {
 	struct strvec trailer_args;
 
 	int mainline;
+	/*
+	 * When cherry-picking a merge commit, record its non-mainline
+	 * parents as additional parents of the new commit.
+	 */
+	int keep_parents;
 
 	char *gpg_sign;
 	enum commit_msg_cleanup_mode default_msg_cleanup;
@@ -196,6 +202,24 @@ int sequencer_remove_state(struct replay_opts *opts);
 #define TODO_LIST_ROOT_WITH_ONTO (1U << 6)
 #define TODO_LIST_REAPPLY_CHERRY_PICKS (1U << 7)
 #define TODO_LIST_WARN_SKIPPED_CHERRY_PICKS (1U << 8)
+/*
+ * Rebase only the first-parent history, replaying merges by applying their
+ * first-parent diff and preserving their other parents.
+ */
+#define TODO_LIST_FIRST_PARENT (1U << 9)
+
+/*
+ * Write the non-mainline parents of COMMIT to the per-worktree state file
+ * used to pass extra parents from the sequencer to the commit machinery.
+ */
+int sequencer_write_extra_parents(struct commit *commit, int mainline);
+/*
+ * Append any parents recorded in the extra-parents state file to PARENTS.
+ * Does nothing if the state file does not exist. Returns 0 on success, -1
+ * if the state file is corrupt or cannot be read.
+ */
+int sequencer_append_extra_parents(struct commit_list **parents);
+void sequencer_clear_extra_parents(void);
 
 int sequencer_make_script(struct repository *r, struct strbuf *out,
 			  struct strvec *argv, unsigned flags);

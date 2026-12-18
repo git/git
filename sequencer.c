@@ -72,6 +72,7 @@ static GIT_PATH_FUNC(git_path_todo_file, "sequencer/todo")
 static GIT_PATH_FUNC(git_path_opts_file, "sequencer/opts")
 static GIT_PATH_FUNC(git_path_head_file, "sequencer/head")
 static GIT_PATH_FUNC(git_path_abort_safety_file, "sequencer/abort-safety")
+static GIT_PATH_FUNC(git_path_extra_parents, "CHERRY_PICK_PARENTS")
 
 static GIT_PATH_FUNC(rebase_path, "rebase-merge")
 /*
@@ -433,10 +434,80 @@ void replay_opts_release(struct replay_opts *opts)
 	free(opts->ctx);
 }
 
+int sequencer_write_extra_parents(struct commit *commit, int mainline)
+{
+	struct commit_list *p;
+	struct strbuf buf = STRBUF_INIT;
+	int i;
+
+	for (p = commit->parents, i = 1; p; p = p->next, i++) {
+		if (i == mainline)
+			continue;
+		strbuf_add_oid_hex(&buf, &p->item->object.oid);
+		strbuf_addch(&buf, '\n');
+	}
+
+	if (buf.len)
+		write_file_buf(git_path_extra_parents(), buf.buf, buf.len);
+	else
+		sequencer_clear_extra_parents();
+
+	strbuf_release(&buf);
+	return 0;
+}
+
+int sequencer_append_extra_parents(struct commit_list **parents)
+{
+	FILE *fp;
+	struct strbuf line = STRBUF_INIT;
+	struct commit_list **tail;
+	int ret = 0;
+
+	fp = fopen(git_path_extra_parents(), "r");
+	if (!fp) {
+		if (errno == ENOENT)
+			return 0;
+		return error_errno(_("could not open '%s'"),
+				   git_path_extra_parents());
+	}
+
+	for (tail = parents; *tail; tail = &(*tail)->next)
+		; /* find the end of the parent list */
+
+	while (strbuf_getline_lf(&line, fp) != EOF) {
+		struct commit *parent;
+
+		if (!line.len)
+			continue;
+		parent = get_merge_parent(line.buf);
+		if (!parent) {
+			ret = error(_("corrupt extra parents file '%s': '%s'"),
+				    git_path_extra_parents(), line.buf);
+			break;
+		}
+		tail = commit_list_append(parent, tail);
+	}
+
+	if (ferror(fp)) {
+		ret = error_errno(_("could not read '%s'"),
+				  git_path_extra_parents());
+	}
+	fclose(fp);
+	strbuf_release(&line);
+	return ret;
+}
+
+void sequencer_clear_extra_parents(void)
+{
+	unlink(git_path_extra_parents());
+}
+
 int sequencer_remove_state(struct replay_opts *opts)
 {
 	struct strbuf buf = STRBUF_INIT;
 	int ret = 0;
+
+	sequencer_clear_extra_parents();
 
 	if (is_rebase_i(opts) &&
 	    strbuf_read_file(&buf, rebase_path_refs_to_delete(), 0) > 0) {
@@ -1604,6 +1675,12 @@ static int try_to_commit(struct repository *r,
 		commit_list_insert(current_head, &parents);
 	}
 
+	if (!(flags & AMEND_MSG) && opts->keep_parents &&
+	    sequencer_append_extra_parents(&parents)) {
+		res = -1;
+		goto out;
+	}
+
 	if (write_index_as_tree(&tree, r->index, r->index_file, 0, NULL)) {
 		res = error(_("git write-tree failed to write a tree"));
 		goto out;
@@ -1722,6 +1799,7 @@ static int try_to_commit(struct repository *r,
 		res = error("%s", err.buf);
 		goto out;
 	}
+	sequencer_clear_extra_parents();
 
 	run_commit_hook(0, r->index_file, NULL, "post-commit", NULL);
 	if (flags & AMEND_MSG)
@@ -2552,6 +2630,13 @@ static enum pick_result do_pick_commit(struct repository *r,
 			    REF_NO_DEREF, UPDATE_REFS_MSG_ON_ERR))
 		res = -1;
 
+	if (opts->keep_parents && !opts->no_commit &&
+	    (command == TODO_PICK || command == TODO_REWORD ||
+	     command == TODO_EDIT) &&
+		commit->parents && commit->parents->next &&
+		(res == 0 || res == 1))
+		sequencer_write_extra_parents(commit, opts->mainline);
+
 	if (res) {
 		error(command == TODO_REVERT
 		      ? _("could not revert %s... %s")
@@ -2564,12 +2649,14 @@ static enum pick_result do_pick_commit(struct repository *r,
 
 	allow = allow_empty(r, opts, commit);
 	if (allow < 0) {
+		sequencer_clear_extra_parents();
 		res = allow;
 		goto leave;
 	} else if (allow == 1) {
 		flags |= ALLOW_EMPTY;
 	} else if (allow == 2) {
 		drop_commit = 1;
+		sequencer_clear_extra_parents();
 		refs_delete_ref(get_main_ref_store(r), "", "CHERRY_PICK_HEAD",
 				NULL, REF_NO_DEREF);
 		unlink(git_path_merge_msg(r));
@@ -2758,10 +2845,12 @@ static int check_label_or_ref_arg(enum todo_command command, const char *arg)
 	return 0;
 }
 
-static int check_merge_commit_insn(enum todo_command command)
+static int check_merge_commit_insn(enum todo_command command, int keep_parents)
 {
 	switch(command) {
 	case TODO_PICK:
+		if (keep_parents)
+			return 0;
 		error(_("'%s' does not accept merge commits"),
 		      todo_command_info[command].str);
 		advise_if_enabled(ADVICE_REBASE_TODO_ERROR, _(
@@ -2774,6 +2863,8 @@ static int check_merge_commit_insn(enum todo_command command)
 		return -1;
 
 	case TODO_REWORD:
+		if (keep_parents)
+			return 0;
 		error(_("'%s' does not accept merge commits"),
 		      todo_command_info[command].str);
 		advise_if_enabled(ADVICE_REBASE_TODO_ERROR, _(
@@ -2787,6 +2878,8 @@ static int check_merge_commit_insn(enum todo_command command)
 		return -1;
 
 	case TODO_EDIT:
+		if (keep_parents)
+			return 0;
 		error(_("'%s' does not accept merge commits"),
 		      todo_command_info[command].str);
 		advise_if_enabled(ADVICE_REBASE_TODO_ERROR, _(
@@ -2917,7 +3010,8 @@ static int parse_insn_line(struct repository *r, struct replay_opts *opts,
 		return -1;
 	if (is_rebase_i(opts) &&
 	    item->commit->parents && item->commit->parents->next)
-		return check_merge_commit_insn(item->command);
+		return check_merge_commit_insn(item->command,
+					       opts->keep_parents && opts->mainline);
 	return 0;
 }
 
@@ -3064,6 +3158,8 @@ void sequencer_post_commit_cleanup(struct repository *r, int verbose)
 	struct replay_opts opts = REPLAY_OPTS_INIT;
 	int need_cleanup = 0;
 
+	sequencer_clear_extra_parents();
+
 	if (refs_ref_exists(get_main_ref_store(r), "CHERRY_PICK_HEAD")) {
 		if (!refs_delete_ref(get_main_ref_store(r), "",
 				     "CHERRY_PICK_HEAD", NULL, REF_NO_DEREF) &&
@@ -3205,6 +3301,8 @@ static int populate_opts_cb(const char *key, const char *value,
 		opts->allow_ff = git_config_bool_or_int(key, value, ctx->kvi, &error_flag);
 	else if (!strcmp(key, "options.mainline"))
 		opts->mainline = git_config_int(key, value, ctx->kvi);
+	else if (!strcmp(key, "options.keep-parents"))
+		opts->keep_parents = git_config_bool_or_int(key, value, ctx->kvi, &error_flag);
 	else if (!strcmp(key, "options.strategy"))
 		git_config_string_dup(&opts->strategy, key, value);
 	else if (!strcmp(key, "options.gpg-sign"))
@@ -3601,6 +3699,7 @@ static int rollback_single_pick(struct repository *r)
 		return error(_("cannot resolve HEAD"));
 	if (is_null_oid(&head_oid))
 		return error(_("cannot abort from a branch yet to be born"));
+	sequencer_clear_extra_parents();
 	return reset_merge(&head_oid);
 }
 
@@ -3610,6 +3709,7 @@ static int skip_single_pick(void)
 
 	if (refs_read_ref_full(get_main_ref_store(the_repository), "HEAD", 0, &head, NULL))
 		return error(_("cannot resolve HEAD"));
+	sequencer_clear_extra_parents();
 	return reset_merge(&head);
 }
 
@@ -3808,6 +3908,9 @@ static int save_opts(struct replay_opts *opts)
 					"options.mainline", NULL, buf.buf);
 		strbuf_release(&buf);
 	}
+	if (opts->keep_parents)
+		res |= repo_config_set_in_file_gently(the_repository, opts_file,
+					"options.keep-parents", NULL, "true");
 	if (opts->strategy)
 		res |= repo_config_set_in_file_gently(the_repository, opts_file,
 					"options.strategy", NULL, opts->strategy);
@@ -5180,6 +5283,7 @@ static int pick_commits(struct repository *r,
 	unlink(rebase_path_amend());
 	unlink(rebase_path_patch());
 	unlink(git_path_merge_labels(r));
+	sequencer_clear_extra_parents();
 	refs_delete_ref(get_main_ref_store(r), "", "AUTO_MERGE", NULL,
 			REF_NO_DEREF);
 	refs_delete_ref(get_main_ref_store(r), "", "REBASE_HEAD", NULL,
@@ -5581,6 +5685,7 @@ static int commit_staged_changes(struct repository *r,
 			ret = error(_("could not remove CHERRY_PICK_HEAD"));
 			goto out;
 		}
+		sequencer_clear_extra_parents();
 
 		if (unlink(git_path_merge_msg(r)) && errno != ENOENT) {
 			ret = error_errno(_("could not remove '%s'"),
@@ -5602,6 +5707,7 @@ static int commit_staged_changes(struct repository *r,
 
 	unlink(rebase_path_amend());
 	unlink(git_path_merge_head(r));
+	sequencer_clear_extra_parents();
 	refs_delete_ref(get_main_ref_store(r), "", "AUTO_MERGE",
 			NULL, REF_NO_DEREF);
 	if (final_fixup) {

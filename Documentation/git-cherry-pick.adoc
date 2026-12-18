@@ -8,8 +8,8 @@ git-cherry-pick - Apply the changes introduced by some existing commits
 SYNOPSIS
 --------
 [verse]
-'git cherry-pick' [--edit] [-n] [-m <parent-number>] [-s] [-x] [--ff]
-		  [-S[<keyid>]] <commit>...
+'git cherry-pick' [--edit] [-n] [-m <parent-number>] [--keep-parents]
+		  [-s] [-x] [--ff] [-S[<keyid>]] <commit>...
 'git cherry-pick' (--continue | --skip | --abort | --quit)
 
 DESCRIPTION
@@ -88,6 +88,11 @@ OPTIONS
 	option specifies the parent number (starting from 1) of
 	the mainline and allows cherry-pick to replay the change
 	relative to the specified parent.
+
+--keep-parents::
+	When cherry-picking a merge commit, record its parents other than
+	the mainline parent as additional parents of the new commit. This
+	option requires `--mainline` and cannot be used with `--no-commit`.
 
 -n::
 --no-commit::
