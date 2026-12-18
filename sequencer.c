@@ -211,6 +211,7 @@ static GIT_PATH_FUNC(rebase_path_reschedule_failed_exec, "rebase-merge/reschedul
 static GIT_PATH_FUNC(rebase_path_no_reschedule_failed_exec, "rebase-merge/no-reschedule-failed-exec")
 static GIT_PATH_FUNC(rebase_path_drop_redundant_commits, "rebase-merge/drop_redundant_commits")
 static GIT_PATH_FUNC(rebase_path_keep_redundant_commits, "rebase-merge/keep_redundant_commits")
+static GIT_PATH_FUNC(rebase_path_first_parent, "rebase-merge/first-parent")
 static GIT_PATH_FUNC(rebase_path_trailer, "rebase-merge/trailer")
 
 /*
@@ -3447,6 +3448,12 @@ static int read_populate_opts(struct replay_opts *opts)
 		if (file_exists(rebase_path_keep_redundant_commits()))
 			opts->keep_redundant_commits = 1;
 
+		if (file_exists(rebase_path_first_parent())) {
+			opts->keep_parents = 1;
+			if (!opts->mainline)
+				opts->mainline = 1;
+		}
+
 		read_strategy_opts(opts, &buf);
 
 		if (read_trailers(opts, &buf)) {
@@ -3546,6 +3553,8 @@ int write_basic_state(struct replay_opts *opts, const char *head_name,
 		write_file(rebase_path_drop_redundant_commits(), "%s", "");
 	if (opts->keep_redundant_commits)
 		write_file(rebase_path_keep_redundant_commits(), "%s", "");
+	if (opts->keep_parents)
+		write_file(rebase_path_first_parent(), "%s", "");
 	if (opts->committer_date_is_author_date)
 		write_file(rebase_path_cdate_is_adate(), "%s", "");
 	if (opts->ignore_date)
@@ -6446,13 +6455,16 @@ int sequencer_make_script(struct repository *r, struct strbuf *out,
 	int keep_empty = flags & TODO_LIST_KEEP_EMPTY;
 	const char *insn = flags & TODO_LIST_ABBREVIATE_CMDS ? "p" : "pick";
 	int rebase_merges = flags & TODO_LIST_REBASE_MERGES;
+	int first_parent = flags & TODO_LIST_FIRST_PARENT;
 	int reapply_cherry_picks = flags & TODO_LIST_REAPPLY_CHERRY_PICKS;
 	int skipped_commit = 0;
 	int ret = 0;
 
 	repo_init_revisions(r, &revs, NULL);
 	revs.verbose_header = 1;
-	if (!rebase_merges)
+	if (first_parent)
+		revs.first_parent_only = 1;
+	else if (!rebase_merges)
 		revs.max_parents = 1;
 	revs.cherry_mark = !reapply_cherry_picks;
 	revs.limited = 1;

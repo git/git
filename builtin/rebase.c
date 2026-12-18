@@ -118,6 +118,7 @@ struct rebase_options {
 	int allow_rerere_autoupdate;
 	int keep_empty;
 	int autosquash;
+	int first_parent;
 	char *gpg_sign_opt;
 	int autostash;
 	int committer_date_is_author_date;
@@ -185,6 +186,9 @@ static struct replay_opts get_replay_opts(const struct rebase_options *opts)
 	strvec_pushv(&replay.trailer_args, opts->trailer_args.v);
 
 	replay.allow_ff = !(opts->flags & REBASE_FORCE);
+	replay.keep_parents = opts->first_parent;
+	if (opts->first_parent)
+		replay.mainline = 1;
 	if (opts->allow_rerere_autoupdate)
 		replay.allow_rerere_auto = opts->allow_rerere_autoupdate;
 	replay.allow_empty = 1;
@@ -351,6 +355,7 @@ static int run_sequencer_rebase(struct rebase_options *opts)
 	flags |= opts->keep_empty ? TODO_LIST_KEEP_EMPTY : 0;
 	flags |= abbreviate_commands ? TODO_LIST_ABBREVIATE_CMDS : 0;
 	flags |= opts->rebase_merges ? TODO_LIST_REBASE_MERGES : 0;
+	flags |= opts->first_parent ? TODO_LIST_FIRST_PARENT : 0;
 	flags |= opts->rebase_cousins > 0 ? TODO_LIST_REBASE_COUSINS : 0;
 	flags |= opts->root_with_onto ? TODO_LIST_ROOT_WITH_ONTO : 0;
 	flags |= opts->reapply_cherry_picks ? TODO_LIST_REAPPLY_CHERRY_PICKS : 0;
@@ -507,6 +512,9 @@ static int read_basic_state(struct rebase_options *opts)
 		opts->gpg_sign_opt = xstrdup(buf.buf);
 	}
 
+	if (file_exists(state_dir_path("first-parent", opts)))
+		opts->first_parent = 1;
+
 	strbuf_release(&buf);
 
 	return 0;
@@ -534,6 +542,8 @@ static int rebase_write_basic_state(struct rebase_options *opts)
 			   opts->gpg_sign_opt);
 	if (opts->signoff)
 		write_file(state_dir_path("signoff", opts), "--signoff");
+	if (opts->first_parent)
+		write_file(state_dir_path("first-parent", opts), "%s", "");
 
 	return 0;
 }
@@ -1239,6 +1249,8 @@ int cmd_rebase(int argc,
 		OPT_CALLBACK_F('r', "rebase-merges", &options, N_("mode"),
 			N_("try to rebase merges instead of skipping them"),
 			PARSE_OPT_OPTARG, parse_opt_rebase_merges),
+		OPT_BOOL(0, "first-parent", &options.first_parent,
+			 N_("rebase only the first-parent history")),
 		OPT_BOOL(0, "fork-point", &options.fork_point,
 			 N_("use 'merge-base --fork-point' to refine upstream")),
 		OPT_STRING('s', "strategy", &strategy_opt,
@@ -1449,6 +1461,8 @@ int cmd_rebase(int argc,
 		goto cleanup;
 	}
 	case ACTION_EDIT_TODO:
+		if (file_exists(state_dir_path("first-parent", &options)))
+			options.first_parent = 1;
 		options.dont_finish_rebase = 1;
 		goto run_rebase;
 	case ACTION_SHOW_CURRENT_PATCH:
@@ -1515,6 +1529,9 @@ int cmd_rebase(int argc,
 
 	if (options.empty != EMPTY_UNSPECIFIED)
 		imply_merge(&options, "--empty");
+
+	if (options.first_parent)
+		imply_merge(&options, "--first-parent");
 
 	if (options.reapply_cherry_picks < 0)
 		/*
@@ -1605,6 +1622,10 @@ int cmd_rebase(int argc,
 		imply_merge(&options, "--rebase-merges");
 	options.rebase_merges = (options.rebase_merges >= 0) ? options.rebase_merges :
 				((options.config_rebase_merges >= 0) ? options.config_rebase_merges : 0);
+
+	if (options.first_parent && options.rebase_merges)
+		die(_("options '%s' and '%s' cannot be used together"),
+		    "--first-parent", "--rebase-merges");
 
 	if (options.autosquash == 1) {
 		imply_merge(&options, "--autosquash");

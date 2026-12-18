@@ -543,6 +543,12 @@ explicit `exec git merge -s <strategy> [...]` commands.
 See also <<REBASING_MERGES,REBASING MERGES>> and
 <<INCOMPATIBLE_OPTIONS,INCOMPATIBLE OPTIONS>> below.
 
+--first-parent::
+	Rebase only commits reachable by following the first parent of each
+	commit. Merge commits are replayed relative to their first parent, and
+	their other parents are recorded in the rewritten merge commit. This
+	option is incompatible with `--rebase-merges`.
+
 -x <cmd>::
 --exec <cmd>::
 	Append "exec <cmd>" after each line creating a commit in the
