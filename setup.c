@@ -2810,6 +2810,7 @@ struct default_format_config {
 	char *ref_storage_payload;
 	enum object_storage_format object_storage_format;
 	char *object_storage_payload;
+	bool experimental;
 };
 
 static int read_default_format_config(const char *key, const char *value,
@@ -2857,14 +2858,8 @@ static int read_default_format_config(const char *key, const char *value,
 		goto out;
 	}
 
-	/*
-	 * Enable the reftable format when "features.experimental" is enabled.
-	 * "init.defaultRefStorageFormat" takes precedence over this setting.
-	 */
-	if (!strcmp(key, "feature.experimental") &&
-	    cfg->ref_storage_format == REF_STORAGE_FORMAT_UNKNOWN &&
-	    git_config_bool(key, value)) {
-		cfg->ref_storage_format = REF_STORAGE_FORMAT_REFTABLE;
+	if (!strcmp(key, "feature.experimental")) {
+		cfg->experimental = git_config_bool(key, value);
 		ret = 0;
 		goto out;
 	}
@@ -2896,6 +2891,24 @@ static void repository_format_configure(struct repository_format *repo_fmt,
 	const char *env;
 
 	config_with_options(read_default_format_config, &cfg, NULL, NULL, &opts);
+
+	/*
+	 * Apply the defaults of "feature.experimental" only after all config
+	 * has been read, so that the last value of "feature.experimental"
+	 * wins. When enabled, it changes these defaults:
+	 *
+	 *   - The reftable format is used for new repositories, unless
+	 *     "init.defaultRefStorageFormat" is set.
+	 *
+	 *   - The SHA-256 object format is used for new repositories, unless
+	 *     "init.defaultObjectFormat" is set.
+	 */
+	if (cfg.experimental) {
+		if (cfg.ref_storage_format == REF_STORAGE_FORMAT_UNKNOWN)
+			cfg.ref_storage_format = REF_STORAGE_FORMAT_REFTABLE;
+		if (cfg.hash == GIT_HASH_UNKNOWN)
+			cfg.hash = GIT_HASH_SHA256;
+	}
 
 	/*
 	 * If the user specified a hash algorithm on the command line, then use
