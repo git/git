@@ -110,11 +110,19 @@ PATTERN FORMAT
    they are specified at the root of the working tree, i.e. a leading "/"
    in such patterns anchors the match at the root of the repository.
 
- - An asterisk "`*`" matches anything except a slash.
-   The character "`?`" matches any one character except "`/`".
-   The range notation, e.g. `[a-zA-Z]`, can be used to match
-   one of the characters in a range. See fnmatch(3) and the
-   FNM_PATHNAME flag for a more detailed description.
+ - An asterisk "`*`" matches any string (including the empty string),
+   and a question mark "`?`" matches any single character, but these
+   wildcard characters do not match a slash "`/`".
+
+ - A pair of brackets that enclose characters matches any single
+   character from the listed characters, other than a slash "`/`".  A
+   range notation inside them, e.g., "`[a-zA-Z]`", behaves as if all
+   the characters in the range were listed there instead, and a
+   leading "`!`" or "`^`" negates the match (still excluding "`/`").
+   Note that even a range that apparently includes a slash, like
+   "`[.-0]`" or "`[/]`", does not match a slash "`/`".  Wildcard
+   characters "`*`" and "`?`" lose their special meaning inside a pair
+   of brackets, e.g., "`[*]`" matches an asterisk and nothing else.
 
  - A backslash ("`\`") can be used to escape any character. E.g., "`\*`"
    matches a literal asterisk (and "`\a`" matches "`a`", even though
