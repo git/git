@@ -288,9 +288,11 @@ endif::git-pull[]
 
 `-j <n>`::
 `--jobs=<n>`::
+`--no-jobs`::
 	Parallelize all forms of fetching up to _<n>_ jobs at a time.
 +
 A value of 0 will use some reasonable default.
+`--no-jobs` is the same as `--jobs=1`.
 +
 If the `--multiple` option was specified, the different remotes will be fetched
 in parallel. If multiple submodules are fetched, they will be fetched in

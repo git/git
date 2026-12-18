@@ -3137,8 +3137,7 @@ static int module_update(int argc, const char **argv, const char *prefix,
 		OPT_INTEGER(0, "depth", &opt.depth,
 			   N_("create a shallow clone truncated to the "
 			      "specified number of revisions")),
-		OPT_INTEGER('j', "jobs", &opt.max_jobs,
-			    N_("parallel jobs")),
+		OPT__JOBS('j', &opt.max_jobs, N_("parallel jobs")),
 		OPT_BOOL(0, "recommend-shallow", &opt.recommend_shallow,
 			    N_("whether the initial clone should follow the shallow recommendation")),
 		OPT__QUIET(&opt.quiet, N_("don't print cloning progress")),
@@ -3167,8 +3166,6 @@ static int module_update(int argc, const char **argv, const char *prefix,
 	argc = parse_options(argc, argv, prefix, module_update_options,
 			     git_submodule_helper_usage, 0);
 
-	if (opt.max_jobs < 0)
-		die(_("'%s' cannot be negative"), "--jobs");
 	if (!opt.max_jobs)
 		opt.max_jobs = online_cpus();
 
