@@ -48,7 +48,8 @@
 	if not set already. This allows for setting both this option
 	and `fetch.prune` to maintain a 1=1 mapping to upstream
 	refs. See also `remote.<name>.pruneTags` and the PRUNING
-	section of linkgit:git-fetch[1].
+	section of linkgit:git-fetch[1]. Tags that changed on the
+	remote are not updated unless `--force` is given.
 
 `fetch.all`::
 	If true, fetch will attempt to update all available remotes.
