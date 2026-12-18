@@ -535,6 +535,22 @@ static int oneway_diff(const struct cache_entry * const *src,
 	if (!idx && !tree)
 		BUG("oneway_diff with neither idx nor tree");
 
+	/*
+	 * Unpack-trees can pair a file in the tree with a sparse directory
+	 * in the index. Diff the two paths separately so each gets its own
+	 * pathspec check and the directory is shown as individual additions.
+	 *
+	 * Note that in the reverse case (dir in tree), unpack_trees() already
+	 * handles the conflict via df_conflict_entry.
+	 */
+	if (idx && tree && S_ISSPARSEDIR(idx->ce_mode) &&
+	    !S_ISSPARSEDIR(tree->ce_mode)) {
+		const struct cache_entry *deleted[] = { NULL, tree };
+		if (oneway_diff(deleted, o))
+			return -1;
+		tree = NULL;
+	}
+
 	if (revs->diffopt.prefix &&
 	    strncmp((idx ? idx : tree)->name, revs->diffopt.prefix,
 		    revs->diffopt.prefix_length))
