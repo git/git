@@ -22,6 +22,7 @@
 #include "pack-revindex.h"
 #include "object-file.h"
 #include "odb.h"
+#include "odb/source-packed.h"
 #include "odb/streaming.h"
 #include "oid-array.h"
 #include "oidset.h"
@@ -1605,6 +1606,25 @@ static void rename_tmp_packfile(const char **final_name,
 	}
 }
 
+/*
+ * Queued object checks may have to read objects that are contained in the
+ * packfile we are processing. That packfile is not necessarily accessible via
+ * the object database, so we make its objects available via a standalone
+ * source that we pass to the fsck machinery.
+ */
+static void setup_packfile_for_queued_checks(const char *idx_path)
+{
+	struct odb_source_packed *packed;
+
+	if (!do_fsck_object || !startup_info->have_repository)
+		return;
+
+	packed = odb_source_packed_new(the_repository->objects, "", false);
+	packed->initialized = true;
+	packfile_store_load_pack(packed, idx_path, 0);
+	fsck_options.queued_checks_source = &packed->base;
+}
+
 static void final(const char *final_pack_name, const char *curr_pack_name,
 		  const char *final_index_name, const char *curr_index_name,
 		  const char *final_rev_index_name, const char *curr_rev_index_name,
@@ -1639,11 +1659,7 @@ static void final(const char *final_pack_name, const char *curr_pack_name,
 	rename_tmp_packfile(&final_index_name, curr_index_name, &index_name,
 			    hash, "idx", 1);
 
-	if (do_fsck_object && startup_info->have_repository) {
-		struct odb_source_files *files =
-			odb_source_files_downcast(the_repository->objects->source);
-		packfile_store_load_pack(files->dirs->packed, final_index_name, 0);
-	}
+	setup_packfile_for_queued_checks(final_index_name);
 
 	if (!from_stdin) {
 		printf("%s\n", hash_to_hex(hash));
@@ -2101,14 +2117,16 @@ int cmd_index_pack(int argc,
 						pack_hash, opts.flags);
 	free(idx_objects);
 
-	if (!verify)
+	if (!verify) {
 		final(pack_name, curr_pack,
 		      index_name, curr_index,
 		      rev_index_name, curr_rev_index,
 		      keep_msg, promisor_msg,
 		      pack_hash);
-	else
+	} else {
 		close(input_fd);
+		setup_packfile_for_queued_checks(index_name);
+	}
 
 	if (do_fsck_object) {
 		/*
@@ -2126,6 +2144,11 @@ int cmd_index_pack(int argc,
 
 		if (fsck_finish(&fsck_options))
 			die(_("fsck error in pack objects"));
+
+		if (fsck_options.queued_checks_source) {
+			odb_source_free(fsck_options.queued_checks_source);
+			fsck_options.queued_checks_source = NULL;
+		}
 	}
 
 	free(opts.anomaly);
