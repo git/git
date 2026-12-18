@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Git\n"
 "Report-Msgid-Bugs-To: Git Mailing List <git@vger.kernel.org>\n"
-"POT-Creation-Date: 2026-09-27 15:58+0800\n"
-"PO-Revision-Date: 2026-09-21 14:57+0700\n"
+"POT-Creation-Date: 2026-12-18 05:56+0700\n"
+"PO-Revision-Date: 2026-12-18 04:59+0700\n"
 "Last-Translator: Bagas Sanjaya <bagasdotme@gmail.com>\n"
 "Language-Team: Indonesian\n"
 "Language: id\n"
@@ -678,7 +678,7 @@ msgstr ""
 "> - pergi ke berkas berikutnya, gulung ke bawah\n"
 "< - pergi ke berkas sebelumnya, gulung ke atas\n"
 "? - lihat bantuan\n"
-"RANGKUMAN BINGKAH - Bingkah: %d, GUNAKAN: %d, LEWATI: %d\n"
+"HUNKS SUMMARY - Bingkah: %d, GUNAKAN: %d, LEWATI: %d\n"
 
 #: add-patch.c
 msgid "'git apply' failed"
@@ -808,10 +808,10 @@ msgstr "Revisi tidak merujuk pada sebuah komit"
 #, c-format
 msgid ""
 "\n"
-"Disable this message with \"git config set advice.%s false\""
+"Disable this message with \"git config set --global advice.%s false\""
 msgstr ""
 "\n"
-"Nonaktifkan pesan ini dengan \"git config set advice.%s false\""
+"Nonaktifkan pesan ini dengan \"git config set --global advice.%s false\""
 
 #: advice.c
 #, c-format
@@ -1141,6 +1141,26 @@ msgstr "kepala git diff kekurangan informasi nama berkas (baris %d)"
 
 #: apply.c
 #, c-format
+msgid "git diff header has \"---\" before \"new file mode\" at %s:%d"
+msgstr "kepala git diff punya \"---\" sebelum \"new file mode\" pada %s:%d"
+
+#: apply.c
+#, c-format
+msgid "git diff header has \"---\" before \"new file mode\" (line %d)"
+msgstr "kepala git diff punya \"---\" sebelum \"new file mode\" (baris %d)"
+
+#: apply.c
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" at %s:%d"
+msgstr "kepala git diff punya \"+++\" sebelum \"deleted file mode\" pada %s:%d"
+
+#: apply.c
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" (line %d)"
+msgstr "kepala git diff punya \"+++\" sebelum \"deleted file mode\" (baris %d)"
+
+#: apply.c
+#, c-format
 msgid "recount: unexpected line: %.*s"
 msgstr "recount: baris tidak diharapkan: %.*s"
 
@@ -1148,6 +1168,11 @@ msgstr "recount: baris tidak diharapkan: %.*s"
 #, c-format
 msgid "patch fragment without header at %s:%d: %.*s"
 msgstr "pecahan tambalan tanpa kepala pada %s:%d: %.*s"
+
+#: apply.c
+#, c-format
+msgid "corrupt patch: empty \"diff --git\" header at %s:%d"
+msgstr "tambalan rusak: kepala \"diff --git\" kosong pada %s:%d"
 
 #: apply.c
 msgid "new file depends on old contents"
@@ -1727,8 +1752,10 @@ msgstr "jalur bukan UTF-8 valid: %s"
 
 #: archive-zip.c
 #, c-format
-msgid "path too long (%d chars, SHA1: %s): %s"
-msgstr "jalur terlalu panjang (%d karakter, SHA1: %s): %s"
+msgid "path too long (%d char, SHA1: %s): %s"
+msgid_plural "path too long (%d chars, SHA1: %s): %s"
+msgstr[0] "jalur terlalu panjang (%d karakter, SHA1: %s): %s"
+msgstr[1] "jalur terlalu panjang (%d karakter, SHA1: %s): %s"
 
 #: archive-zip.c
 #, c-format
@@ -1784,16 +1811,6 @@ msgstr "bukan objek pohon: %s"
 #, c-format
 msgid "failed to unpack tree object %s"
 msgstr "gagal membuka objek pohon %s"
-
-#: archive.c
-#, c-format
-msgid "File not found: %s"
-msgstr "Berkas tidak ditemukan: %s"
-
-#: archive.c
-#, c-format
-msgid "Not a regular file: %s"
-msgstr "Bukan berkas reguler: %s"
 
 #: archive.c
 #, c-format
@@ -1891,9 +1908,9 @@ msgid "Unexpected option --remote"
 msgstr "Opsi --remote tak diharapkan"
 
 #: archive.c builtin/add.c builtin/checkout.c builtin/clone.c builtin/commit.c
-#: builtin/fast-export.c builtin/index-pack.c builtin/log.c builtin/reset.c
-#: builtin/rm.c builtin/stash.c builtin/worktree.c fetch-pack.c http-fetch.c
-#: revision.c
+#: builtin/fast-export.c builtin/index-pack.c builtin/log.c builtin/rerere.c
+#: builtin/reset.c builtin/rm.c builtin/stash.c builtin/worktree.c fetch-pack.c
+#: http-fetch.c revision.c
 #, c-format
 msgid "the option '%s' requires '%s'"
 msgstr "opsi `%s' butuh '%s'"
@@ -1901,6 +1918,16 @@ msgstr "opsi `%s' butuh '%s'"
 #: archive.c
 msgid "Unexpected option --output"
 msgstr "Opsi --output tak diharapkan"
+
+#: archive.c
+#, c-format
+msgid "File not found: %s"
+msgstr "Berkas tidak ditemukan: %s"
+
+#: archive.c
+#, c-format
+msgid "Not a regular file: %s"
+msgstr "Bukan berkas reguler: %s"
 
 #: archive.c t/unit-tests/unit-test.c
 #, c-format
@@ -2528,7 +2555,7 @@ msgid "cannot lstat: '%s'"
 msgstr "tidak dapat men-lstat: '%s'"
 
 #: builtin/add.c builtin/checkout.c builtin/commit.c builtin/reset.c
-#: builtin/stash.c
+#: builtin/stash.c builtin/submodule--helper.c
 #, c-format
 msgid "'%s' cannot be negative"
 msgstr "'%s' tidak boleh negatif"
@@ -2570,9 +2597,10 @@ msgstr "gagal menulis berkas indeks baru"
 msgid "bad action '%s' for '%s'"
 msgstr "tindakan jelek '%s' untuk '%s'"
 
-#: builtin/am.c builtin/blame.c builtin/fetch.c builtin/pack-objects.c
-#: builtin/pull.c builtin/revert.c diff-merges.c diff.c environment.c
-#: gpg-interface.c ls-refs.c parallel-checkout.c sequencer.c setup.c
+#: builtin/am.c builtin/blame.c builtin/fetch.c builtin/log.c
+#: builtin/pack-objects.c builtin/pull.c builtin/revert.c diff-merges.c diff.c
+#: environment.c gpg-interface.c ls-refs.c parallel-checkout.c sequencer.c
+#: setup.c
 #, c-format
 msgid "invalid value for '%s': '%s'"
 msgstr "nilai tidak valid untuk '%s': '%s'"
@@ -2698,7 +2726,7 @@ msgstr "baris pengarang hilang dalam komit %s"
 msgid "invalid ident line: %.*s"
 msgstr "baris identitas tidak valid: %.*s"
 
-#: builtin/am.c builtin/checkout.c builtin/clone.c commit-graph.c
+#: builtin/am.c builtin/checkout.c builtin/clone.c commit-graph.c tree-verify.c
 #, c-format
 msgid "unable to parse commit %s"
 msgstr "tidak dapat menguraikan komit %s"
@@ -2979,8 +3007,9 @@ msgstr "berbohong soal tanggal pengkomit"
 msgid "use current timestamp for author date"
 msgstr "gunakan stempel waktu saat ini untuk tanggal pengarang"
 
-#: builtin/am.c builtin/commit-tree.c builtin/commit.c builtin/merge.c
-#: builtin/pull.c builtin/rebase.c builtin/revert.c builtin/tag.c
+#: builtin/am.c builtin/commit-tree.c builtin/commit.c builtin/history.c
+#: builtin/merge.c builtin/pull.c builtin/rebase.c builtin/revert.c
+#: builtin/tag.c
 msgid "key-id"
 msgstr "key-id"
 
@@ -3093,8 +3122,8 @@ msgstr "Batasi objek yang hilang ke sparse-checkout saat ini"
 msgid "Include blobs from boundary commits in the backfill"
 msgstr "Sertakan blob dari komit perbatasan di dalam pelengkapan"
 
-#: builtin/backfill.c builtin/diff-pairs.c builtin/log.c builtin/replay.c
-#: builtin/shortlog.c bundle.c
+#: builtin/backfill.c builtin/diff-pairs.c builtin/history.c builtin/log.c
+#: builtin/replay.c builtin/shortlog.c bundle.c
 #, c-format
 msgid "unrecognized argument: %s"
 msgstr "argumen tidak dikenal: %s"
@@ -3475,6 +3504,11 @@ msgstr "mengharapkan warna: %s"
 msgid "must end with a color"
 msgstr "harus berakhir dengan warna"
 
+#: builtin/blame.c config.c remote.c
+#, c-format
+msgid "missing value for '%s'"
+msgstr "nilai hilang untuk '%s'"
+
 #: builtin/blame.c diff.c merge-ort.c transport.c
 #, c-format
 msgid "unknown value for config '%s': %s"
@@ -3487,6 +3521,16 @@ msgid ""
 msgstr ""
 "opsi diff-algorithm terima \"myers\", \"minimal\", \"patience\" dan "
 "\"histogram\""
+
+#: builtin/blame.c
+#, c-format
+msgid "ignoring overly large ignore-revs blob '%s'"
+msgstr "mengabaikan blob ignore-revs '%s' yang terlalu besar"
+
+#: builtin/blame.c
+#, c-format
+msgid "ignoring overly large ignore-revs file '%s'"
+msgstr "mengabaikan berkas ignore-revs '%s' yang terlalu besar"
 
 #: builtin/blame.c
 #, c-format
@@ -3668,7 +3712,7 @@ msgstr "git branch [<opsi>] [-l] [<pola>...]"
 
 #: builtin/branch.c
 msgid "git branch [<options>] [-r] (-d | -D) <branch-name>..."
-msgstr "git branch [<opsi> [-r] (-d | -D) <nama-cabang>...]"
+msgstr "git branch [<opsi>] [-r] (-d | -D) <nama-cabang>..."
 
 #: builtin/branch.c
 msgid "git branch [<options>] (-m | -M) [<old-branch>] <new-branch>"
@@ -4434,7 +4478,7 @@ msgstr ""
 "git cat-file (--batch | --batch-check | --batch-command) [--batch-all-"
 "objects]\n"
 "             [--buffer] [--follow-symlinks] [--unordered]\n"
-"             [--textconv | --filters] [-z]"
+"             [--textconv | --filters] [-Z]"
 
 #: builtin/cat-file.c
 msgid "Check object existence or emit object contents"
@@ -4587,8 +4631,8 @@ msgid ""
 "git check-attr [--source <tree-ish>] [-a | --all | <attr>...] [--] "
 "<pathname>..."
 msgstr ""
-"git check-attr [source <mirip-pohon> [-a | --all | <atribut>...] [--] <nama "
-"jalur>..."
+"git check-attr [--source <mirip-pohon> [-a | --all | <atribut>...] [--] "
+"<nama jalur>..."
 
 #: builtin/check-attr.c
 msgid ""
@@ -4879,7 +4923,9 @@ msgstr "Ganti ke cabang '%s'\n"
 #: builtin/checkout.c
 #, c-format
 msgid " ... and %d more.\n"
-msgstr "... dan %d lainnya.\n"
+msgid_plural " ... and %d more.\n"
+msgstr[0] "... dan %d lagi.\n"
+msgstr[1] "... dan %d lagi.\n"
 
 #: builtin/checkout.c
 #, c-format
@@ -4998,7 +5044,9 @@ msgstr "hanya satu referensi yang diharapkan"
 #: builtin/checkout.c
 #, c-format
 msgid "only one reference expected, %d given."
-msgstr "hanya satu referensi yang diharapkan, %d diberikan"
+msgid_plural "only one reference expected, %d given."
+msgstr[0] "hanya satu referensi yang diharapkan, %d diberikan."
+msgstr[1] "hanya satu referensi yang diharapkan, %d diberikan."
 
 #: builtin/checkout.c builtin/worktree.c
 #, c-format
@@ -5678,8 +5726,12 @@ msgid "separate git dir from working tree"
 msgstr "pisahkan direktori git dari pohon kerja"
 
 #: builtin/clone.c builtin/init-db.c builtin/submodule--helper.c
-msgid "specify the reference format to use"
-msgstr "sebutkan format referensi untuk digunakan"
+msgid "specify the reference storage format to use"
+msgstr "rincikan format penyimpanan referensi untuk digunakan"
+
+#: builtin/clone.c builtin/init-db.c builtin/submodule--helper.c
+msgid "specify the object storage format to use"
+msgstr "rincikan format penyimpanan objek yang digunakan"
 
 #: builtin/clone.c
 msgid "key=value"
@@ -5730,13 +5782,17 @@ msgstr "Terlalu banyak argumen."
 
 #: builtin/clone.c scalar.c
 msgid "You must specify a repository to clone."
-msgstr "Anda harus sebutkan repositori untuk diklon."
+msgstr "Anda harus merincikan repositori untuk diklon."
 
-#: builtin/clone.c builtin/init-db.c builtin/refs.c builtin/submodule--helper.c
-#: setup.c
+#: builtin/clone.c builtin/refs.c builtin/submodule--helper.c setup.c
 #, c-format
 msgid "unknown ref storage format '%s'"
 msgstr "format penyimpanan referensi tidak dikenal '%s'"
+
+#: builtin/clone.c builtin/submodule--helper.c setup.c
+#, c-format
+msgid "unknown object storage format '%s'"
+msgstr "format penyimpanan objek tidak dikenal '%s'"
 
 #: builtin/clone.c
 #, c-format
@@ -5821,6 +5877,16 @@ msgstr "repositori sumber dangkal, menolak mengkloning."
 #: builtin/clone.c
 msgid "source repository is shallow, ignoring --local"
 msgstr "repositori sumber dangkal, abaikan --local"
+
+#: builtin/clone.c
+msgid "cannot perform local clone with non-default object storage format"
+msgstr ""
+"tidak dapat melakukan kloning lokal dengan format penyimpanan objek non-asali"
+
+#: builtin/clone.c
+msgid ""
+"falling back to non-local clone because of non-default object storage format"
+msgstr "kembali ke kloning non-lokal karena format penyimpanan objek non-asali"
 
 #: builtin/clone.c
 msgid "--local is ignored"
@@ -5933,6 +5999,11 @@ msgstr "direktori objek untuk menyimpan grafik"
 #: builtin/commit-graph.c
 msgid "if the commit-graph is split, only verify the tip file"
 msgstr "jika grafik komit terpisah, hanya verifikasi berkas ujung"
+
+#: builtin/commit-graph.c
+#, c-format
+msgid "could not find object directory matching %s"
+msgstr "tidak dapat menemukan direktori objek yang cocok dengan %s"
 
 #: builtin/commit-graph.c
 #, c-format
@@ -6468,7 +6539,7 @@ msgstr "keluaran yang dapat dibaca mesin"
 msgid "show status in long format (default)"
 msgstr "perlihatkan status dalam format panjang (asali)"
 
-#: builtin/commit.c
+#: builtin/commit.c builtin/var.c
 msgid "terminate entries with NUL"
 msgstr "akhiri entri dengan NUL"
 
@@ -6879,8 +6950,14 @@ msgstr "nilai untuk disetel ke variabel '%s' hilang"
 
 #: builtin/config.c
 #, c-format
-msgid "did you mean \"git config set %s %s\"?"
-msgstr "mungkin maksud Anda \"git config set %s %s\"?"
+msgid ""
+"did you mean:\n"
+"\n"
+"\tgit config set %s"
+msgstr ""
+"mungkin maksud Anda:\n"
+"\n"
+"\tgit config set %s"
 
 #: builtin/config.c
 #, c-format
@@ -8503,6 +8580,11 @@ msgstr "mode --signed-tags tidak dikenal: '%s'"
 
 #: builtin/fast-import.c
 #, c-format
+msgid "option '%s' forbidden in input without --allow-unsafe-features"
+msgstr "opsi '%s' dilarang dalam input tanpa --allow-unsafe-features"
+
+#: builtin/fast-import.c
+#, c-format
 msgid "feature '%s' forbidden in input without --allow-unsafe-features"
 msgstr "fitur '%s' dilarang dalam input tanpa --allow-unsafe-features"
 
@@ -8673,6 +8755,10 @@ msgstr "git fetch --all [<opsi>]"
 #: builtin/fetch.c
 msgid "fetch.parallel cannot be negative"
 msgstr "fetch.parallel tidak dapat bernilai negatif"
+
+#: builtin/fetch.c
+msgid "missing value for 'fetch.followRemoteHEAD'"
+msgstr "nilai hilang untuk 'fetch.followRemoteHEAD'"
 
 #: builtin/fetch.c
 #, c-format
@@ -8849,13 +8935,13 @@ msgid ""
 "migrate your repository to use the 'reftable' backend with the\n"
 "following command:\n"
 "\n"
-"    git refs migrate --ref-format=reftable\n"
+"    git refs migrate --ref-storage-format=reftable\n"
 "\n"
 "Please keep in mind that not all implementations of Git support this\n"
 "new format yet. So if you use tools other than Git to access this\n"
 "repository it may not be an option to migrate to reftables.\n"
 msgstr ""
-"Anda berada dalam sistemberkas yang tidak peka huruf besar/kecil, dan\n"
+"Anda berada dalam sistem berkas yang tidak peka huruf besar/kecil, dan\n"
 "remote yang Anda coba untuk diambil ada referensi yang hanya berbeda pada\n"
 "huruf besar/kecil. Tidak mungkin untuk menyimpan referensi tersebut dengan\n"
 "backend 'files'. Anda dapat menerimanya sebagaimana mestinya, yang dimana\n"
@@ -8863,7 +8949,7 @@ msgstr ""
 "dapat memindahkan repositori Anda agar menggunakan backend 'reftable'\n"
 "dengan perintah:\n"
 "\n"
-"    git refs migrate --ref-format=reftable\n"
+"    git refs migrate --ref-storage-format=reftable\n"
 "\n"
 "Perlu diingat bahwa belum semua implementasi Git mendukung format baru ini.\n"
 "Jadi, jika Anda menggunakan alat selain git untuk mengakses repositori ini,\n"
@@ -9237,8 +9323,8 @@ msgid "read reference patterns from stdin"
 msgstr "baca pola referensi dari masukan standar"
 
 #: builtin/for-each-ref.c
-msgid "also include HEAD ref and pseudorefs"
-msgstr "juga termasuk referensi HEAD dan referensi semu"
+msgid "also include root refs"
+msgstr "juga termasuk referensi akar"
 
 #: builtin/for-each-ref.c
 msgid "cannot use --start-after with custom sort options"
@@ -9352,8 +9438,10 @@ msgstr "Memeriksa %s"
 
 #: builtin/fsck.c
 #, c-format
-msgid "Checking connectivity (%d objects)"
-msgstr "Memerika konektivitas (%d objek)"
+msgid "Checking connectivity (%d object)"
+msgid_plural "Checking connectivity (%d objects)"
+msgstr[0] "Memerika konektivitas (%d objek)"
+msgstr[1] "Memerika konektivitas (%d objek)"
 
 #: builtin/fsck.c
 #, c-format
@@ -9441,7 +9529,7 @@ msgstr ""
 "git fsck [--tags] [--root] [--unreachable] [--cache] [--no-reflogs]\n"
 "         [--[no-]full] [--strict] [--verbose] [--lost-found]\n"
 "         [--[no-]dangling] [--[no-]progress] [--connectivity-only]\n"
-"         [--[no-]name-objects] [<objek>...]"
+"         [--[no-]name-objects] [--[no-]references] [<objek>...]"
 
 #: builtin/fsck.c
 msgid "show unreachable objects"
@@ -10430,30 +10518,42 @@ msgstr "'git help config' untuk informasi lebih lanjut"
 #: builtin/history.c
 msgid ""
 "git history drop <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"empty=(drop|keep|abort)]"
+"empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
 "git history drop <komit> [--dry-run] [--update-refs=(branches|head)] [--"
-"empty=(drop|keep|abort)]"
+"empty=(drop|keep|abort)] [--[no-]gpg-sign[=<id kunci]]"
 
 #: builtin/history.c
 msgid ""
 "git history fixup <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"reedit-message] [--empty=(drop|keep|abort)]"
+"reedit-message] [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
 "git history fixup <komit> [--dry-run] [--update-refs=(branches|head)] [--"
-"reedit-message] [--empty=(drop|keep|abort)]"
-
-#: builtin/history.c
-msgid "git history reword <commit> [--dry-run] [--update-refs=(branches|head)]"
-msgstr "git history reword <komit> [--dry-run] [--update-refs=(branches|head)]"
+"reedit-message] [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<id kunci>]]"
 
 #: builtin/history.c
 msgid ""
-"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--] "
-"[<pathspec>...]"
+"git history reword <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]]"
 msgstr ""
-"git history split <komit> [--dry-run] [--update-refs=(branches|head)] [--] "
-"[<spek jalur>...]"
+"git history reword <komit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<id kunci>]]"
+
+#: builtin/history.c
+msgid ""
+"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]] [--] [<pathspec>...]"
+msgstr ""
+"git history split <komit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<id kunci>]] [--] [<spek jalur>...]"
+
+#: builtin/history.c
+msgid ""
+"git history squash [--dry-run] [--update-refs=(branches|head)] [--[no-]edit] "
+"[--[no-]gpg-sign[=<key-id>]] <revision-range>"
+msgstr ""
+"git history squash [--dry-run] [--update-refs=(branches|head)] [--[no-]edit] "
+"[--[no-]gpg-sign[=<id kunci>]] <rentang revisi>"
 
 #: builtin/history.c
 #, c-format
@@ -10473,6 +10573,10 @@ msgstr "tidak dapat menulis ke '%s'"
 #, c-format
 msgid "Aborting commit as launching the editor failed.\n"
 msgstr "Membatalkan komit karena gagal meluncurkan penyunting.\n"
+
+#: builtin/history.c
+msgid "GPG-sign rewritten commits"
+msgstr "tandatangani komit yang ditulis ulang dengan GPG"
 
 #: builtin/history.c
 #, c-format
@@ -10521,11 +10625,6 @@ msgstr "gagal memperbarui referensi '%s': %s"
 #, c-format
 msgid "failed to commit ref transaction: %s"
 msgstr "gagal mengkomit transaksi referensi: %s"
-
-#: builtin/history.c
-#, c-format
-msgid "unable to parse parent of %s"
-msgstr "tidak dapat menguraikan induk dari %s"
 
 #: builtin/history.c
 #, c-format
@@ -10666,6 +10765,110 @@ msgstr "perintah mengharapkan sebuah mirip komit"
 #: builtin/history.c
 msgid "cannot split up merge commit"
 msgstr "tidak dapat membagi komit penggabungan"
+
+#: builtin/history.c
+#, c-format
+msgid "ignoring %s (%s): message body is empty"
+msgstr "mengabaikan %s (%s): badan pesan kosong"
+
+#: builtin/history.c
+#, c-format
+msgid ""
+"squashing %s (%s) would overwrite 'squash!' message, please combine them "
+"using '--edit'"
+msgstr ""
+"meleburkan %s (%s) akan menimpa pesan 'squash!', mohon gabungkan keduanya "
+"dengan '--edit'"
+
+#: builtin/history.c
+#, c-format
+msgid "cannot squash %s (%s) that does not target base commit without '--edit'"
+msgstr ""
+"tidak dapat meleburkan %s (%s) yang tidak menargetkan komit dasar tanpa '--"
+"edit'"
+
+#: builtin/history.c
+#, c-format
+msgid ""
+"squashing %s (%s) would discard its message, please combine them using '--"
+"edit'"
+msgstr ""
+"meleburkan %s (%s) akan membuang pesannya, mohon gabungkan dengan '--edit'"
+
+#: builtin/history.c
+#, c-format
+msgid "cannot squash %s (%s): its target is not being squashed"
+msgstr "tidak dapat meleburkan %s (%s): targetnya tidak sedang dileburkan"
+
+#: builtin/history.c
+msgid "ignoring rev-list options that would change how the range is walked"
+msgstr "mengabaikan opsi rev-list yang akan mengubah cara rentang dilangkahi"
+
+#: builtin/history.c
+msgid "not a '<base>..<tip>' revision range"
+msgstr "bukan rentang revisi '<dasar>..<ujung>'"
+
+#: builtin/history.c
+msgid "cannot squash down to root commit"
+msgstr "tidak dapat meleburkan sampai ke komit akar"
+
+#: builtin/history.c
+msgid "cannot parse commit"
+msgstr "tidak dapat menguraikan komit"
+
+#: builtin/history.c
+#, c-format
+msgid "parent %s of commit %s is outside the revision range"
+msgstr "induk %s dari komit %s di luar rentang revisi"
+
+#: builtin/history.c
+msgid "the revision range is empty"
+msgstr "rentang revisi kosong"
+
+#: builtin/history.c
+msgid "the revision range contains more than one tip commit"
+msgstr "rentang revisi berisi satu atau lebih komit ujung"
+
+#: builtin/history.c
+msgid "the revision range holds a single commit; nothing to squash"
+msgstr "rentang revisi berisi satu komit; tidak ada yang dileburkan"
+
+#: builtin/history.c
+msgid "could not filter refs"
+msgstr "tidak dapat menyaring referensi"
+
+#: builtin/history.c
+#, c-format
+msgid ""
+"the following branches cannot be rewritten as descendants of the squashed "
+"commit:%s"
+msgstr ""
+"cabang-cabang berikut tidak dapat ditulis ulang sebagai keturunan dari komit "
+"yang dileburkan:%s"
+
+#: builtin/history.c
+msgid ""
+"Use --update-refs=head to rewrite only the current branch and leave such "
+"branches untouched."
+msgstr ""
+"Gunakan --update-refs=head untuk hanya menulis ulang cabang saat ini dan "
+"membiarkan cabang tersebut tidak tersentuh."
+
+#: builtin/history.c
+msgid "could not prepare the squash message"
+msgstr "tidak dapat menyiapkan pesan peleburan"
+
+#: builtin/history.c builtin/revert.c
+msgid "edit the commit message"
+msgstr "sunting pesan komit"
+
+#: builtin/history.c
+msgid "command expects a revision range"
+msgstr "perintah mengharapkan sebuah rentang revisi"
+
+#: builtin/history.c
+msgid "failed writing squashed commit"
+msgstr "gagal menulis komit terlebur"
 
 #: builtin/history.c
 msgid "cannot resolve HEAD commit"
@@ -11082,13 +11285,13 @@ msgstr "kesalahan fsck dalam objek paket"
 msgid ""
 "git init [-q | --quiet] [--bare] [--template=<template-directory>]\n"
 "         [--separate-git-dir <git-dir>] [--object-format=<format>]\n"
-"         [--ref-format=<format>]\n"
+"         [--ref-storage-format=<format>] [--object-storage-format=<format>]\n"
 "         [-b <branch-name> | --initial-branch=<branch-name>]\n"
 "         [--shared[=<permissions>]] [<directory>]"
 msgstr ""
 "git init [-q | --quiet] [--bare] [--template=<direktori templat>]\n"
 "         [--separate-git-dir <direktori git>] [--object-format=<format>]\n"
-"\t  [--ref-format=<format>]\n"
+"         [--ref-storage-format=<format>] [--object-storage-format=<format>]\n"
 "         [-b <nama cabang> | --initial-branch=<nama cabang>]\n"
 "         [--shared[=<perizinan>]] [<direktori>]"
 
@@ -11103,7 +11306,7 @@ msgstr ""
 
 #: builtin/init-db.c
 msgid "override the name of the initial branch"
-msgstr "timpa nama cabang asal"
+msgstr "timpa nama cabang awal"
 
 #: builtin/init-db.c builtin/verify-pack.c
 msgid "hash"
@@ -11140,6 +11343,26 @@ msgstr "Tidak dapat mengakses pohon kerja '%s'"
 #: builtin/init-db.c
 msgid "--separate-git-dir incompatible with bare repository"
 msgstr "--separate-git-dir tidak kompatibel dengan repositori bare"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Reinitialized existing shared Git repository in %s%s\n"
+msgstr "Repositori berbagi Git yang sudah ada diinisialisasi ulang di %s%s\n"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Reinitialized existing Git repository in %s%s\n"
+msgstr "Repositori Git diinisialisasi ulang di %s%s\n"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Initialized empty shared Git repository in %s%s\n"
+msgstr "Repositori berbagi Git kosong diinisialisasi di %s%s\n"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Initialized empty Git repository in %s%s\n"
+msgstr "Repositori Git kosong dinisialisasi di %s%s\n"
 
 #: builtin/interpret-trailers.c
 msgid ""
@@ -11661,6 +11884,14 @@ msgstr ""
 "perlihatkan perubahan terhadap <spek referensi> di sampul surat atau satu "
 "tambalan"
 
+#: builtin/log.c
+msgid "note"
+msgstr "catatan"
+
+#: builtin/log.c
+msgid "override notes behavior for the range diff"
+msgstr "timpa kelakuan catatan untuk diff rentang"
+
 #: builtin/log.c builtin/range-diff.c
 msgid "percentage by which creation is weighted"
 msgstr "persentase dimana pembuatan tertimbang"
@@ -11840,9 +12071,10 @@ msgid "make the output relative to the project top directory"
 msgstr "buat keluaran relatif terhadap direktori puncak proyek"
 
 #: builtin/ls-files.c
-msgid "if any <file> is not in the index, treat this as an error"
+msgid "report an error if any <file> matches no selected path"
 msgstr ""
-"jika <berkas> apapun tidak berada di indeks, perlakukan sebagai kesalahan"
+"laporkan sebuah galat jika tidak ada <berkas> yang cocok dengan jalur yang "
+"dipilih"
 
 #: builtin/ls-files.c builtin/merge-tree.c
 msgid "tree-ish"
@@ -11876,11 +12108,13 @@ msgstr ""
 msgid ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<key>]\n"
-"              [--symref] [<repository> [<patterns>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<repository> [<patterns>...]]"
 msgstr ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<kunci>]\n"
-"              [--symref] [<repositori> [<pola>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<repositori> [<pola>...]]"
 
 #: builtin/ls-remote.c
 msgid "do not print remote URL"
@@ -11922,6 +12156,10 @@ msgstr ""
 #: builtin/ls-remote.c
 msgid "show underlying ref in addition to the object pointed by it"
 msgstr "perlihatkan referensi pokok selain objek yang ditunjuk olehnya"
+
+#: builtin/ls-remote.c
+msgid "show the object format used by the remote repository"
+msgstr "perlihatkan format objek yang digunakan oleh repositori remote"
 
 #: builtin/ls-tree.c
 msgid "git ls-tree [<options>] <tree-ish> [<path>...]"
@@ -12372,7 +12610,7 @@ msgstr "Tidak dapat menulis indeks."
 msgid "Not handling anything other than two heads merge."
 msgstr "Tak tangani apapun selain penggabungan dua kepala."
 
-#: builtin/merge.c builtin/sparse-checkout.c
+#: builtin/merge.c builtin/sparse-checkout.c loose.c merge-ll.c
 #, c-format
 msgid "unable to write %s"
 msgstr "tidak dapat menulis %s"
@@ -12961,7 +13199,7 @@ msgstr "'%s' diperlukan"
 
 #: builtin/notes.c
 msgid "git notes [--ref <notes-ref>] [list [<object>]]"
-msgstr "git notes [--ref <referensi catan>] [list [<objek>]]"
+msgstr "git notes [--ref <referensi catatan>] [list [<objek>]]"
 
 #: builtin/notes.c
 msgid ""
@@ -12984,8 +13222,8 @@ msgid ""
 "separator=<paragraph-break>] [--[no-]stripspace] [-m <msg> | -F <file> | (-c "
 "| -C) <object>] [<object>] [-e]"
 msgstr ""
-"git notes [--ref <referensi catatan>] append [--alow-empty] [--"
-"[no]separator|--separator=<pemisah paragraf>] [--[no-]stripspace] [-m "
+"git notes [--ref <referensi catatan>] append [--allow-empty] [--"
+"[no-]separator|--separator=<pemisah paragraf>] [--[no-]stripspace] [-m "
 "<pesan> | -F <berkas> | (-c | -C) <objek>] [<objek>] [-e]"
 
 #: builtin/notes.c
@@ -15237,7 +15475,7 @@ msgstr "Anda harus menyebutkan sebuah direktori"
 
 #: builtin/reflog.c
 msgid "git reflog [show] [<log-options>] [<ref>]"
-msgstr "git remote [show] [<opsi log>] [<referensi>]"
+msgstr "git reflog [show] [<opsi log>] [<referensi>]"
 
 #: builtin/reflog.c
 msgid "git reflog list"
@@ -15261,7 +15499,7 @@ msgstr ""
 
 #: builtin/reflog.c
 msgid "git reflog drop [--all [--single-worktree] | <refs>...]"
-msgstr "git reflog drop [--all [--single-worktee] | <referensi>...]"
+msgstr "git reflog drop [--all [--single-worktree] | <referensi>...]"
 
 #: builtin/reflog.c
 msgid ""
@@ -15402,12 +15640,14 @@ msgid "cannot commit reflog update: %s"
 msgstr "tidak dapat mengkomit pembaruan log referensi: %s"
 
 #: builtin/refs.c
-msgid "git refs migrate --ref-format=<format> [--no-reflog] [--dry-run]"
-msgstr "git refs migrate --ref-format=<format> [--no-reflog] [--dry-run]"
+msgid ""
+"git refs migrate --ref-storage-format=<format> [--no-reflog] [--dry-run]"
+msgstr ""
+"git refs migrate --ref-storage-format=<format> [--no-reflog] [--dry-run]"
 
 #: builtin/refs.c
 msgid "git refs verify [--strict] [--verbose]"
-msgstr "git refs verify [--strict] [---verbose]"
+msgstr "git refs verify [--strict] [--verbose]"
 
 #: builtin/refs.c
 msgid "git refs exists <ref>"
@@ -15443,8 +15683,8 @@ msgid "git refs rename [--message=<reason>] <old-ref> <new-ref>"
 msgstr "git refs rename [--message=<alasan>] <referensi lama> <referensi baru>"
 
 #: builtin/refs.c
-msgid "specify the reference format to convert to"
-msgstr "rincikan format referensi untuk dikonversi"
+msgid "specify the reference storage format to convert to"
+msgstr "rincikan format penyimpanan referensi untuk dikonversi"
 
 #: builtin/refs.c
 msgid "perform a non-destructive dry-run"
@@ -15455,8 +15695,8 @@ msgid "drop reflogs entirely during the migration"
 msgstr "buang keseluruhan log referensi selama migrasi"
 
 #: builtin/refs.c
-msgid "missing --ref-format=<format>"
-msgstr "--ref-format=<format> hilang"
+msgid "missing --ref-storage-format=<format>"
+msgstr "--ref-storage-format=<format> hilang"
 
 #: builtin/refs.c
 #, c-format
@@ -15550,6 +15790,54 @@ msgstr "referensi tidak ada: '%s'"
 #, c-format
 msgid "reference already exists: '%s'"
 msgstr "referensi sudah ada: '%s'"
+
+#: builtin/refs.c
+msgid "Reference database"
+msgstr "Basis data referensi"
+
+#: builtin/refs.c
+msgid "migrate the reference database to a different format"
+msgstr "migrasikan basis data referensi ke format yang berbeda"
+
+#: builtin/refs.c
+msgid "verify the consistency of the reference database"
+msgstr "verifikasi konsistensi basis data referensi"
+
+#: builtin/refs.c
+msgid "optimize the reference database"
+msgstr "optimalkan basis data referensi"
+
+#: builtin/refs.c
+msgid "Reading references"
+msgstr "Membaca referensi"
+
+#: builtin/refs.c
+msgid "list references"
+msgstr "daftar referensi"
+
+#: builtin/refs.c
+msgid "check whether a reference exists"
+msgstr "periksa adanya sebuah referensi"
+
+#: builtin/refs.c
+msgid "Writing references"
+msgstr "Menulis referensi"
+
+#: builtin/refs.c
+msgid "create a new reference"
+msgstr "buat sebuah referensi baru"
+
+#: builtin/refs.c
+msgid "delete a reference"
+msgstr "hapus sebuah referensi"
+
+#: builtin/refs.c
+msgid "update an existing reference"
+msgstr "perbarui referensi yang sudah ada"
+
+#: builtin/refs.c
+msgid "rename a reference"
+msgstr "Namai ulang sebuah referensi"
 
 #: builtin/remote.c
 msgid ""
@@ -16297,7 +16585,7 @@ msgstr "--drop-filtered memerlukan -a"
 
 #: builtin/repack.c
 msgid "--drop-filtered only supports --filter=blob:limit=<n> for now"
-msgstr "--drop-filtered hanya mendukung --filter=blob:limit<n> untuk saat ini"
+msgstr "--drop-filtered hanya mendukung --filter=blob:limit=<n> untuk saat ini"
 
 #: builtin/repack.c
 msgid "--drop-filtered requires a promisor remote"
@@ -16769,6 +17057,10 @@ msgid "register clean resolutions in index"
 msgstr "daftar resolusi bersih di dalam indeks"
 
 #: builtin/rerere.c
+msgid "skip gc while another process holds the lock"
+msgstr "lewatkan gc ketika proses lainnya memegang kunci"
+
+#: builtin/rerere.c
 msgid "'git rerere forget' without paths is deprecated"
 msgstr "'git rerere forget' tanpa jalur usang"
 
@@ -16881,7 +17173,7 @@ msgstr "Gagal menguraikan '%s' sebagaikan pohon yang valid."
 #: builtin/reset.c
 msgid "--mixed with paths is deprecated; use 'git reset -- <paths>' instead."
 msgstr ""
-"--mixed dengan jalur usang; sebagai gantinya gunakan 'git reset --<jalur>'."
+"--mixed dengan jalur usang; sebagai gantinya gunakan 'git reset -- <jalur>'."
 
 #: builtin/reset.c
 #, c-format
@@ -16917,6 +17209,11 @@ msgstr "Tidak dapat menulis berkas indeks baru."
 
 #: builtin/rev-list.c
 #, c-format
+msgid "unknown --connectivity-check mode '%s'"
+msgstr "mode --connectivity-check tidak dikenal '%s'"
+
+#: builtin/rev-list.c
+#, c-format
 msgid "unable to get disk usage of %s"
 msgstr "tidak dapat mendapatkan penggunaan disk %s"
 
@@ -16942,6 +17239,10 @@ msgstr "rev-list tidak mendukung penampilan catatan"
 #, c-format
 msgid "marked counting and '%s' cannot be used together"
 msgstr "hitungan tertanda dan '%s' tidak dapat digunakan bersamaan."
+
+#: builtin/rev-list.c
+msgid "connectivity check failed"
+msgstr "pemeriksaan konektivitas gagal"
 
 #: builtin/rev-parse.c
 msgid "git rev-parse --parseopt [<options>] -- [<args>...]"
@@ -17103,10 +17404,6 @@ msgstr "lewati komit saat ini dan lanjutkan"
 #: builtin/revert.c
 msgid "don't automatically commit"
 msgstr "jangan komit otomatis"
-
-#: builtin/revert.c
-msgid "edit the commit message"
-msgstr "sunting pesan komit"
 
 #: builtin/revert.c
 msgid "parent-number"
@@ -17784,8 +18081,8 @@ msgid ""
 "git sparse-checkout check-rules [-z] [--skip-checks][--[no-]cone] [--rules-"
 "file <file>]"
 msgstr ""
-"git sparse-checkout check-rules [-z] [--skip-checks][--[no]-cone] [--rules-"
-"file <file>]"
+"git sparse-checkout check-rules [-z] [--skip-checks][--[no-]cone] [--rules-"
+"file <berkas>]"
 
 #: builtin/sparse-checkout.c
 msgid "terminate input and output files by a NUL character"
@@ -17914,17 +18211,12 @@ msgid "cannot apply a stash in the middle of a merge"
 msgstr "tidak dapat menerapkan stase di tengah-tengah penggabungan"
 
 #: builtin/stash.c
-#, c-format
-msgid "could not generate diff %s^!."
-msgstr "tidak dapat membuat diff %s^!."
+msgid "index merge failed"
+msgstr "gagal menggabungkan indeks"
 
 #: builtin/stash.c
 msgid "conflicts in index. Try without --index."
 msgstr "konflik dalam indeks. Coba tanpa --index."
-
-#: builtin/stash.c
-msgid "could not save index tree"
-msgstr "tidak dapat menyimpan pohon indeks"
 
 #: builtin/stash.c
 #, c-format
@@ -18060,12 +18352,12 @@ msgid "Did you forget to 'git add'?"
 msgstr "Anda lupa untuk 'git add'?"
 
 #: builtin/stash.c
-msgid "No local changes to save"
-msgstr "Tidak ada perubahan lokal untuk disimpan"
-
-#: builtin/stash.c
 msgid "Cannot initialize stash"
 msgstr "Tidak dapat menginisialisasi stase"
+
+#: builtin/stash.c
+msgid "No local changes to save"
+msgstr "Tidak ada perubahan lokal untuk disimpan"
 
 #: builtin/stash.c
 msgid "Cannot save the current status"
@@ -18365,7 +18657,7 @@ msgstr "batasi ukuran ringkasan"
 
 #: builtin/submodule--helper.c
 msgid "git submodule summary [<options>] [<commit>] [--] [<path>]"
-msgstr "git submodule summary [<opsi>] [<commit>] -- [<jalur>]"
+msgstr "git submodule summary [<opsi>] [<commit>] [--] [<jalur>]"
 
 #: builtin/submodule--helper.c
 msgid "could not fetch a revision for HEAD"
@@ -19527,6 +19819,18 @@ msgstr "komponen"
 #: builtin/url-parse.c
 msgid "which URL component to extract"
 msgstr "komponen URL untuk diekstrak"
+
+#: builtin/var.c
+msgid "git var [-z] -l"
+msgstr "git var [-z] -l"
+
+#: builtin/var.c
+msgid "git var [-z] <variable>..."
+msgstr "git var [-z] <variabel>..."
+
+#: builtin/var.c
+msgid "list all variables"
+msgstr "daftar semua variabel"
 
 #: builtin/verify-commit.c
 msgid "git verify-commit [-v | --verbose] [--raw] <commit>..."
@@ -20927,6 +21231,10 @@ msgid "Map author/committer names and/or E-Mail addresses"
 msgstr "Petakan nama pengarang/pengkomit dan/atau alamat surel"
 
 #: command-list.h
+msgid "Guide to handling merge conflicts"
+msgstr "Panduan menangani konflik penggabungan"
+
+#: command-list.h
 msgid "Defining submodule properties"
 msgstr "Menentukan properti submodul"
 
@@ -20967,16 +21275,16 @@ msgid "Specifying revisions and ranges for Git"
 msgstr "Menyebutkan revisi dan rentang untuk Git"
 
 #: command-list.h
+msgid "Git's security boundary"
+msgstr "Batas keamanan Git"
+
+#: command-list.h
 msgid "Mounting one repository inside another"
 msgstr "Menaiki satu repositori di dalam lainnya"
 
 #: command-list.h
-msgid "A tutorial introduction to Git"
-msgstr "Tutorial perkenalan Git"
-
-#: command-list.h
-msgid "A tutorial introduction to Git: part two"
-msgstr "Tutorial perkenalan Git: bagian dua"
+msgid "Introduction to Git for beginners"
+msgstr "Perkenalan Git untuk pemula"
 
 #: command-list.h
 msgid "Git web interface (web frontend to Git repositories)"
@@ -21317,7 +21625,7 @@ msgstr "silsilah komit berisi siklus"
 msgid "failed to check reachability"
 msgstr "gagal memeriksa keterjangkauan"
 
-#: commit.c object.c
+#: commit.c object.c tree-verify.c
 #, c-format
 msgid "object %s is a %s, not a %s"
 msgstr "objek %s adalah %s, bukan %s"
@@ -21967,6 +22275,11 @@ msgstr "komentar multi baris tidak diperbolehkan: '%s'"
 
 #: config.c
 #, c-format
+msgid "file %s unwritable"
+msgstr "berkas %s tidak dapat ditulis"
+
+#: config.c
+#, c-format
 msgid "could not lock config file %s"
 msgstr "tidak dapat mengunci berkas konfigurasi %s"
 
@@ -22016,11 +22329,6 @@ msgid "refusing to work with overly long line in '%s' on line %<PRIuMAX>"
 msgstr ""
 "menolak bekerja dengan baris yang terlalu panjang di '%s' pada baris "
 "%<PRIuMAX>"
-
-#: config.c
-#, c-format
-msgid "missing value for '%s'"
-msgstr "nilai hilang untuk '%s'"
 
 #: connect.c
 msgid "the remote end hung up upon initial contact"
@@ -22077,6 +22385,16 @@ msgstr "paket tidak valid"
 #, c-format
 msgid "protocol error: unexpected '%s'"
 msgstr "kesalahan protokol: '%s' tidak diharapkan"
+
+#: connect.c
+#, c-format
+msgid "remote advertised invalid symref-target '%s', ignoring"
+msgstr "remote mengiklankan symref-target tidak valid '%s', abaikan"
+
+#: connect.c
+#, c-format
+msgid "remote advertised invalid ref name '%s', ignoring"
+msgstr "remote mengiklankan nama referensi tidak valid '%s', abaikan"
 
 #: connect.c
 #, c-format
@@ -22213,6 +22531,13 @@ msgstr "nama jalur aneh '%s' diblokir"
 #: connect.c
 msgid "unable to fork"
 msgstr "tidak dapat menggarpu"
+
+#: connected.c
+#, c-format
+msgid "unknown transfer.connectivityCheck algorithm '%s', using 'full'"
+msgstr ""
+"algoritma transfer.connectivityCheck '%s' tidak dikenal, menggunakan 'full' "
+"sebagai gantinya"
 
 #: connected.c
 msgid "Could not run 'git rev-list'"
@@ -22486,8 +22811,10 @@ msgstr ""
 
 #: delta-islands.c
 #, c-format
-msgid "Marked %d islands, done.\n"
-msgstr "%d pulau ditandai, selesai.\n"
+msgid "Marked %d island, done.\n"
+msgid_plural "Marked %d islands, done.\n"
+msgstr[0] "%d pulau ditandai, selesai.\n"
+msgstr[1] "%d pulau ditandai, selesai.\n"
 
 #: diagnose.c
 #, c-format
@@ -22714,12 +23041,17 @@ msgstr "mode tidak valid '%s' dalam --color-moved-ws"
 #: diff.c
 #, c-format
 msgid "invalid argument to %s"
-msgstr "argumen tidak valid ke %s"
+msgstr "argumen tidak valid kepada %s"
+
+#: diff.c
+#, c-format
+msgid "invalid argument to --follow: '%s'"
+msgstr "argumen tidak valid kepada --follow: '%s'"
 
 #: diff.c
 #, c-format
 msgid "invalid regex given to -I: '%s'"
-msgstr "regex tidak valid diberikan ke -I: '%s'"
+msgstr "regex tidak valid diberikan kepada -I: '%s'"
 
 #: diff.c
 msgid "-G requires a non-empty argument"
@@ -22966,6 +23298,10 @@ msgstr "nonaktifkan deteksi penamaan ulang"
 #: diff.c
 msgid "use empty blobs as rename source"
 msgstr "gunakan blob kosong sebagai sumber penamaan ulang"
+
+#: diff.c
+msgid "merges"
+msgstr "penggabungan"
 
 #: diff.c
 msgid "continue listing the history of a file beyond renames"
@@ -23363,6 +23699,11 @@ msgstr "nilai rusak untuk %s: %s"
 #: environment.c
 msgid "must be one of nothing, matching, simple, upstream or current"
 msgstr "harus salah satu dari nothing, matching, simple, upstream atau current"
+
+#: environment.c
+#, c-format
+msgid "value for '%s' exceeds maximum of %d"
+msgstr "nilai untuk '%s' melebihi maksimum dari %d"
 
 #: exec-cmd.c
 #, c-format
@@ -24324,16 +24665,18 @@ msgstr ""
 
 #: http.c
 #, c-format
-msgid ""
-"configured http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
-msgstr ""
-"http.retryAfter yang terkonfigurasi melebihi http.maxRetryTime (%ld > %ld "
-"detik)"
+msgid "http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
+msgstr "http.retryAfter melebihi http.maxRetryTime (%ld > %ld detik)"
 
 #: http.c
 #, c-format
 msgid "rate limited, waiting %ld seconds before retry"
 msgstr "laju terbatasi, menunggu %ld detik sebelum mencoba lagi"
+
+#: http.c
+#, c-format
+msgid "HTTP %ld, waiting %ld seconds before retry"
+msgstr "HTTP %ld, menunggu %ld detik sebelum mencoba lagi"
 
 #: http.h
 #, c-format
@@ -24517,7 +24860,7 @@ msgstr "entri '%s' di dalam pohon %s punya mode pohon, tetapi bukan pohon"
 msgid "entry '%s' in tree %s has blob mode, but is not a blob"
 msgstr "entri '%s' di dalam pohon %s punya mode blob, tetapi bukan blob"
 
-#: list-objects.c
+#: list-objects.c tree-verify.c
 #, c-format
 msgid "unable to load root tree for commit %s"
 msgstr "tidak dapat memuat pohon akar untuk komit %s"
@@ -24573,19 +24916,24 @@ msgstr ""
 msgid "Unable to create '%s.lock': %s"
 msgstr "Tidak dapat membuat '%s.lock': %s"
 
-#: log-tree.c object-file.c
+#: log-tree.c
 msgid "unable to create temporary object directory"
 msgstr "tidak dapat membuat direktori objek sementara"
 
 #: loose.c
 #, c-format
-msgid "could not write loose object index %s"
-msgstr "tidak dapat menulis indeks objek longgar %s"
+msgid "failed to write loose object index %s"
+msgstr "gagal menulis indeks objek longgar %s"
 
 #: loose.c
 #, c-format
-msgid "failed to write loose object index %s"
-msgstr "gagal menulis indeks objek longgar %s"
+msgid "unable to read loose object index %s"
+msgstr "tidak dapat membaca indeks objek longgar %s"
+
+#: loose.c
+#, c-format
+msgid "unable to lock %s"
+msgstr "tidak dapat mengunci %s"
 
 #: ls-refs.c
 #, c-format
@@ -24604,6 +24952,11 @@ msgstr "CRLF terkutip terdeteksi"
 #, c-format
 msgid "unable to format message: %s"
 msgstr "tidak dapat memformat pesan: %s"
+
+#: merge-ll.c
+#, c-format
+msgid "unable to close %s"
+msgstr "tidak dapat menutup %s"
 
 #: merge-ll.c
 #, c-format
@@ -25015,10 +25368,6 @@ msgid "no pack files to index."
 msgstr "tidak ada berkas pak untuk diindeks."
 
 #: midx-write.c
-msgid "refusing to write multi-pack .bitmap without any objects"
-msgstr "menolak menulis .bitmap multipak tanpa objek apapun"
-
-#: midx-write.c
 msgid "unable to create temporary MIDX layer"
 msgstr "tidak dapat membuat lapisan MIDX sementara"
 
@@ -25182,6 +25531,11 @@ msgstr "indeks multipak simpan offset 64-bit, tapi off_t terlalu kecil"
 #: midx.c
 msgid "multi-pack-index large offset out of bounds"
 msgstr "offset indeks multipak besar di luar jangkauan"
+
+#: midx.c
+#, c-format
+msgid "bad pack-int-id: %<PRIu32> (%<PRIu32> total packs)"
+msgstr "pack-int-id jelek: %<PRIu32> (total pak %<PRIu32>)"
 
 #: midx.c
 #, c-format
@@ -25417,9 +25771,33 @@ msgstr "tidak dapat menguraikan tipe dari kepala '%s' dari '%s'"
 msgid "unable to unpack contents of %s"
 msgstr "tidak dapat membongkar isi %s"
 
+#: object-file.c wrapper.c
+#, c-format
+msgid "unable to create '%s'"
+msgstr "tidak dapat membuat '%s'"
+
+#: object-file.c
+#, c-format
+msgid "unable to write '%s'"
+msgstr "tidak dapat menulis '%s'"
+
+#: object-file.c
+#, c-format
+msgid "unable to close '%s'"
+msgstr "tidak dapat menutup '%s'"
+
+#: object-file.c
+msgid "unable to lock packfiles"
+msgstr "tidak dapat mengunci berkas pak"
+
 #: object-file.c
 msgid "unable to migrate temporary objects"
 msgstr "tidak dapat memigrasikan objek sementara"
+
+#: object-file.c
+#, c-format
+msgid "unable to create temporary object directory in %s"
+msgstr "tidak dapat membuat direktori objek sementara di %s"
 
 #. TRANSLATORS: This is a line of ambiguous object
 #. output shown when we cannot look up or parse the
@@ -25621,21 +25999,6 @@ msgstr "hash tidak cocok %s"
 
 #: odb.c
 #, c-format
-msgid "object directory %s does not exist; check .git/objects/info/alternates"
-msgstr "direktori objek %s tidak ada; periksa .git/objects/info/alternates"
-
-#: odb.c
-#, c-format
-msgid "unable to normalize alternate object path: %s"
-msgstr "tidak dapat menormalisasikan jalur objek alternatif: %s"
-
-#: odb.c
-#, c-format
-msgid "%s: ignoring alternate object stores, nesting too deep"
-msgstr "%s: mengabaikan penyimpanan objek alternatif, bersarang terlalu dalam"
-
-#: odb.c
-#, c-format
 msgid "path '%s' does not exist"
 msgstr "jalur '%s' tidak ada"
 
@@ -25659,11 +26022,6 @@ msgstr "repositori referensi '%s' dangkal"
 #, c-format
 msgid "reference repository '%s' is grafted"
 msgstr "repositori referensi '%s' cangkok"
-
-#: odb.c
-#, c-format
-msgid "could not find object directory matching %s"
-msgstr "tidak dapat menemukan direktori objek yang cocok dengan %s"
 
 #: odb.c
 #, c-format
@@ -25708,8 +26066,32 @@ msgid "unable to read alternates file"
 msgstr "tidak dapat membaca berkas alternatif"
 
 #: odb/source-files.c
-msgid "unable to move new alternates file into place"
-msgstr "tidak dapat memindahkan berkas alternatif baru ke tempatnya"
+msgid "unable to write alternates file"
+msgstr "tidak dapat menulis berkas alternatif"
+
+#: odb/source-files.c
+msgid "unable to commit alternates file"
+msgstr "tidak dapat mengkomit berkas alternatif"
+
+#: odb/source-files.c
+#, c-format
+msgid "object directory %s does not exist; check .git/objects/info/alternates"
+msgstr "direktori objek %s tidak ada; periksa .git/objects/info/alternates"
+
+#: odb/source-files.c
+#, c-format
+msgid "unable to normalize alternate object path: %s"
+msgstr "tidak dapat menormalisasikan jalur objek alternatif: %s"
+
+#: odb/source-files.c
+#, c-format
+msgid "unable to read alternates file '%s'"
+msgstr "tidak dapat membaca berkas alternatif '%s'"
+
+#: odb/source-files.c
+#, c-format
+msgid "%s: ignoring alternate object stores, nesting too deep"
+msgstr "%s: mengabaikan penyimpanan objek alternatif, bersarang terlalu dalam"
 
 #: odb/source-files.c
 msgid ""
@@ -25857,16 +26239,16 @@ msgid "object database transaction already pending"
 msgstr "transaksi basis data objek sedang ditunggu"
 
 #: odb/transaction.h
-msgid "failed to start ODB transaction"
-msgstr "gagal memulai transaksi ODB"
+msgid "failed to start object transaction"
+msgstr "gagal memulai transaksi objek"
 
 #: odb/transaction.h
-msgid "failed to commit ODB transaction"
-msgstr "gagal mengkomit transaksi ODB"
+msgid "failed to commit object transaction"
+msgstr "gagal mengkomit transaksi objek"
 
 #: odb/transaction.h
-msgid "failed to finalize ODB transaction"
-msgstr "gagal mengakhiri transaksi ODB"
+msgid "failed to finalize object transaction"
+msgstr "gagal mengakhiri transaksi objek"
 
 #: pack-bitmap-write.c
 #, c-format
@@ -26325,6 +26707,15 @@ msgid "..."
 msgstr "..."
 
 #: parse-options.c
+msgid "-NUM"
+msgstr "-NUM"
+
+#: parse-options.c
+#, c-format
+msgid "opposite of --no-%s"
+msgstr "lawan dari --no-%s"
+
+#: parse-options.c
 #, c-format
 msgid "usage: %s"
 msgstr "penggunaan: %s"
@@ -26365,15 +26756,6 @@ msgstr "%*s%s"
 #, c-format
 msgid "    %s"
 msgstr "    %s"
-
-#: parse-options.c
-msgid "-NUM"
-msgstr "-NUM"
-
-#: parse-options.c
-#, c-format
-msgid "opposite of --no-%s"
-msgstr "lawan dari --no-%s"
 
 #: parse-options.h
 msgid "expiry-date"
@@ -26626,10 +27008,6 @@ msgid "%s is not supported by this command"
 msgstr "%s tidak didukung oleh perintah ini"
 
 #: promisor-remote.c
-msgid "lazy fetching disabled; some objects may not be available"
-msgstr "pengambilan malas dimatikan; beberapa objek mungkin tidak tersedia"
-
-#: promisor-remote.c
 msgid "promisor-remote: unable to fork off fetch subprocess"
 msgstr "promisor-remote: tidak dapat menggarpu subproses pengambilan"
 
@@ -26646,6 +27024,19 @@ msgstr ""
 #, c-format
 msgid "promisor remote name cannot begin with '/': %s"
 msgstr "nama remote penjanji tidak dapat diawali dengan '/': %s"
+
+#: promisor-remote.c
+msgid "lazy fetching disabled; some objects may not be available"
+msgstr "pengambilan malas dimatikan; beberapa objek mungkin tidak tersedia"
+
+#: promisor-remote.c
+#, c-format
+msgid ""
+"too many nested lazy fetches (%d); is a promisor remote pointing at the "
+"repository itself?"
+msgstr ""
+"terlalu banyak pengambilan malas (%d); apakah remote pejanji menunjuk pada "
+"repositorinya sendiri?"
 
 #: promisor-remote.c
 #, c-format
@@ -26910,6 +27301,11 @@ msgstr "tidak dapat menghitung objeck terkini tambahan"
 
 #: read-cache.c
 #, c-format
+msgid "index entry path is too long (%<PRIuMAX> bytes)"
+msgstr "jalur entri indeks terlalu panjang (%<PRIuMAX> bita)"
+
+#: read-cache.c
+#, c-format
 msgid "remove '%s'\n"
 msgstr "hapus '%s'\n"
 
@@ -27116,6 +27512,10 @@ msgstr ""
 "Anda dapat memperbaiki ini dengan 'git rebase --edit-todo' lalu jalankan "
 "'git rebase --continue'.\n"
 "Atau Anda dapat membatalkan pendasaran ulang dengan 'git rebase --abort'.\n"
+
+#: rebase-interactive.c
+msgid "missing value for option rebase.missingCommitsCheck. Ignoring."
+msgstr "nilai tidak ada untuk opsi rebase.missingCommitsCheck. Abaikan."
 
 #: rebase-interactive.c
 #, c-format
@@ -28235,6 +28635,10 @@ msgid "push destination '%s' on remote '%s' has no local tracking branch"
 msgstr "tujuan dorong '%s' pada remote '%s' tidak ada cabang pelacak lokal"
 
 #: remote.c
+msgid "cannot resolve 'simple' push to a single destination"
+msgstr "tidak dapat menyelesaikan dorongan 'sederhana' ke satu tujuan"
+
+#: remote.c
 #, c-format
 msgid "branch '%s' has no remote for pushing"
 msgstr "cabang '%s' tidak ada remote untuk didorong"
@@ -28247,10 +28651,6 @@ msgstr "spek referensi dorong untuk '%s' tidak termasuk '%s'"
 #: remote.c
 msgid "push has no destination (push.default is 'nothing')"
 msgstr "dorong tidak ada tujuan (push.default yaitu 'nothing')"
-
-#: remote.c
-msgid "cannot resolve 'simple' push to a single destination"
-msgstr "tidak dapat menyelesaikan dorongan 'sederhana' ke satu tujuan"
 
 #: remote.c
 #, c-format
@@ -28357,6 +28757,11 @@ msgstr "Cabang Anda didasarkan pada '%s', tapi hulu sudah tiada.\n"
 msgid "  (use \"git branch --unset-upstream\" to fixup)\n"
 msgstr "  (gunakan \"git branch --unset-upstream\" untuk perbaiki)\n"
 
+#: remote.c replay.c sequencer.c
+#, c-format
+msgid "'%s' is not a valid refname"
+msgstr "'%s' bukan nama referensi valid"
+
 #: remote.c
 #, c-format
 msgid "cannot parse expected object name '%s'"
@@ -28367,7 +28772,7 @@ msgstr "tidak dapat mengurai nama object yang diharapkan '%s'"
 msgid "cannot strip one component off url '%s'"
 msgstr "tidak dapat mencopot satu komponen dari url '%s'"
 
-#: repack-geometry.c
+#: repack-geometry.c repack-midx.c
 #, c-format
 msgid "cannot open index for %s"
 msgstr "tidak dapat membuka indeks untuk %s"
@@ -28411,13 +28816,13 @@ msgid "unexpected MIDX output: '%s'"
 msgstr "keluaran MIDX tidak diharapkan: '%s'"
 
 #: repack-midx.c
+msgid "too many objects in MIDX compaction step"
+msgstr "terlalu banyak objek pada tahap pemampatan MIDX"
+
+#: repack-midx.c
 #, c-format
 msgid "could not load pack %<PRIu32> from MIDX"
 msgstr "tidak dapat memuat pak %<PRIu32> dari MIDX"
-
-#: repack-midx.c
-msgid "too many objects in MIDX compaction step"
-msgstr "terlalu banyak objek pada tahap pemampatan MIDX"
 
 #: repack-midx.c
 #, c-format
@@ -28539,11 +28944,6 @@ msgstr "'--linearize' tidak dapat digunakan dengan banyak cabang"
 msgid "'--ref' cannot be used with multiple revision ranges"
 msgstr "'--ref' tidak dapat digunakan dengan berbagai rentang revisi"
 
-#: replay.c sequencer.c
-#, c-format
-msgid "'%s' is not a valid refname"
-msgstr "'%s' bukan nama referensi valid"
-
 #: repository.c
 msgid "compatibility hash algorithm support requires Rust"
 msgstr "dukungan kompatibilitas algoritma hash memerlukan Rust"
@@ -28580,6 +28980,11 @@ msgstr "gagal menulis '%s'"
 #, c-format
 msgid "Staged '%s' using previous resolution."
 msgstr "'%s' digelarkan menggunakan resolusi sebelumnya."
+
+#: rerere.c
+#, c-format
+msgid "could not copy resolution for '%s'"
+msgstr "tidak dapat menyalin resolusi untuk '%s'"
 
 #: rerere.c
 #, c-format
@@ -28660,12 +29065,10 @@ msgid "%s exists but is a symbolic ref"
 msgstr "%s ada dan tapi referensi simbolik"
 
 #: revision.c
-msgid ""
-"--merge requires one of the pseudorefs MERGE_HEAD, CHERRY_PICK_HEAD, "
-"REVERT_HEAD or REBASE_HEAD"
+msgid "--merge requires an ongoing merge, cherry-pick, revert or rebase"
 msgstr ""
-"--merge butuh salah satu dari referensi semu MERGE_HEAD, CHERRY_PICK_HEAD, "
-"REVERT_HEAD atau REBASE_HEAD"
+"--merge butuh penggabungan, pemetikan ceri, pembalikan, atau pendasaran "
+"ulang yang sedang berlangsung"
 
 #: revision.c
 #, c-format
@@ -30154,10 +30557,10 @@ msgstr "tidak dapat chdir ke '%s'"
 msgid "failed to stat '%*s%s%s'"
 msgstr "gagal men-stat '%*s%s%s'"
 
-#: setup.c
+#: setup.c upload-pack.c
 #, c-format
-msgid "safe.directory '%s' not absolute"
-msgstr "safe.directory '%s' bukan mutlak"
+msgid "%s '%s' not absolute"
+msgstr "%s '%s' tidak mutlak"
 
 #: setup.c
 #, c-format
@@ -30216,6 +30619,11 @@ msgstr ""
 #, c-format
 msgid "unknown ref storage format: '%s'"
 msgstr "format penyimpanan referensi tidak dikenal: '%s'"
+
+#: setup.c
+#, c-format
+msgid "unknown object storage format: '%s'"
+msgstr "format penyimpanan objek tidak dikenal: '%s'"
 
 #: setup.c
 #, c-format
@@ -30295,6 +30703,31 @@ msgid "unable to move %s to %s"
 msgstr "tidak dapat memindahkan %s ke %s"
 
 #: setup.c
+#, c-format
+msgid "unknown ref storage format specified via command line: '%s'"
+msgstr ""
+"format penyimpanan referensi yang dirincikan lewat baris perintah tidak "
+"dikenal: '%s'"
+
+#: setup.c
+#, c-format
+msgid "unknown ref storage format specified via %s: '%s'"
+msgstr ""
+"format penyimpanan referensi yang dirincikan lewat %s tidak dikenal: '%s'"
+
+#: setup.c
+#, c-format
+msgid "unknown object storage format specified via command line: '%s'"
+msgstr ""
+"format penyimpanan objek yang dirincikan lewat baris perintah tidak dikenal: "
+"'%s'"
+
+#: setup.c
+#, c-format
+msgid "unknown object storage format specified via %s: '%s'"
+msgstr "format penyimpanan objek yang dirincikan lewat %s tidak dikenal: '%s'"
+
+#: setup.c
 msgid "attempt to reinitialize repository with different hash"
 msgstr "mencoba menginisialisasi ulang repositori dengan hash yang berbeda"
 
@@ -30306,34 +30739,34 @@ msgstr ""
 "referensi yang berbeda"
 
 #: setup.c
+msgid ""
+"attempt to reinitialize repository with different reference storage payload"
+msgstr ""
+"mencoba menginisialisasi ulang repositori dengan payload penyimpanan "
+"referensi yang berbeda"
+
+#: setup.c
+msgid "attempt to reinitialize repository with different object storage format"
+msgstr ""
+"mencoba menginisialisasi ulang repositori dengan format penyimpanan objek "
+"yang berbeda"
+
+#: setup.c
+msgid ""
+"attempt to reinitialize repository with different object storage payload"
+msgstr ""
+"mencoba menginisialisasi ulang repositori dengan payload penyimpanan objek "
+"yang berbeda"
+
+#: setup.c
 #, c-format
 msgid "%s already exists"
 msgstr "%s sudah ada"
 
-#: setup.c
-#, c-format
-msgid "Reinitialized existing shared Git repository in %s%s\n"
-msgstr "Repositori berbagi Git yang sudah ada diinisialisasi ulang di %s%s\n"
-
-#: setup.c
-#, c-format
-msgid "Reinitialized existing Git repository in %s%s\n"
-msgstr "Repositori Git diinisialisasi ulang di %s%s\n"
-
-#: setup.c
-#, c-format
-msgid "Initialized empty shared Git repository in %s%s\n"
-msgstr "Repositori berbagi Git kosong diinisialisasi di %s%s\n"
-
-#: setup.c
-#, c-format
-msgid "Initialized empty Git repository in %s%s\n"
-msgstr "Repositori Git kosong dinisialisasi di %s%s\n"
-
 #: sideband.c
 #, c-format
-msgid "unrecognized value for '%s': '%s'"
-msgstr "nilai tidak dikenal untuk '%s': '%s'"
+msgid "unrecognized value for '%s': '%.*s'"
+msgstr "nilai tidak dikenal untuk '%s': '%.*s'"
 
 #: sparse-index.c
 #, c-format
@@ -30651,8 +31084,9 @@ msgstr ""
 "'%s'\n"
 
 #: submodule.c
-msgid "could not start ls-files in .."
-msgstr "tidak dapat memulai ls-files dalam .."
+#, c-format
+msgid "could not start ls-files in %s"
+msgstr "tidak dapat memulai ls-files di dalam %s"
 
 #: submodule.c
 #, c-format
@@ -30764,6 +31198,10 @@ msgstr "terlalu banyak komit yang ditandai sebagai dapat dicapai"
 #, c-format
 msgid "could not find MIDX with checksum %s"
 msgstr "tidak dapat menemukan MIDX dengan checksum %s"
+
+#: t/helper/test-read-midx.c
+msgid "failed to load pack entry"
+msgstr "gagal memuat entri pak"
 
 #: t/helper/test-read-midx.c
 msgid "could not determine MIDX preferred pack"
@@ -31230,6 +31668,24 @@ msgstr "tidak dapat menerima daftar bundle-uri teriklankan server"
 msgid "operation not supported by protocol"
 msgstr "operasi tidak didukung oleh protokol"
 
+#: tree-verify.c
+#, c-format
+msgid "missing %s object %s"
+msgstr "kehilangan objek %s %s"
+
+#: tree-verify.c
+#, c-format
+msgid "unable to read %s object %s"
+msgstr "tidak dapat membaca objek %s %s"
+
+#: tree-verify.c
+msgid "exceeded maximum allowed tree depth"
+msgstr "melebihi kedalaman pohon maksimum yang diperbolehkan"
+
+#: tree-verify.c
+msgid "cycle detected in incoming commit graph"
+msgstr "siklus terdeteksi di dalam grafik komit yang masuk"
+
 #: tree-walk.c
 msgid "too-short tree object"
 msgstr "objek pohon terlalu pendek"
@@ -31692,11 +32148,6 @@ msgid "unable to read gitdir file (%s)"
 msgstr "tidak dapat membaca berkas gitdir (%s)"
 
 #: worktree.c
-#, c-format
-msgid "short read (expected %<PRIuMAX> bytes, read %<PRIuMAX>)"
-msgstr "baca singkat (diharapkan %<PRIuMAX> bita, terbaca %<PRIuMAX>)"
-
-#: worktree.c
 msgid "invalid gitdir file"
 msgstr "berkas gitdir tidak valid"
 
@@ -31732,11 +32183,6 @@ msgstr "gagal menyetel setelan extensions.relativeWorktrees"
 #, c-format
 msgid "could not setenv '%s'"
 msgstr "tidak dapat menyetel lingkungan (setenv) '%s'"
-
-#: wrapper.c
-#, c-format
-msgid "unable to create '%s'"
-msgstr "tidak dapat membuat '%s'"
 
 #: wrapper.c
 #, c-format
@@ -31946,8 +32392,8 @@ msgid "You have unmerged paths."
 msgstr "Anda punya jalur yang tak tergabung."
 
 #: wt-status.c
-msgid "  (fix conflicts and run \"git commit\")"
-msgstr "  (selesaikan konflik dan jalankan \"git commit\")"
+msgid "  (fix conflicts and run \"git merge --continue\")"
+msgstr "  (selesaikan konflik dan jalankan \"git merge --continue\")"
 
 #: wt-status.c
 msgid "  (use \"git merge --abort\" to abort the merge)"
@@ -31958,8 +32404,8 @@ msgid "All conflicts fixed but you are still merging."
 msgstr "Semua konflik sudah selesai tapi Anda masih menggabungkan."
 
 #: wt-status.c
-msgid "  (use \"git commit\" to conclude merge)"
-msgstr "  (gunakan \"git commit\" untuk mengakhiri penggabungan)"
+msgid "  (use \"git merge --continue\" to conclude the merge)"
+msgstr "  (gunakan \"git merge --continue\" untuk mengakhiri penggabungan)"
 
 #: wt-status.c
 msgid "You are in the middle of an am session."
@@ -32830,29 +33276,3 @@ msgstr "Melewati %s dengan akhiran cadangan '%s'.\n"
 #, perl-format
 msgid "Do you really want to send %s? [y|N]: "
 msgstr "Anda benar-benar ingin mengirim %s? [y|N]: "
-
-#~ msgid "cannot do a partial commit during a revert."
-#~ msgstr "tidak dapat melakukan komit sebagian selama pembalikan."
-
-#~ msgid "cannot do a partial commit during an am session."
-#~ msgstr "tidak dapat melakukan komit sebagian dalam sesi am."
-
-#~ msgid ""
-#~ "cannot do a partial commit while resolving conflicts during a rebase."
-#~ msgstr ""
-#~ "tidak dapat melakukan komit sebagian ketika menyelesaikan konflik di "
-#~ "tengah pendasaran ulang."
-
-#~ msgid "The now-empty commit has been dropped -- cannot amend."
-#~ msgstr "Komit yang tak kosong telah dijatuhkan -- tidak dapat mengubah."
-
-#~ msgid "You are in the middle of a revert -- cannot amend."
-#~ msgstr "Anda berada di tengah pembalikan -- tidak dapat mengubah."
-
-#~ msgid "You are in the middle of an am session -- cannot amend."
-#~ msgstr "Anda berada di tengah sesi am -- tidak dapat mengubah."
-
-#~ msgid "You are resolving conflicts during a rebase -- cannot amend."
-#~ msgstr ""
-#~ "Anda sedang menyelesaikan konflik di tengah pendasaran ulang -- tidak "
-#~ "dapat mengubah."
