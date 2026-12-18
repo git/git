@@ -1284,7 +1284,8 @@ if not compiler.compiles('''
   endif
 endif
 
-if compiler.has_function('socket', dependencies: networking_dependencies)
+has_unix_sockets = compiler.has_function('socket', dependencies: networking_dependencies)
+if has_unix_sockets
   libgit_sources += [
     'unix-socket.c',
     'unix-stream-server.c',
@@ -1299,6 +1300,20 @@ if host_machine.system() == 'darwin'
   compat_sources += 'compat/precompose_utf8.c'
   libgit_c_args += '-DPRECOMPOSE_UNICODE'
   libgit_c_args += '-DPROTECT_HFS_DEFAULT'
+  libgit_c_args += '-DOPEN_RETURNS_EINTR'
+endif
+
+# New directories inherit the group of their parent directory, and the
+# setgid bit cannot be set on them by unprivileged users.
+if host_machine.system() in ['freebsd', 'openbsd']
+  libgit_c_args += '-DDIR_HAS_BSD_GROUP_SEMANTICS'
+endif
+
+# On some platforms fileno() is a macro that accesses the FILE structure
+# directly.
+if compiler.get_define('fileno', prefix: '#include <stdio.h>') != ''
+  compat_sources += 'compat/fileno.c'
+  libgit_c_args += '-DFILENO_IS_A_MACRO'
 endif
 
 # Configure general compatibility wrappers.
@@ -1370,19 +1385,24 @@ if host_machine.system() == 'cygwin' or host_machine.system() == 'windows'
   ]
 endif
 
-# Configure the simple-ipc subsystem required fro the fsmonitor.
+# Configure the simple-ipc subsystem required for the fsmonitor. On Windows it
+# uses named pipes, which are always available. Elsewhere it requires both
+# threads and Unix domain sockets.
+supports_simple_ipc = false
 if host_machine.system() == 'windows'
   compat_sources += [
     'compat/simple-ipc/ipc-shared.c',
     'compat/simple-ipc/ipc-win32.c',
   ]
   libgit_c_args += '-DSUPPORTS_SIMPLE_IPC'
-else
+  supports_simple_ipc = true
+elif threads.found() and has_unix_sockets
   compat_sources += [
     'compat/simple-ipc/ipc-shared.c',
     'compat/simple-ipc/ipc-unix-socket.c',
   ]
   libgit_c_args += '-DSUPPORTS_SIMPLE_IPC'
+  supports_simple_ipc = true
 endif
 
 fsmonitor_backend = ''
@@ -1390,11 +1410,11 @@ fsmonitor_os = ''
 if host_machine.system() == 'windows'
   fsmonitor_backend = 'win32'
   fsmonitor_os = 'win32'
-elif host_machine.system() == 'linux' and threads.found() and compiler.has_header('linux/magic.h')
+elif host_machine.system() == 'linux' and supports_simple_ipc and compiler.has_header('linux/magic.h')
   fsmonitor_backend = 'linux'
   fsmonitor_os = 'unix'
   libgit_c_args += '-DHAVE_LINUX_MAGIC_H'
-elif host_machine.system() == 'darwin'
+elif host_machine.system() == 'darwin' and supports_simple_ipc
   fsmonitor_backend = 'darwin'
   fsmonitor_os = 'unix'
   libgit_dependencies += dependency('CoreServices')
@@ -1737,7 +1757,7 @@ if get_option('runtime_prefix')
       KERN_PROC_PATHNAME; KERN_PROC;
     }
   ''', name: 'BSD KERN_PROC_PATHNAME')
-    libgit_c_args += '-DHAVE_NS_GET_EXECUTABLE_PATH'
+    libgit_c_args += '-DHAVE_BSD_KERN_PROC_SYSCTL'
   endif
 
   if host_machine.system() == 'linux'
