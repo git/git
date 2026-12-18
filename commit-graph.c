@@ -1271,12 +1271,13 @@ static int write_graph_chunk_data(struct hashfile *f,
 				uint32_t pos;
 				if (find_commit_pos_in_graph(parent->item,
 							     ctx->new_base_graph,
-							     &pos))
+							     &pos) &&
+				    pos < ctx->new_num_commits_in_base)
 					edge_value = pos;
 			}
 
 			if (edge_value < 0)
-				BUG("missing parent %s for commit %s",
+				die(_("missing parent %s for commit %s"),
 				    oid_to_hex(&parent->item->object.oid),
 				    oid_to_hex(&(*list)->object.oid));
 		}
@@ -1302,12 +1303,13 @@ static int write_graph_chunk_data(struct hashfile *f,
 				uint32_t pos;
 				if (find_commit_pos_in_graph(parent->item,
 							     ctx->new_base_graph,
-							     &pos))
+							     &pos) &&
+				    pos < ctx->new_num_commits_in_base)
 					edge_value = pos;
 			}
 
 			if (edge_value < 0)
-				BUG("missing parent %s for commit %s",
+				die(_("missing parent %s for commit %s"),
 				    oid_to_hex(&parent->item->object.oid),
 				    oid_to_hex(&(*list)->object.oid));
 		}
@@ -1446,12 +1448,13 @@ static int write_graph_chunk_extra_edges(struct hashfile *f,
 				uint32_t pos;
 				if (find_commit_pos_in_graph(parent->item,
 							     ctx->new_base_graph,
-							     &pos))
+							     &pos) &&
+				    pos < ctx->new_num_commits_in_base)
 					edge_value = pos;
 			}
 
 			if (edge_value < 0)
-				BUG("missing parent %s for commit %s",
+				die(_("missing parent %s for commit %s"),
 				    oid_to_hex(&parent->item->object.oid),
 				    oid_to_hex(&(*list)->object.oid));
 			else if (!parent->next)
