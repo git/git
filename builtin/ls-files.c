@@ -594,6 +594,8 @@ int cmd_ls_files(int argc,
 {
 	int require_work_tree = 0, show_tag = 0, i;
 	char *max_prefix;
+	char *pathspec_from_file = NULL;
+	int pathspec_file_nul = 0;
 	struct dir_struct dir = DIR_INIT;
 	struct pattern_list *pl;
 	struct string_list exclude_list = STRING_LIST_INIT_NODUP;
@@ -663,6 +665,8 @@ int cmd_ls_files(int argc,
 		OPT_STRING_F(0, "format", &format, N_("format"),
 			     N_("format to use for the output"),
 			     PARSE_OPT_NONEG),
+		OPT_PATHSPEC_FROM_FILE(&pathspec_from_file),
+		OPT_PATHSPEC_FILE_NUL(&pathspec_file_nul),
 		OPT_END()
 	};
 	int ret = 0;
@@ -717,9 +721,6 @@ int cmd_ls_files(int argc,
 	if (dir.exclude_per_dir)
 		exc_given = 1;
 
-	if (require_work_tree && !is_inside_work_tree(repo))
-		setup_work_tree(repo);
-
 	if (recurse_submodules &&
 	    (show_deleted || show_others || show_unmerged ||
 	     show_killed || show_modified || show_resolve_undo || with_tree))
@@ -729,9 +730,22 @@ int cmd_ls_files(int argc,
 		die("ls-files --recurse-submodules does not support "
 		    "--error-unmatch");
 
-	parse_pathspec(&pathspec, 0,
-		       PATHSPEC_PREFER_CWD,
-		       prefix, argv);
+	if (pathspec_from_file) {
+		if (argc)
+			die(_("'%s' and pathspec arguments cannot be used together"),
+			    "--pathspec-from-file");
+		parse_pathspec_file(&pathspec, 0, PATHSPEC_PREFER_CWD,
+				    prefix, pathspec_from_file, pathspec_file_nul);
+		free(pathspec_from_file);
+	} else {
+		if (pathspec_file_nul)
+			die(_("the option '%s' requires '%s'"),
+			    "--pathspec-file-nul", "--pathspec-from-file");
+		parse_pathspec(&pathspec, 0, PATHSPEC_PREFER_CWD, prefix, argv);
+	}
+
+	if (require_work_tree && !is_inside_work_tree(repo))
+		setup_work_tree(repo);
 
 	/*
 	 * Find common prefix for all pathspec's

@@ -59,4 +59,32 @@ test_expect_success 'ls-files -o' '
 	)
 '
 
+test_expect_success 'read pathspecs relative to the current directory' '
+	printf "%s\n" ../x ../xa >top/sub/list &&
+	git -C top/sub ls-files -- ../x ../xa >expect &&
+	git -C top/sub ls-files --pathspec-from-file=list >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success 'empty pathspec file keeps the current directory prefix' '
+	git -C top ls-files >expect &&
+	git -C top ls-files --pathspec-from-file=- </dev/null >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success 'read a NUL-delimited list outside the work tree' '
+	printf "%s\0" y ya >list &&
+	printf "%s\n" y ya >expect &&
+	git --git-dir=.git --work-tree=top ls-files --others \
+		--pathspec-from-file=list --pathspec-file-nul >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success 'reject conflicting pathspec options' '
+	test_must_fail git ls-files --pathspec-from-file=- -- top/x </dev/null 2>err &&
+	test_grep "and pathspec arguments cannot be used together" err &&
+	test_must_fail git ls-files --pathspec-file-nul 2>err &&
+	test_grep "requires .*--pathspec-from-file" err
+'
+
 test_done
