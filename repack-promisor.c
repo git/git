@@ -1,6 +1,7 @@
 #include "git-compat-util.h"
 #include "repack.h"
 #include "hex.h"
+#include "odb.h"
 #include "pack.h"
 #include "packfile.h"
 #include "path.h"
@@ -97,8 +98,17 @@ void repack_promisor_objects(struct repository *repo,
 {
 	struct write_oid_context ctx;
 	struct child_process cmd = CHILD_PROCESS_INIT;
+	enum odb_for_each_object_flags flags =
+		ODB_FOR_EACH_OBJECT_PROMISOR_ONLY |
+		ODB_FOR_EACH_OBJECT_SKIP_IN_CORE_KEPT_PACKS;
+
+	if (args->local)
+		flags |= ODB_FOR_EACH_OBJECT_LOCAL_ONLY;
+	if (!args->pack_kept_objects && repack_has_local_kept_pack(repo))
+		flags |= ODB_FOR_EACH_OBJECT_SKIP_ON_DISK_KEPT_PACKS;
 
 	prepare_pack_objects(&cmd, args, packtmp);
+	cmd.clean_on_exit = 1;
 	cmd.in = -1;
 
 	/*
@@ -111,8 +121,9 @@ void repack_promisor_objects(struct repository *repo,
 	ctx.cmd = &cmd;
 	ctx.algop = repo->hash_algo;
 	ctx.to_drop = to_drop;
-	odb_for_each_object(repo->objects, NULL, write_oid, &ctx,
-			    ODB_FOR_EACH_OBJECT_PROMISOR_ONLY);
+	if (odb_for_each_object(repo->objects, NULL, write_oid, &ctx,
+				flags) < 0)
+		die(_("failed to enumerate promisor objects"));
 
 	if (cmd.in == -1) {
 		/* No packed objects; cmd was never started */
