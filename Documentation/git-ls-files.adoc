@@ -21,7 +21,9 @@ SYNOPSIS
 		[--exclude-standard]
 		[--error-unmatch] [--with-tree=<tree-ish>]
 		[--full-name] [--recurse-submodules]
-		[--abbrev[=<n>]] [--format=<format>] [--] [<file>...]
+		[--abbrev[=<n>]] [--format=<format>]
+		[--pathspec-from-file=<file> [--pathspec-file-nul]]
+		[--] [<file>...]
 
 DESCRIPTION
 -----------
@@ -225,6 +227,19 @@ followed by the  ("attr/<eolattr>").
 	interpolates to `\0` (NUL), `%x09` to `\t` (TAB) and %x0a to `\n` (LF).
 	--format cannot be combined with `-s`, `-o`, `-k`, `-t`, `--resolve-undo`
 	and `--eol`.
+
+--pathspec-from-file=<file>::
+	Read pathspecs from <file> instead of command-line arguments.
+	If <file> is `-`, read from standard input. Separate pathspecs
+	with LF or CRLF. Pathspecs can be quoted as described for
+	`core.quotePath` in linkgit:git-config[1]. An empty file has
+	the same effect as giving no pathspecs on the command line.
+
+--pathspec-file-nul::
+	With `--pathspec-from-file`, separate pathspecs with NUL and
+	treat newlines and quotes as part of the pathspec. Use the
+	global `--literal-pathspecs` option to disable pathspec magic.
+
 \--::
 	Do not interpret any more arguments as options.
 
