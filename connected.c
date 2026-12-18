@@ -238,9 +238,6 @@ int check_connected(struct repository *repo,
 		err = error_errno(_("failed to close rev-list's stdin"));
 
 	sigchain_pop(SIGPIPE);
-	if (new_pack) {
-		packfile_close(new_pack);
-		free(new_pack);
-	}
+	packfile_free(new_pack);
 	return finish_command(&rev_list) || err;
 }

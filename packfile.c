@@ -217,7 +217,7 @@ struct packed_git *parse_pack_index(struct repository *r, unsigned char *sha1,
 	free(path);
 	hashcpy(p->hash, sha1, p->repo->hash_algo);
 	if (check_packed_git_idx(idx_path, p)) {
-		free(p);
+		packfile_free(p);
 		return NULL;
 	}
 
@@ -737,7 +737,7 @@ struct packed_git *packfile_from_idx(struct repository *r, const char *path,
 
 	xsnprintf(p->pack_name + path_len, alloc - path_len, ".pack");
 	if (stat(p->pack_name, &st) || !S_ISREG(st.st_mode)) {
-		free(p);
+		packfile_free(p);
 		return NULL;
 	}
 
@@ -755,6 +755,14 @@ struct packed_git *packfile_from_idx(struct repository *r, const char *path,
 		hashcpy(p->hash, oid.hash, r->hash_algo);
 
 	return p;
+}
+
+void packfile_free(struct packed_git *p)
+{
+	if (!p)
+		return;
+	packfile_close(p);
+	free(p);
 }
 
 void packfile_store_add_pack(struct odb_source_packed *store,
