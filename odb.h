@@ -119,7 +119,13 @@ struct object_database *odb_new(struct repository *repo,
 void odb_free(struct object_database *o);
 
 enum odb_optimize_strategy {
-	ODB_OPTIMIZE_INCREMENTAL,
+	/* Perform optimizations as git-gc(1) does. */
+	ODB_OPTIMIZE_GC,
+
+	/*
+	 * Perform optimizations trying to maintain a geometric sequence for
+	 * data structures.
+	 */
 	ODB_OPTIMIZE_GEOMETRIC,
 };
 
@@ -137,8 +143,8 @@ enum odb_optimize_flags {
 struct odb_optimize_options {
 	enum odb_optimize_strategy strategy;
 	enum odb_optimize_flags flags;
-	const char *prune_expire;
-	const char *expire_to;
+	char *prune_expire;
+	char *expire_to;
 	int depth;
 	int window;
 
@@ -147,6 +153,10 @@ struct odb_optimize_options {
 	int cruft_packs;
 	unsigned long max_cruft_size;
 };
+
+void odb_optimize_options_init(struct odb_optimize_options *opts,
+			       struct repository *repo);
+void odb_optimize_options_release(struct odb_optimize_options *opts);
 
 /*
  * Optimize the object database. Returns 0 on success, a negative error code
@@ -677,6 +687,32 @@ int odb_write_object_stream(struct object_database *odb,
 			    struct odb_stream *stream,
 			    struct object_id *oid);
 
+enum odb_generate_pack_flags {
+	/* Allow the pack to contain deltas against unpacked objects. */
+	ODB_GENERATE_PACK_THIN = (1 << 0),
+
+	/* Use offset deltas instead of reference deltas. */
+	ODB_GENERATE_PACK_OFS_DELTA = (1 << 1),
+
+	/* Include unasked-for annotated tags of packed objects. */
+	ODB_GENERATE_PACK_INCLUDE_TAG = (1 << 2),
+
+	/* The generated pack is destined for a shallow consumer. */
+	ODB_GENERATE_PACK_SHALLOW = (1 << 3),
+
+	/* Allow objects that may be missing due to a promisor remote. */
+	ODB_GENERATE_PACK_MISSING_ALLOW_PROMISOR = (1 << 4),
+
+	/* Do not use bitmap indices when computing reachability. */
+	ODB_GENERATE_PACK_DISABLE_BITMAPS = (1 << 5),
+
+	/*
+	 * Do not perform an object walk and instead treat the wants as the
+	 * exact set of objects that shall be packed.
+	 */
+	ODB_GENERATE_PACK_NO_WALK = (1 << 6),
+};
+
 /*
  * Options for generating a packfile via `odb_generate_pack()`.
  */
@@ -753,23 +789,7 @@ struct odb_generate_pack_options {
 		ODB_GENERATE_PACK_PROGRESS_VERBOSE,
 	} progress;
 
-	/* Allow the pack to contain deltas against unpacked objects. */
-	unsigned thin:1;
-
-	/* Use offset deltas instead of reference deltas. */
-	unsigned ofs_delta:1;
-
-	/* Include unasked-for annotated tags of packed objects. */
-	unsigned include_tag:1;
-
-	/* The generated pack is destined for a shallow consumer. */
-	unsigned shallow:1;
-
-	/* Allow objects that may be missing due to a promisor remote. */
-	unsigned missing_allow_promisor:1;
-
-	/* Do not use bitmap indices when computing reachability. */
-	unsigned disable_bitmaps:1;
+	enum odb_generate_pack_flags flags;
 };
 
 #define ODB_GENERATE_PACK_OPTIONS_INIT { \

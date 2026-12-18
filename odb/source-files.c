@@ -848,7 +848,7 @@ bool odb_source_files_optimize_required(struct odb_source *source,
 	struct repository *repo = source->odb->repo;
 
 	switch (opts->strategy) {
-	case ODB_OPTIMIZE_INCREMENTAL: {
+	case ODB_OPTIMIZE_GC: {
 		int gc_auto_threshold = 6700;
 		int gc_auto_pack_limit = 50;
 
@@ -967,7 +967,7 @@ int odb_source_files_optimize(struct odb_source *source,
 	 *   - Otherwise we perform an incremental repack.
 	 */
 	switch (opts->strategy) {
-	case ODB_OPTIMIZE_INCREMENTAL:
+	case ODB_OPTIMIZE_GC:
 		if (!(opts->flags & ODB_OPTIMIZE_AUTO)) {
 			struct string_list keep_pack = STRING_LIST_INIT_NODUP;
 
@@ -1124,6 +1124,18 @@ static int odb_source_files_generate_pack(struct odb_source *source UNUSED,
 	struct child_process *cp;
 	FILE *in;
 
+	if (opts->flags & ODB_GENERATE_PACK_NO_WALK) {
+		if (opts->flags & (ODB_GENERATE_PACK_THIN | ODB_GENERATE_PACK_SHALLOW))
+			return error(_("cannot generate thin or shallow packs "
+				       "without an object walk"));
+		if (opts->haves.nr || opts->shallows.nr)
+			return error(_("cannot limit the packed objects "
+				       "without an object walk"));
+		if (opts->filter_spec)
+			return error(_("cannot filter objects "
+				       "without an object walk"));
+	}
+
 	CALLOC_ARRAY(generator, 1);
 	child_process_init(&generator->cp);
 	cp = &generator->cp;
@@ -1151,19 +1163,20 @@ static int odb_source_files_generate_pack(struct odb_source *source UNUSED,
 		strvec_push(&cp->args, "");
 	}
 	strvec_push(&cp->args, "pack-objects");
-	strvec_push(&cp->args, "--revs");
+	if (!(opts->flags & ODB_GENERATE_PACK_NO_WALK))
+		strvec_push(&cp->args, "--revs");
 	strvec_push(&cp->args, "--stdout");
-	if (opts->thin)
+	if (opts->flags & ODB_GENERATE_PACK_THIN)
 		strvec_push(&cp->args, "--thin");
-	if (opts->shallow)
+	if (opts->flags & ODB_GENERATE_PACK_SHALLOW)
 		strvec_push(&cp->args, "--shallow");
-	if (opts->ofs_delta)
+	if (opts->flags & ODB_GENERATE_PACK_OFS_DELTA)
 		strvec_push(&cp->args, "--delta-base-offset");
-	if (opts->include_tag)
+	if (opts->flags & ODB_GENERATE_PACK_INCLUDE_TAG)
 		strvec_push(&cp->args, "--include-tag");
-	if (opts->missing_allow_promisor)
+	if (opts->flags & ODB_GENERATE_PACK_MISSING_ALLOW_PROMISOR)
 		strvec_push(&cp->args, "--missing=allow-promisor");
-	if (opts->disable_bitmaps)
+	if (opts->flags & ODB_GENERATE_PACK_DISABLE_BITMAPS)
 		strvec_push(&cp->args, "--no-use-bitmap-index");
 	switch (opts->progress) {
 	case ODB_GENERATE_PACK_PROGRESS_NONE:
@@ -1205,10 +1218,11 @@ static int odb_source_files_generate_pack(struct odb_source *source UNUSED,
 		fprintf(in, "--shallow %s\n", oid_to_hex(&opts->shallows.oid[i]));
 	for (size_t i = 0; i < opts->wants.nr; i++)
 		fprintf(in, "%s\n", oid_to_hex(&opts->wants.oid[i]));
-	fprintf(in, "--not\n");
-	for (size_t i = 0; i < opts->haves.nr; i++)
-		fprintf(in, "%s\n", oid_to_hex(&opts->haves.oid[i]));
-	fprintf(in, "\n");
+	if (opts->haves.nr) {
+		fprintf(in, "--not\n");
+		for (size_t i = 0; i < opts->haves.nr; i++)
+			fprintf(in, "%s\n", oid_to_hex(&opts->haves.oid[i]));
+	}
 	fflush(in);
 	if (ferror(in)) {
 		error(_("error writing to pack-objects"));

@@ -767,6 +767,25 @@ int odb_write_object_stream(struct object_database *odb,
 	return odb_source_write_object_stream(odb->source, stream, oid);
 }
 
+void odb_optimize_options_init(struct odb_optimize_options *opts,
+			       struct repository *repo)
+{
+	memset(opts, 0, sizeof(*opts));
+
+	opts->keep_largest_pack = -1;
+	if (repo_config_get_bool(repo, "gc.cruftpacks", &opts->cruft_packs))
+		opts->cruft_packs = 1;
+	repo_config_get_ulong(repo, "gc.maxcruftsize", &opts->max_cruft_size);
+	if (repo_config_get_expiry(repo, "gc.pruneexpire", &opts->prune_expire))
+		opts->prune_expire = xstrdup("2.weeks.ago");
+}
+
+void odb_optimize_options_release(struct odb_optimize_options *opts)
+{
+	free(opts->prune_expire);
+	free(opts->expire_to);
+}
+
 int odb_optimize(struct object_database *odb,
 		 const struct odb_optimize_options *opts)
 {
