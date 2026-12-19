@@ -82,8 +82,10 @@ OPTIONS
 	`git clean -fdXn -- tmp/cache-a tmp/cache-b` can report
 	`Would remove tmp/` instead of only the two named subdirectories. Use `-n`
 	to preview the scope before deleting anything, then remove the intended
-	files or directories directly, or use a pattern such as `tmp/*` when
-	individual subdirectories need to be cleaned.
+	files or directories directly. In a scratch repository where nothing under
+	`tmp/` must remain hidden, changing `.gitignore` from `tmp/` to `tmp/*`
+	keeps the parent from being collapsed, after which named subdirectories
+	can be removed individually with `git clean -fdX -- tmp/cache-a`.
 
 Interactive mode
 ----------------
