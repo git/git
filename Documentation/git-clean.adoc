@@ -75,6 +75,15 @@ OPTIONS
 -X::
 	Remove only files ignored by Git.  This may be useful to rebuild
 	everything from scratch, but keep manually created files.
++
+	When an ancestor directory is itself ignored, this option can remove that
+	entire ancestor even when a narrower <pathspec> is supplied. For example,
+	if `.gitignore` contains `tmp/`, then
+	`git clean -fdXn -- tmp/cache-a tmp/cache-b` can report
+	`Would remove tmp/` instead of only the two named subdirectories. Use `-n`
+	to preview the scope before deleting anything, then remove the intended
+	files or directories directly, or use a pattern such as `tmp/*` when
+	individual subdirectories need to be cleaned.
 
 Interactive mode
 ----------------
