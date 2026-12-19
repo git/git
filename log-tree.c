@@ -916,7 +916,8 @@ void show_log(struct rev_info *opt)
 	if (opt->use_terminator && !commit_format_is_empty(opt->commit_format)) {
 		if (!opt->missing_newline)
 			graph_show_padding(opt->graph);
-		putc(opt->diffopt.line_termination, opt->diffopt.file);
+		if (opt->diffopt.line_termination)
+			putc(opt->diffopt.line_termination, opt->diffopt.file);
 	}
 
 	strbuf_release(&msgbuf);
@@ -1312,6 +1313,11 @@ int log_tree_commit(struct rev_info *opt, struct commit *commit)
 				pathspec_single_path(&opt->diffopt.pathspec));
 		}
 	}
+
+	if (shown && opt->use_terminator &&
+	    !commit_format_is_empty(opt->commit_format) &&
+	    !opt->diffopt.line_termination)
+		putc(opt->diffopt.line_termination, opt->diffopt.file);
 
 	opt->loginfo = NULL;
 	maybe_flush_or_die(opt->diffopt.file, "stdout");
