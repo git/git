@@ -85,9 +85,11 @@ OPTIONS
 	tmp/cache-a tmp/cache-b`. In a scratch repository where nothing under
 	`tmp/` must stay hidden, changing `.gitignore` from `tmp/` to `tmp/*`
 	stops ignoring `tmp` itself and lets `!tmp/...` negations take effect.
+	Re-include the directory first (`!tmp/keep/`), not just a file beneath it.
 	With that pattern, a narrowed pathspec removes individual subdirectories
 	instead of collapsing the parent, for example `git clean -fdX --
-	tmp/cache-a`.
+	tmp/cache-a`; without a narrowed pathspec, the whole `tmp/` is still
+	removed.
 
 Interactive mode
 ----------------
