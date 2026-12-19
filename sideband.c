@@ -154,9 +154,10 @@ void list_config_color_sideband_slots(struct string_list *list, const char *pref
 		list_config_item(list, prefix, keywords[i].keyword);
 }
 
-static int handle_ansi_sequence(struct strbuf *dest, const char *src, int n)
+static size_t handle_ansi_sequence(struct strbuf *dest, const char *src,
+				   size_t n)
 {
-	int i;
+	size_t i;
 
 	/*
 	 * Valid ANSI color sequences are of the form
@@ -221,9 +222,9 @@ static int handle_ansi_sequence(struct strbuf *dest, const char *src, int n)
 	return 0;
 }
 
-static void strbuf_add_sanitized(struct strbuf *dest, const char *src, int n)
+static void strbuf_add_sanitized(struct strbuf *dest, const char *src, size_t n)
 {
-	int i;
+	size_t i;
 
 	if ((allow_control_characters & ALLOW_ALL_CONTROL_CHARACTERS)) {
 		strbuf_add(dest, src, n);
@@ -249,13 +250,9 @@ static void strbuf_add_sanitized(struct strbuf *dest, const char *src, int n)
  * Optionally highlight one keyword in remote output if it appears at the start
  * of the line. This should be called for a single line only, which is
  * passed as the first N characters of the SRC array.
- *
- * It is fine to use "int n" here instead of "size_t n" as all calls to this
- * function pass an 'int' parameter. Additionally, the buffer involved in
- * storing these 'int' values takes input from a packet via the pkt-line
- * interface, which is capable of transferring only 64kB at a time.
  */
-static void maybe_colorize_sideband(struct strbuf *dest, const char *src, int n)
+static void maybe_colorize_sideband(struct strbuf *dest, const char *src,
+				    size_t n)
 {
 	int i;
 
@@ -272,7 +269,7 @@ static void maybe_colorize_sideband(struct strbuf *dest, const char *src, int n)
 
 	for (i = 0; i < ARRAY_SIZE(keywords); i++) {
 		struct keyword_entry *p = keywords + i;
-		int len = strlen(p->keyword);
+		size_t len = strlen(p->keyword);
 
 		if (n < len)
 			continue;
@@ -370,7 +367,7 @@ int demultiplex_sideband(const char *me, int status,
 		 * write(2) to ensure inter-process atomicity.
 		 */
 		while ((brk = strpbrk(b, "\n\r"))) {
-			int linelen = brk - b;
+			size_t linelen = brk - b;
 
 			/*
 			 * For message across packet boundary, there would have
