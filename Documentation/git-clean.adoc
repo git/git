@@ -21,7 +21,8 @@ option is specified, ignored files are also removed. This can, for
 example, be useful to remove all build products.
 
 If any optional `<pathspec>...` arguments are given, only those paths
-that match the pathspec are affected.
+that match the pathspec are affected, except that `-X` can remove an
+ignored ancestor directory as described below.
 
 OPTIONS
 -------
@@ -75,6 +76,25 @@ OPTIONS
 -X::
 	Remove only files ignored by Git.  This may be useful to rebuild
 	everything from scratch, but keep manually created files.
++
+	When an ancestor directory is itself ignored, this option can remove that
+	entire ancestor even when a narrower <pathspec> is supplied. For example,
+	if `.gitignore` contains `tmp/`, then `git clean -fdXn -- tmp/cache-a
+	tmp/cache-b` can report `Would remove tmp/` instead of only those two
+	subdirectories. Use `-n` to preview the scope before deleting anything,
+	then remove the intended files or directories directly with `rm -rf --
+	tmp/cache-a tmp/cache-b`. In a scratch repository, changing `.gitignore`
+	from `tmp/` to `tmp/*` stops ignoring `tmp` itself and allows later
+	negations to take effect. Unlike `tmp/`, `tmp/*` covers only the `tmp`
+	next to `.gitignore`, not nested `tmp` directories. To preserve a
+	subdirectory such as `tmp/keep/`, add `!tmp/keep/` after the `tmp/*`
+	line, re-including the directory itself rather than only a file beneath
+	it. Paths that are no longer ignored, including re-included paths and
+	nested `tmp` directories, become ordinary untracked paths, so a plain
+	`git clean -fd` can remove them too; preview every clean with `-n`.
+	With that pattern, `git clean -fdXn -- tmp/cache-a` reports only the named
+	ignored subdirectory instead of collapsing the parent; an unqualified
+	`git clean -fdX` removes everything still ignored under `tmp/`.
 
 Interactive mode
 ----------------
