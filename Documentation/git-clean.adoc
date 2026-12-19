@@ -78,14 +78,16 @@ OPTIONS
 +
 	When an ancestor directory is itself ignored, this option can remove that
 	entire ancestor even when a narrower <pathspec> is supplied. For example,
-	if `.gitignore` contains `tmp/`, then
-	`git clean -fdXn -- tmp/cache-a tmp/cache-b` can report
-	`Would remove tmp/` instead of only the two named subdirectories. Use `-n`
-	to preview the scope before deleting anything, then remove the intended
-	files or directories directly. In a scratch repository where nothing under
-	`tmp/` must remain hidden, changing `.gitignore` from `tmp/` to `tmp/*`
-	keeps the parent from being collapsed, after which named subdirectories
-	can be removed individually with `git clean -fdX -- tmp/cache-a`.
+	if `.gitignore` contains `tmp/`, then `git clean -fdXn -- tmp/cache-a
+	tmp/cache-b` can report `Would remove tmp/` instead of only those two
+	subdirectories. Use `-n` to preview the scope before deleting anything,
+	then remove the intended files or directories directly with `rm -rf --
+	tmp/cache-a tmp/cache-b`. In a scratch repository where nothing under
+	`tmp/` must stay hidden, changing `.gitignore` from `tmp/` to `tmp/*`
+	stops ignoring `tmp` itself and lets `!tmp/...` negations take effect.
+	With that pattern, a narrowed pathspec removes individual subdirectories
+	instead of collapsing the parent, for example `git clean -fdX --
+	tmp/cache-a`.
 
 Interactive mode
 ----------------
