@@ -35,9 +35,12 @@ static void cache_credential(struct credential *c, int timeout)
 
 static struct credential_cache_entry *lookup_credential(const struct credential *c)
 {
+	timestamp_t now = time(NULL);
 	int i;
 	for (i = 0; i < entries_nr; i++) {
 		struct credential *e = &entries[i].item;
+		if (entries[i].expiration <= now)
+			continue;
 		if (credential_match(c, e, 0))
 			return &entries[i];
 	}
