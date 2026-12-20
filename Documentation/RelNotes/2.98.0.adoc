@@ -393,7 +393,7 @@ Performance, Internal Implementation, Development Support etc.
  * The requirement for a 'SYNOPSIS' section in section 7 manual pages
    has been relaxed by updating the linter script, and dummy
    'SYNOPSIS' sections from existing section 7 documentation have been
-   removed to improve the rendered output
+   removed to improve the rendered output.
 
  * A test script (t0450) has been updated to use the test_path_is_file
    and test_path_is_missing helper functions, which provides better
@@ -609,7 +609,7 @@ Performance, Internal Implementation, Development Support etc.
  * The 'SubmittingPatches' document has been updated to discourage the
    anti-pattern of adding a failing test in one commit and fixing it in
    a subsequent one, advising contributors to combine the test and fix
-   into a single commit for easier review
+   into a single commit for easier review.
 
  * The object database alternate iteration code has been updated to avoid
    listing the repository's own refs as alternate refs.  This fixes a
@@ -875,7 +875,7 @@ Fixes since v2.56
    the delta base cache, which could lead to data corruption when a
    newly allocated packfile happened to reuse the same memory address.
    The cache eviction logic has been updated to remove these stale
-   entries upon closing a pack
+   entries upon closing a pack.
    (merge 8d596ea8e7 ps/packfile-stale-delta-base-cache-fix later to maint).
 
  * A boundary check in 'git fsck' against the big file threshold has
