@@ -45,7 +45,7 @@ UI, Workflows & Features
    passed in place of a file.
 
  * The @{upstream} notation had short-hand @{u} from the beginning,
-   and @{push} learned corresponding @{p} to match.
+   and @{push} learned the corresponding @{p} to match.
 
  * The 'format-patch' command has been updated with options to
    configure notes specifically for range-diff output, allowing them to
@@ -62,7 +62,7 @@ UI, Workflows & Features
    introduced to allow 'upload-pack' to lazily fetch missing objects from
    configured promisor remotes when serving trusted repositories.
 
- * Unicode character width table has been updated to match
+ * The Unicode character width table has been updated to match
    Unicode 18 announced on 2026-09-16.
 
  * When recreating a merge conflict using 'git checkout -m', the
@@ -123,7 +123,7 @@ UI, Workflows & Features
    introduced, and other commands that could encounter conflicts have
    been updated to link to it.
 
- * The error message given when pathname is too long has been updated
+ * The error message given when a pathname is too long has been updated
    to use the pluralized translation function, Q_().
 
  * The obsolete 'gittutorial-2' documentation and all references to it
@@ -383,8 +383,8 @@ Performance, Internal Implementation, Development Support etc.
    subcommands, and the 'git refs' command has been updated to use this
    new feature to categorize its subcommands in its help output.
 
- * Fix definition for the "--all" option to use symbolic constant
-   in the options[] array passed to parse_options API.
+ * Fix the definition for the "--all" option to use a symbolic constant
+   in the options[] array passed to the parse_options API.
 
  * The shell quoting of a lazy prereq script was quoted incorrectly and
    allowed variables dereferenced at the wrong moment, breaking the
@@ -684,7 +684,7 @@ Performance, Internal Implementation, Development Support etc.
  * The GitLab CI and testing frameworks have been optimized to reduce
    execution time, bypassing some intermediate artifact extraction and
    redundant processes, and utilizing reftables to speed up tests
-   dealing with large number of references.
+   dealing with a large number of references.
 
  * The test for 'git worktree prune' in 't2401' has been updated to
    avoid using 'sed' string substitution to mutate worktree paths,
@@ -1091,9 +1091,9 @@ Fixes since v2.56
    'git ls-files --format' and the documented behavior.
    (merge 70da19118c nc/ls-tree-format-z later to maint).
 
- * Teach t1501 test script that object names for EMPTY_BLOB and EMPTY_TREE
-   are already available from the test framework and it should not have to
-   define its own.
+ * Teach the t1501 test script that object names for EMPTY_BLOB and
+   EMPTY_TREE are already available from the test framework and it should
+   not have to define its own.
    (merge f8fde77c97 rs/t1501-use-lib-supplied-empty-object-names later to maint).
 
  * When running under '-W', 'git cvsexportcommit' has been updated to chomp
