@@ -225,7 +225,7 @@ UI, Workflows & Features
    handshake, helping to identify the object format of empty
    repositories.
 
- * A few API around a tree object have been upgraded to use size_t
+ * A few APIs around a tree object have been upgraded to use size_t
    instead of unsigned long to express its size.
 
  * The "files" object database transaction backend has been updated to
@@ -540,7 +540,7 @@ Performance, Internal Implementation, Development Support etc.
    subsequent incremental midx writes using the '--bitmap' option to fail
    when attempting to load the missing reverse index.
 
- * Use of "test -e" and "! test -e" in t5402 have been updated
+ * Use of "test -e" and "! test -e" in t5402 has been updated
    to use test_path_exists and test_path_is_missing.
 
  * The prune_packed_objects() API and its callbacks have been updated to
@@ -758,7 +758,7 @@ Fixes since v2.56
    (merge 32814b69d0 jc/cocci-free-updates later to maint).
 
  * The files backend has been updated to avoid unconditionally locking
-   the 'packed-refs' file when deleting a root ref (which are never
+   the 'packed-refs' file when deleting root refs (which are never
    packed).
    (merge d8e4585822 ak/refs-files-root-ref-lock later to maint).
 
