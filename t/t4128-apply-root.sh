@@ -84,6 +84,11 @@ test_expect_success 'apply --directory rejects leading ../' '
 	test_grep "unable to normalize directory" err
 '
 
+test_expect_success 'apply --no-directory is rejected' '
+	test_must_fail git apply --no-directory -p3 patch 2>err &&
+	test_grep "unknown option .no-directory." err
+'
+
 cat > patch << EOF
 diff --git a/newfile b/newfile
 new file mode 100644
