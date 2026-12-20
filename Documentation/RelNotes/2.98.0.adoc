@@ -270,7 +270,7 @@ UI, Workflows & Features
    single-argument disambiguation with '--', and making the short-option
    splitting rule imperative.
 
- * When 'git cherry-pick' picks multiple commits onto an unborn branch,
+ * When 'git cherry-pick' picked multiple commits onto an unborn branch,
    it left the saved HEAD OID uninitialized and wrote an empty
    abort-safety file.  Both '.git/sequencer/head' and
    '.git/sequencer/abort-safety' now record the null OID instead.
@@ -622,7 +622,7 @@ Performance, Internal Implementation, Development Support etc.
    backends.
 
  * CodingGuidelines has been updated to state that Perl 5.26.0 is
-   required these days, which is the case since late 2024.
+   required these days, which has been the case since late 2024.
 
  * The 'NO_PARSEOPT' macro has been removed from a few commands that have
    migrated to use the parse_options() API, so that they will be included
@@ -715,7 +715,7 @@ Performance, Internal Implementation, Development Support etc.
    object names.
 
  * The unique_tracking_name() function in checkout.c was the only
-   function that still assumed it works on 'the_repository'; the function
+   function that still assumed it worked on 'the_repository'; the function
    and its dependencies have been updated to take an instance of 'struct
    repository' to work on an arbitrary repository.
 
