@@ -648,6 +648,11 @@ test_expect_success 'diff -I<regex>: detect malformed regex' '
 	test_grep "invalid regex given to -I: " error
 '
 
+test_expect_success 'diff --no-ignore-matching-lines is rejected' '
+	test_expect_code 129 git diff --no-ignore-matching-lines 2>error &&
+	test_grep "invalid option: --no-ignore-matching-lines" error
+'
+
 test_expect_success 'diff -I<regex>: ignore matching file' '
 	test_when_finished "git rm -f file1" &&
 	test_seq 50 >file1 &&
