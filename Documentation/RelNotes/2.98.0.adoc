@@ -541,7 +541,7 @@ Performance, Internal Implementation, Development Support etc.
    when attempting to load the missing reverse index.
 
  * Use of "test -e" and "! test -e" in t5402 have been updated
-   to use test_path_exists and test_path_missing.
+   to use test_path_exists and test_path_is_missing.
 
  * The prune_packed_objects() API and its callbacks have been updated to
    take a 'struct repository' pointer instead of relying on the global
