@@ -55,7 +55,7 @@ UI, Workflows & Features
    has been deferred to when it is actually used, preventing irrelevant
    warnings during 'git fetch' invocations that do not consult it.
 
- * "git status" now suggests to use 'git merge --continue', not 'git commit',
+ * "git status" now suggests using 'git merge --continue', not 'git commit',
    when done with conflicts during a 'git merge'.
 
  * A new 'uploadpack.lazyFetchTrusted' configuration variable has been
@@ -383,12 +383,12 @@ Performance, Internal Implementation, Development Support etc.
    subcommands, and the 'git refs' command has been updated to use this
    new feature to categorize its subcommands in its help output.
 
- * Fix the definition for the "--all" option to use a symbolic constant
+ * Fix the definition of the "--all" option to use a symbolic constant
    in the options[] array passed to the parse_options API.
 
- * The shell quoting of a lazy prereq script was quoted incorrectly and
-   allowed variables dereferenced at the wrong moment, breaking the
-   curl version detection.
+ * A lazy prereq script was quoted incorrectly, allowing variables to
+   be dereferenced at the wrong moment and breaking curl version
+   detection.
 
  * The requirement for a 'SYNOPSIS' section in section 7 manual pages
    has been relaxed by updating the linter script, and dummy
@@ -396,7 +396,7 @@ Performance, Internal Implementation, Development Support etc.
    removed to improve the rendered output.
 
  * A test script (t0450) has been updated to use the test_path_is_file
-   and test_path_is_missing helper functions, which provides better
+   and test_path_is_missing helper functions, providing better
    diagnostic output on failure.
 
  * The routine that rewrites the packed-refs file has been optimized to
@@ -1003,7 +1003,7 @@ Fixes since v2.56
  * Various corner cases in the cruft-less MIDX feature have been fixed
    to ensure reachability closure when writing reachability bitmaps,
    such as properly retaining cruft packs after incremental repacks or
-   when containing kept packs.
+   when kept packs are present.
    (merge 407e999528 tb/repack-cruft-less-midx-corner-cases later to maint).
 
  * Error handling in the object file writing paths has been polished to
