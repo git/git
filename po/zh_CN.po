@@ -176,7 +176,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Git\n"
 "Report-Msgid-Bugs-To: Git Mailing List <git@vger.kernel.org>\n"
-"POT-Creation-Date: 2026-09-27 15:58+0800\n"
+"POT-Creation-Date: 2026-12-09 17:19+0800\n"
 "PO-Revision-Date: 2025-11-16 01:03+0800\n"
 "Last-Translator: Teng Long <dyroneteng@gmail.com>\n"
 "Language-Team: GitHub <https://github.com/dyrone/git/>\n"
@@ -832,7 +832,7 @@ msgstr ""
 "> - 跳转至下一个文件，在底部循环\n"
 "< - 跳转至上一个文件，在顶部循环\n"
 "? - 打印帮助\n"
-"补丁块摘要 - 块：%d，采用：%d，跳过：%d\n"
+"HUNKS SUMMARY - 块：%d，采用：%d，跳过：%d\n"
 
 #: add-patch.c
 msgid "'git apply' failed"
@@ -962,10 +962,10 @@ msgstr "该版本并不指向一个提交"
 #, c-format
 msgid ""
 "\n"
-"Disable this message with \"git config set advice.%s false\""
+"Disable this message with \"git config set --global advice.%s false\""
 msgstr ""
 "\n"
-"使用 \"git config set advice.%s false\" 来关闭此消息"
+"使用 \"git config set --global advice.%s false\" 来关闭此消息"
 
 #: advice.c
 #, c-format
@@ -1280,6 +1280,28 @@ msgstr "git diff 的头信息中缺乏文件名信息（第 %d 行）"
 
 #: apply.c
 #, c-format
+msgid "git diff header has \"---\" before \"new file mode\" at %s:%d"
+msgstr "git diff 的头信息中 \"---\" 位于 \"new file mode\" 前（位于 %s:%d）"
+
+#: apply.c
+#, c-format
+msgid "git diff header has \"---\" before \"new file mode\" (line %d)"
+msgstr "git diff 的头信息中 \"---\" 位于 \"new file mode\" 前（第 %d 行）"
+
+#: apply.c
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" at %s:%d"
+msgstr ""
+"git diff 的头信息中 \"+++\" 位于 \"deleted file mode\" 之前（位于 %s:%d）"
+
+#: apply.c
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" (line %d)"
+msgstr ""
+"git diff 的头信息中 \"+++\" 位于 \"deleted file mode\" 之前（第 %d 行）"
+
+#: apply.c
+#, c-format
 msgid "recount: unexpected line: %.*s"
 msgstr "recount：意外的行：%.*s"
 
@@ -1287,6 +1309,11 @@ msgstr "recount：意外的行：%.*s"
 #, c-format
 msgid "patch fragment without header at %s:%d: %.*s"
 msgstr "在 %s:%d 的补丁片段缺少头信息：%.*s"
+
+#: apply.c
+#, c-format
+msgid "corrupt patch: empty \"diff --git\" header at %s:%d"
+msgstr "补丁已损坏：空的 \"diff --git\" 头（位于 %s:%d）"
 
 #: apply.c
 msgid "new file depends on old contents"
@@ -1858,8 +1885,10 @@ msgstr "路径不是有效的 UTF-8：%s"
 
 #: archive-zip.c
 #, c-format
-msgid "path too long (%d chars, SHA1: %s): %s"
-msgstr "路径太长（%d 字符，SHA1：%s）：%s"
+msgid "path too long (%d char, SHA1: %s): %s"
+msgid_plural "path too long (%d chars, SHA1: %s): %s"
+msgstr[0] "路径太长（%d 字符，SHA1：%s）：%s"
+msgstr[1] "路径太长（%d 字符，SHA1：%s）：%s"
 
 #: archive-zip.c
 #, c-format
@@ -1914,16 +1943,6 @@ msgstr "不是一个树对象：%s"
 #, c-format
 msgid "failed to unpack tree object %s"
 msgstr "无法解包树对象 %s"
-
-#: archive.c
-#, c-format
-msgid "File not found: %s"
-msgstr "文件未找到：%s"
-
-#: archive.c
-#, c-format
-msgid "Not a regular file: %s"
-msgstr "不是一个普通文件：%s"
 
 #: archive.c
 #, c-format
@@ -2021,9 +2040,9 @@ msgid "Unexpected option --remote"
 msgstr "未知参数 --remote"
 
 #: archive.c builtin/add.c builtin/checkout.c builtin/clone.c builtin/commit.c
-#: builtin/fast-export.c builtin/index-pack.c builtin/log.c builtin/reset.c
-#: builtin/rm.c builtin/stash.c builtin/worktree.c fetch-pack.c http-fetch.c
-#: revision.c
+#: builtin/fast-export.c builtin/index-pack.c builtin/log.c builtin/rerere.c
+#: builtin/reset.c builtin/rm.c builtin/stash.c builtin/worktree.c fetch-pack.c
+#: http-fetch.c revision.c
 #, c-format
 msgid "the option '%s' requires '%s'"
 msgstr "选项 '%s' 需要 '%s'"
@@ -2031,6 +2050,16 @@ msgstr "选项 '%s' 需要 '%s'"
 #: archive.c
 msgid "Unexpected option --output"
 msgstr "未知参数 --output"
+
+#: archive.c
+#, c-format
+msgid "File not found: %s"
+msgstr "文件未找到：%s"
+
+#: archive.c
+#, c-format
+msgid "Not a regular file: %s"
+msgstr "不是一个普通文件：%s"
 
 #: archive.c t/unit-tests/unit-test.c
 #, c-format
@@ -2638,7 +2667,7 @@ msgid "cannot lstat: '%s'"
 msgstr "无法 lstat：'%s'"
 
 #: builtin/add.c builtin/checkout.c builtin/commit.c builtin/reset.c
-#: builtin/stash.c
+#: builtin/stash.c builtin/submodule--helper.c
 #, c-format
 msgid "'%s' cannot be negative"
 msgstr "'%s' 不能为负数"
@@ -2680,9 +2709,10 @@ msgstr "无法写新的索引文件"
 msgid "bad action '%s' for '%s'"
 msgstr "用于 '%2$s' 的动作 '%1$s' 无效"
 
-#: builtin/am.c builtin/blame.c builtin/fetch.c builtin/pack-objects.c
-#: builtin/pull.c builtin/revert.c diff-merges.c diff.c environment.c
-#: gpg-interface.c ls-refs.c parallel-checkout.c sequencer.c setup.c
+#: builtin/am.c builtin/blame.c builtin/fetch.c builtin/log.c
+#: builtin/pack-objects.c builtin/pull.c builtin/revert.c diff-merges.c diff.c
+#: environment.c gpg-interface.c ls-refs.c parallel-checkout.c sequencer.c
+#: setup.c
 #, c-format
 msgid "invalid value for '%s': '%s'"
 msgstr "'%s' 的值无效：'%s'"
@@ -2800,7 +2830,7 @@ msgstr "在提交 %s 中缺失作者行"
 msgid "invalid ident line: %.*s"
 msgstr "无效的身份标识：%.*s"
 
-#: builtin/am.c builtin/checkout.c builtin/clone.c commit-graph.c
+#: builtin/am.c builtin/checkout.c builtin/clone.c commit-graph.c tree-verify.c
 #, c-format
 msgid "unable to parse commit %s"
 msgstr "无法解析提交 %s"
@@ -3073,8 +3103,9 @@ msgstr "伪造提交者日期"
 msgid "use current timestamp for author date"
 msgstr "用当前时间作为作者日期"
 
-#: builtin/am.c builtin/commit-tree.c builtin/commit.c builtin/merge.c
-#: builtin/pull.c builtin/rebase.c builtin/revert.c builtin/tag.c
+#: builtin/am.c builtin/commit-tree.c builtin/commit.c builtin/history.c
+#: builtin/merge.c builtin/pull.c builtin/rebase.c builtin/revert.c
+#: builtin/tag.c
 msgid "key-id"
 msgstr "密钥 ID"
 
@@ -3186,8 +3217,8 @@ msgstr "将缺少的对象限制在当前的稀疏检出中"
 msgid "Include blobs from boundary commits in the backfill"
 msgstr "在回填中包含边界提交中的数据对象"
 
-#: builtin/backfill.c builtin/diff-pairs.c builtin/log.c builtin/replay.c
-#: builtin/shortlog.c bundle.c
+#: builtin/backfill.c builtin/diff-pairs.c builtin/history.c builtin/log.c
+#: builtin/replay.c builtin/shortlog.c bundle.c
 #, c-format
 msgid "unrecognized argument: %s"
 msgstr "未识别的参数：%s"
@@ -3563,6 +3594,11 @@ msgstr "期望是颜色：%s"
 msgid "must end with a color"
 msgstr "必须以一个颜色结尾"
 
+#: builtin/blame.c config.c remote.c
+#, c-format
+msgid "missing value for '%s'"
+msgstr "'%s' 的取值缺失"
+
 #: builtin/blame.c diff.c merge-ort.c transport.c
 #, c-format
 msgid "unknown value for config '%s': %s"
@@ -3575,6 +3611,16 @@ msgid ""
 msgstr ""
 "选项 diff-algorithm 接受参数 \"myers\"、\"minimal\"、\"patience\" 和 "
 "\"histogram\""
+
+#: builtin/blame.c
+#, c-format
+msgid "ignoring overly large ignore-revs blob '%s'"
+msgstr "忽略过大的 ignore-revs 数据对象 '%s'"
+
+#: builtin/blame.c
+#, c-format
+msgid "ignoring overly large ignore-revs file '%s'"
+msgstr "忽略过大的 ignore-revs 文件 '%s'"
 
 #: builtin/blame.c
 #, c-format
@@ -4942,7 +4988,9 @@ msgstr "切换到分支 '%s'\n"
 #: builtin/checkout.c
 #, c-format
 msgid " ... and %d more.\n"
-msgstr " ... 及其他 %d 个。\n"
+msgid_plural " ... and %d more.\n"
+msgstr[0] " ... 及其他 %d 个。\n"
+msgstr[1] " ... 及其他 %d 个。\n"
 
 #: builtin/checkout.c
 #, c-format
@@ -5059,7 +5107,9 @@ msgstr "只期望一个引用"
 #: builtin/checkout.c
 #, c-format
 msgid "only one reference expected, %d given."
-msgstr "应只有一个引用，却给出了 %d 个"
+msgid_plural "only one reference expected, %d given."
+msgstr[0] "应只有一个引用，却给出了 %d 个。"
+msgstr[1] "应只有一个引用，却给出了 %d 个。"
 
 #: builtin/checkout.c builtin/worktree.c
 #, c-format
@@ -5733,8 +5783,12 @@ msgid "separate git dir from working tree"
 msgstr "将 git 目录与工作区分离"
 
 #: builtin/clone.c builtin/init-db.c builtin/submodule--helper.c
-msgid "specify the reference format to use"
-msgstr "指定要使用的引用格式"
+msgid "specify the reference storage format to use"
+msgstr "指定要使用的引用存储格式"
+
+#: builtin/clone.c builtin/init-db.c builtin/submodule--helper.c
+msgid "specify the object storage format to use"
+msgstr "指定要使用的对象存储格式"
 
 #: builtin/clone.c
 msgid "key=value"
@@ -5786,11 +5840,15 @@ msgstr "太多参数。"
 msgid "You must specify a repository to clone."
 msgstr "您必须指定一个仓库来克隆。"
 
-#: builtin/clone.c builtin/init-db.c builtin/refs.c builtin/submodule--helper.c
-#: setup.c
+#: builtin/clone.c builtin/refs.c builtin/submodule--helper.c setup.c
 #, c-format
 msgid "unknown ref storage format '%s'"
 msgstr "未知的引用存储格式 '%s'"
+
+#: builtin/clone.c builtin/submodule--helper.c setup.c
+#, c-format
+msgid "unknown object storage format '%s'"
+msgstr "未知的对象存储格式 '%s'"
 
 #: builtin/clone.c
 #, c-format
@@ -5871,6 +5929,15 @@ msgstr "源仓库是浅克隆，拒绝克隆。"
 #: builtin/clone.c
 msgid "source repository is shallow, ignoring --local"
 msgstr "源仓库是浅克隆，忽略 --local"
+
+#: builtin/clone.c
+msgid "cannot perform local clone with non-default object storage format"
+msgstr "无法使用非默认的对象存储格式执行本地克隆"
+
+#: builtin/clone.c
+msgid ""
+"falling back to non-local clone because of non-default object storage format"
+msgstr "由于使用了非默认的对象存储格式，回退到非本地克隆"
 
 #: builtin/clone.c
 msgid "--local is ignored"
@@ -5982,6 +6049,11 @@ msgstr "保存图形的对象目录"
 #: builtin/commit-graph.c
 msgid "if the commit-graph is split, only verify the tip file"
 msgstr "如果提交图被拆分，只验证顶端文件"
+
+#: builtin/commit-graph.c
+#, c-format
+msgid "could not find object directory matching %s"
+msgstr "无法找到和 %s 匹配的对象目录"
 
 #: builtin/commit-graph.c
 #, c-format
@@ -6507,7 +6579,7 @@ msgstr "机器可读的输出"
 msgid "show status in long format (default)"
 msgstr "以长格式显示状态（默认）"
 
-#: builtin/commit.c
+#: builtin/commit.c builtin/var.c
 msgid "terminate entries with NUL"
 msgstr "条目以 NUL 字符结尾"
 
@@ -6907,8 +6979,14 @@ msgstr "缺少要设置给变量 '%s' 的值"
 
 #: builtin/config.c
 #, c-format
-msgid "did you mean \"git config set %s %s\"?"
-msgstr "您的意思是 \"git config set %s %s\" 吗？"
+msgid ""
+"did you mean:\n"
+"\n"
+"\tgit config set %s"
+msgstr ""
+"您的意思是这个吗？\n"
+"\n"
+"\tgit config set %s"
 
 #: builtin/config.c
 #, c-format
@@ -8508,6 +8586,11 @@ msgstr "未知的 --signed-tags 模式 '%s'"
 
 #: builtin/fast-import.c
 #, c-format
+msgid "option '%s' forbidden in input without --allow-unsafe-features"
+msgstr "未指定 --allow-unsafe-features，输入中禁止使用选项 '%s'"
+
+#: builtin/fast-import.c
+#, c-format
 msgid "feature '%s' forbidden in input without --allow-unsafe-features"
 msgstr "不带 --allow-unsafe-features 的输入中禁止使用功能 '%s'"
 
@@ -8676,6 +8759,10 @@ msgstr "git fetch --all [<选项>]"
 #: builtin/fetch.c
 msgid "fetch.parallel cannot be negative"
 msgstr "fetch.parallel 不能为负数"
+
+#: builtin/fetch.c
+msgid "missing value for 'fetch.followRemoteHEAD'"
+msgstr "'fetch.followRemoteHEAD' 的取值缺失"
 
 #: builtin/fetch.c
 #, c-format
@@ -8847,7 +8934,7 @@ msgid ""
 "migrate your repository to use the 'reftable' backend with the\n"
 "following command:\n"
 "\n"
-"    git refs migrate --ref-format=reftable\n"
+"    git refs migrate --ref-storage-format=reftable\n"
 "\n"
 "Please keep in mind that not all implementations of Git support this\n"
 "new format yet. So if you use tools other than Git to access this\n"
@@ -8858,10 +8945,10 @@ msgstr ""
 "这种情况，但这意味着您无法在磁盘上存储所有远程引用。或者，您也可以\n"
 "使用以下命令将仓库迁移到使用 'reftable' 后端：\n"
 "\n"
-"    git refs migrate --ref-format=reftable\n"
+"    git refs migrate --ref-storage-format=reftable\n"
 "\n"
 "请注意，并非所有 Git 实现都支持这种新格式。因此，如果您使用 Git\n"
-"以外的工具访问此仓库，迁移到 reftables 可能不是一个可选项。\n"
+"以外的工具访问此仓库，迁移到 reftables 可能并不可行。\n"
 
 #: builtin/fetch.c
 #, c-format
@@ -9219,8 +9306,8 @@ msgid "read reference patterns from stdin"
 msgstr "从标准输入读取引用的模式"
 
 #: builtin/for-each-ref.c
-msgid "also include HEAD ref and pseudorefs"
-msgstr "还包括 HEAD 引用和伪引用"
+msgid "also include root refs"
+msgstr "还包括根引用"
 
 #: builtin/for-each-ref.c
 msgid "cannot use --start-after with custom sort options"
@@ -9334,8 +9421,10 @@ msgstr "正在检查 %s"
 
 #: builtin/fsck.c
 #, c-format
-msgid "Checking connectivity (%d objects)"
-msgstr "正在检查连通性（%d 个对象）"
+msgid "Checking connectivity (%d object)"
+msgid_plural "Checking connectivity (%d objects)"
+msgstr[0] "正在检查连通性（%d 个对象）"
+msgstr[1] "正在检查连通性（%d 个对象）"
 
 #: builtin/fsck.c
 #, c-format
@@ -10399,30 +10488,42 @@ msgstr "'git help config' 获取更多信息"
 #: builtin/history.c
 msgid ""
 "git history drop <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"empty=(drop|keep|abort)]"
+"empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
 "git history drop <提交> [--dry-run] [--update-refs=(branches|head)] [--"
-"empty=(drop|keep|abort)]"
+"empty=(drop|keep|abort)] [--[no-]gpg-sign[=<密钥 ID>]]"
 
 #: builtin/history.c
 msgid ""
 "git history fixup <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"reedit-message] [--empty=(drop|keep|abort)]"
+"reedit-message] [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
 "git history fixup <提交> [--dry-run] [--update-refs=(branches|head)] [--"
-"reedit-message] [--empty=(drop|keep|abort)]"
-
-#: builtin/history.c
-msgid "git history reword <commit> [--dry-run] [--update-refs=(branches|head)]"
-msgstr "git history reword <提交> [--dry-run] [--update-refs=(branches|head)]"
+"reedit-message] [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<密钥 ID>]]"
 
 #: builtin/history.c
 msgid ""
-"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--] "
-"[<pathspec>...]"
+"git history reword <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]]"
 msgstr ""
-"git history split <提交> [--dry-run] [--update-refs=(branches|head)] [--] [<"
-"路径规格>...]"
+"git history reword <提交> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<密钥 ID>]]"
+
+#: builtin/history.c
+msgid ""
+"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]] [--] [<pathspec>...]"
+msgstr ""
+"git history split <提交> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<密钥 ID>]] [--] [<路径规格>...]"
+
+#: builtin/history.c
+msgid ""
+"git history squash [--dry-run] [--update-refs=(branches|head)] [--[no-]edit] "
+"[--[no-]gpg-sign[=<key-id>]] <revision-range>"
+msgstr ""
+"git history squash [--dry-run] [--update-refs=(branches|head)] [--[no-]edit] "
+"[--[no-]gpg-sign[=<密钥 ID>]] <版本范围>"
 
 #: builtin/history.c
 #, c-format
@@ -10441,6 +10542,10 @@ msgstr "无法写入 '%s'"
 #, c-format
 msgid "Aborting commit as launching the editor failed.\n"
 msgstr "启动编辑器失败，正在中止提交。\n"
+
+#: builtin/history.c
+msgid "GPG-sign rewritten commits"
+msgstr "使用 GPG 签名重写后的提交"
 
 #: builtin/history.c
 #, c-format
@@ -10487,11 +10592,6 @@ msgstr "无法更新引用 '%s'：%s"
 #, c-format
 msgid "failed to commit ref transaction: %s"
 msgstr "无法提交引用事务：%s"
-
-#: builtin/history.c
-#, c-format
-msgid "unable to parse parent of %s"
-msgstr "无法解析 %s 的父提交"
 
 #: builtin/history.c
 #, c-format
@@ -10629,6 +10729,101 @@ msgstr "该命令需要一个提交号"
 #: builtin/history.c
 msgid "cannot split up merge commit"
 msgstr "无法拆分合并提交"
+
+#: builtin/history.c
+#, c-format
+msgid "ignoring %s (%s): message body is empty"
+msgstr "忽略 %s (%s)：提交说明正文为空"
+
+#: builtin/history.c
+#, c-format
+msgid ""
+"squashing %s (%s) would overwrite 'squash!' message, please combine them "
+"using '--edit'"
+msgstr "挤压 %s (%s) 将覆盖 'squash!' 提交说明，请使用 '--edit' 合并提交说明"
+
+#: builtin/history.c
+#, c-format
+msgid "cannot squash %s (%s) that does not target base commit without '--edit'"
+msgstr "未使用 '--edit' 时，无法挤压未以基线提交为目标的 %s (%s)"
+
+#: builtin/history.c
+#, c-format
+msgid ""
+"squashing %s (%s) would discard its message, please combine them using '--"
+"edit'"
+msgstr "挤压 %s (%s) 将丢弃其提交说明，请使用 '--edit' 合并提交说明"
+
+#: builtin/history.c
+#, c-format
+msgid "cannot squash %s (%s): its target is not being squashed"
+msgstr "无法挤压 %s (%s)：其目标未被挤压"
+
+#: builtin/history.c
+msgid "ignoring rev-list options that would change how the range is walked"
+msgstr "会改变范围遍历方式的 rev-list 选项被忽略"
+
+#: builtin/history.c
+msgid "not a '<base>..<tip>' revision range"
+msgstr "不是 '<base>..<tip>' 格式的版本范围"
+
+#: builtin/history.c
+msgid "cannot squash down to root commit"
+msgstr "无法挤压至根提交"
+
+#: builtin/history.c
+msgid "cannot parse commit"
+msgstr "无法解析提交"
+
+#: builtin/history.c
+#, c-format
+msgid "parent %s of commit %s is outside the revision range"
+msgstr "提交 %2$s 的父提交 %1$s 在版本范围之外"
+
+#: builtin/history.c
+msgid "the revision range is empty"
+msgstr "版本范围为空"
+
+#: builtin/history.c
+msgid "the revision range contains more than one tip commit"
+msgstr "版本范围包含多个顶端提交"
+
+#: builtin/history.c
+msgid "the revision range holds a single commit; nothing to squash"
+msgstr "版本范围仅包含单个提交；无需挤压"
+
+#: builtin/history.c
+msgid "could not filter refs"
+msgstr "无法过滤引用"
+
+#: builtin/history.c
+#, c-format
+msgid ""
+"the following branches cannot be rewritten as descendants of the squashed "
+"commit:%s"
+msgstr "以下分支无法被重写为已挤压提交的后代：%s"
+
+#: builtin/history.c
+msgid ""
+"Use --update-refs=head to rewrite only the current branch and leave such "
+"branches untouched."
+msgstr "使用 --update-refs=head 仅重写当前分支，而保持此类分支不变。"
+
+#: builtin/history.c
+msgid "could not prepare the squash message"
+msgstr "无法准备挤压提交说明"
+
+#: builtin/history.c builtin/revert.c
+msgid "edit the commit message"
+msgstr "编辑提交说明"
+
+#: builtin/history.c
+msgid "command expects a revision range"
+msgstr "该命令需要一个版本范围"
+
+#: builtin/history.c
+msgid "failed writing squashed commit"
+msgstr "写入已挤压的提交失败"
 
 #: builtin/history.c
 msgid "cannot resolve HEAD commit"
@@ -11042,13 +11237,13 @@ msgstr "在打包对象中 fsck 检查出错"
 msgid ""
 "git init [-q | --quiet] [--bare] [--template=<template-directory>]\n"
 "         [--separate-git-dir <git-dir>] [--object-format=<format>]\n"
-"         [--ref-format=<format>]\n"
+"         [--ref-storage-format=<format>] [--object-storage-format=<format>]\n"
 "         [-b <branch-name> | --initial-branch=<branch-name>]\n"
 "         [--shared[=<permissions>]] [<directory>]"
 msgstr ""
 "git init [-q | --quiet] [--bare] [--template=<模板目录>]\n"
 "         [--separate-git-dir <git 目录>] [--object-format=<格式>]\n"
-"         [--ref-format=<格式>]\n"
+"         [--ref-storage-format=<格式>] [--object-storage-format=<格式>]\n"
 "         [-b <分支名> | --initial-branch=<分支名>]\n"
 "         [--shared[=<权限>]] [<目录>]"
 
@@ -11097,6 +11292,26 @@ msgstr "无法访问工作区 '%s'"
 #: builtin/init-db.c
 msgid "--separate-git-dir incompatible with bare repository"
 msgstr "--separate-git-dir 和纯仓库不兼容"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Reinitialized existing shared Git repository in %s%s\n"
+msgstr "在 %s%s 重新初始化已存在的共享 Git 仓库\n"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Reinitialized existing Git repository in %s%s\n"
+msgstr "在 %s%s 重新初始化已存在的 Git 仓库\n"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Initialized empty shared Git repository in %s%s\n"
+msgstr "在 %s%s 初始化空的共享 Git 仓库\n"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Initialized empty Git repository in %s%s\n"
+msgstr "在 %s%s 初始化空的 Git 仓库\n"
 
 #: builtin/interpret-trailers.c
 msgid ""
@@ -11607,6 +11822,14 @@ msgstr "在附函或单个补丁中显示和 <版本> 的差异"
 msgid "show changes against <refspec> in cover letter or single patch"
 msgstr "在附函或单个补丁中显示和 <引用规格> 的差异"
 
+#: builtin/log.c
+msgid "note"
+msgstr "注解"
+
+#: builtin/log.c
+msgid "override notes behavior for the range diff"
+msgstr "覆盖 range-diff 的注解的行为"
+
 #: builtin/log.c builtin/range-diff.c
 msgid "percentage by which creation is weighted"
 msgstr "创建权重的百分比"
@@ -11784,8 +12007,8 @@ msgid "make the output relative to the project top directory"
 msgstr "显示相对于顶级目录的文件名"
 
 #: builtin/ls-files.c
-msgid "if any <file> is not in the index, treat this as an error"
-msgstr "如果任何 <文件> 都不在索引区，视为错误"
+msgid "report an error if any <file> matches no selected path"
+msgstr "如果有任何 <文件> 未能匹配被选中的路径，则报错"
 
 #: builtin/ls-files.c builtin/merge-tree.c
 msgid "tree-ish"
@@ -11819,11 +12042,13 @@ msgstr ""
 msgid ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<key>]\n"
-"              [--symref] [<repository> [<patterns>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<repository> [<patterns>...]]"
 msgstr ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<可执行文件>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<键>]\n"
-"              [--symref] [<仓库> [<模式>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<仓库> [<模式>...]]"
 
 #: builtin/ls-remote.c
 msgid "do not print remote URL"
@@ -11864,6 +12089,10 @@ msgstr "若未找到匹配的引用则以退出码 2 退出"
 #: builtin/ls-remote.c
 msgid "show underlying ref in addition to the object pointed by it"
 msgstr "除了显示指向的对象外，显示指向的引用名"
+
+#: builtin/ls-remote.c
+msgid "show the object format used by the remote repository"
+msgstr "显示远程仓库使用的对象格式"
 
 #: builtin/ls-tree.c
 msgid "git ls-tree [<options>] <tree-ish> [<path>...]"
@@ -12312,7 +12541,7 @@ msgstr "无法写入索引。"
 msgid "Not handling anything other than two heads merge."
 msgstr "未处理两个头合并之外的任何操作。"
 
-#: builtin/merge.c builtin/sparse-checkout.c
+#: builtin/merge.c builtin/sparse-checkout.c loose.c merge-ll.c
 #, c-format
 msgid "unable to write %s"
 msgstr "无法写 %s"
@@ -15257,8 +15486,9 @@ msgid "cannot commit reflog update: %s"
 msgstr "无法提交引用日志更新：%s"
 
 #: builtin/refs.c
-msgid "git refs migrate --ref-format=<format> [--no-reflog] [--dry-run]"
-msgstr "git refs migrate --ref-format=<格式> [--no-reflog] [--dry-run]"
+msgid ""
+"git refs migrate --ref-storage-format=<format> [--no-reflog] [--dry-run]"
+msgstr "git refs migrate --ref-storage-format=<格式> [--no-reflog] [--dry-run]"
 
 #: builtin/refs.c
 msgid "git refs verify [--strict] [--verbose]"
@@ -15297,8 +15527,8 @@ msgid "git refs rename [--message=<reason>] <old-ref> <new-ref>"
 msgstr "git refs rename [--message=<原因>] <旧引用> <新引用>"
 
 #: builtin/refs.c
-msgid "specify the reference format to convert to"
-msgstr "指定要转换的引用格式"
+msgid "specify the reference storage format to convert to"
+msgstr "指定要转换到的引用存储格式"
 
 #: builtin/refs.c
 msgid "perform a non-destructive dry-run"
@@ -15309,8 +15539,8 @@ msgid "drop reflogs entirely during the migration"
 msgstr "在迁移期间丢弃引用日志"
 
 #: builtin/refs.c
-msgid "missing --ref-format=<format>"
-msgstr "缺少 --ref-format=<格式>"
+msgid "missing --ref-storage-format=<format>"
+msgstr "缺少 --ref-storage-format=<格式>"
 
 #: builtin/refs.c
 #, c-format
@@ -15404,6 +15634,54 @@ msgstr "引用不存在：'%s'"
 #, c-format
 msgid "reference already exists: '%s'"
 msgstr "引用已存在：'%s'"
+
+#: builtin/refs.c
+msgid "Reference database"
+msgstr "引用数据库"
+
+#: builtin/refs.c
+msgid "migrate the reference database to a different format"
+msgstr "将引用数据库迁移到其他格式"
+
+#: builtin/refs.c
+msgid "verify the consistency of the reference database"
+msgstr "验证引用数据库的一致性"
+
+#: builtin/refs.c
+msgid "optimize the reference database"
+msgstr "优化引用数据库"
+
+#: builtin/refs.c
+msgid "Reading references"
+msgstr "读取引用"
+
+#: builtin/refs.c
+msgid "list references"
+msgstr "列出引用"
+
+#: builtin/refs.c
+msgid "check whether a reference exists"
+msgstr "检查引用是否存在"
+
+#: builtin/refs.c
+msgid "Writing references"
+msgstr "写入引用"
+
+#: builtin/refs.c
+msgid "create a new reference"
+msgstr "创建新引用"
+
+#: builtin/refs.c
+msgid "delete a reference"
+msgstr "删除引用"
+
+#: builtin/refs.c
+msgid "update an existing reference"
+msgstr "更新现有引用"
+
+#: builtin/refs.c
+msgid "rename a reference"
+msgstr "重命名引用"
 
 #: builtin/remote.c
 msgid ""
@@ -16598,6 +16876,10 @@ msgid "register clean resolutions in index"
 msgstr "在索引中注册干净的解决方案"
 
 #: builtin/rerere.c
+msgid "skip gc while another process holds the lock"
+msgstr "当另一个进程持有锁时跳过 gc"
+
+#: builtin/rerere.c
 msgid "'git rerere forget' without paths is deprecated"
 msgstr "没有路径的 'git rerere forget' 已经过时"
 
@@ -16744,6 +17026,11 @@ msgstr "无法写入新的索引文件。"
 
 #: builtin/rev-list.c
 #, c-format
+msgid "unknown --connectivity-check mode '%s'"
+msgstr "未知的 --connectivity-check 模式 '%s'"
+
+#: builtin/rev-list.c
+#, c-format
 msgid "unable to get disk usage of %s"
 msgstr "无法得到 %s 的磁盘使用量"
 
@@ -16768,6 +17055,10 @@ msgstr "rev-list 不支持显示注解"
 #, c-format
 msgid "marked counting and '%s' cannot be used together"
 msgstr "标记计数和 '%s' 不能同时使用"
+
+#: builtin/rev-list.c
+msgid "connectivity check failed"
+msgstr "连通性检查失败"
 
 #: builtin/rev-parse.c
 msgid "git rev-parse --parseopt [<options>] -- [<args>...]"
@@ -16928,10 +17219,6 @@ msgstr "跳过当前提交并继续"
 #: builtin/revert.c
 msgid "don't automatically commit"
 msgstr "不要自动提交"
-
-#: builtin/revert.c
-msgid "edit the commit message"
-msgstr "编辑提交说明"
 
 #: builtin/revert.c
 msgid "parent-number"
@@ -17408,8 +17695,8 @@ msgid ""
 "git sparse-checkout (init | list | set | add | reapply | disable | check-"
 "rules | clean) [<options>]"
 msgstr ""
-"git sparse-checkout (init | list | set | add | reapply | disable | check\n"
-"-rules | clean) [<选项>]"
+"git sparse-checkout (init | list | set | add | reapply | disable | check-"
+"rules | clean) [<选项>]"
 
 #: builtin/sparse-checkout.c
 msgid "this worktree is not sparse"
@@ -17712,17 +17999,12 @@ msgid "cannot apply a stash in the middle of a merge"
 msgstr "无法在合并过程中应用储藏"
 
 #: builtin/stash.c
-#, c-format
-msgid "could not generate diff %s^!."
-msgstr "无法生成差异 %s^!."
+msgid "index merge failed"
+msgstr "索引合并失败"
 
 #: builtin/stash.c
 msgid "conflicts in index. Try without --index."
 msgstr "索引中有冲突。尝试不用 --index。"
-
-#: builtin/stash.c
-msgid "could not save index tree"
-msgstr "无法保存索引树"
 
 #: builtin/stash.c
 #, c-format
@@ -17854,12 +18136,12 @@ msgid "Did you forget to 'git add'?"
 msgstr "您是否忘了执行 'git add'？"
 
 #: builtin/stash.c
-msgid "No local changes to save"
-msgstr "没有要保存的本地修改"
-
-#: builtin/stash.c
 msgid "Cannot initialize stash"
 msgstr "无法初始化储藏"
+
+#: builtin/stash.c
+msgid "No local changes to save"
+msgstr "没有要保存的本地修改"
 
 #: builtin/stash.c
 msgid "Cannot save the current status"
@@ -19294,6 +19576,18 @@ msgstr "组件"
 msgid "which URL component to extract"
 msgstr "提取哪个 URL 组件"
 
+#: builtin/var.c
+msgid "git var [-z] -l"
+msgstr "git var [-z] -l"
+
+#: builtin/var.c
+msgid "git var [-z] <variable>..."
+msgstr "git var [-z] <变量>..."
+
+#: builtin/var.c
+msgid "list all variables"
+msgstr "列出所有变量"
+
 #: builtin/verify-commit.c
 msgid "git verify-commit [-v | --verbose] [--raw] <commit>..."
 msgstr "git verify-commit [-v | --verbose] [--raw] <提交>..."
@@ -20675,6 +20969,10 @@ msgid "Map author/committer names and/or E-Mail addresses"
 msgstr "映射作者/提交者的名称和/或邮件地址"
 
 #: command-list.h
+msgid "Guide to handling merge conflicts"
+msgstr "处理合并冲突的指南"
+
+#: command-list.h
 msgid "Defining submodule properties"
 msgstr "定义子模组属性"
 
@@ -20715,16 +21013,16 @@ msgid "Specifying revisions and ranges for Git"
 msgstr "指定 Git 的版本和范围"
 
 #: command-list.h
+msgid "Git's security boundary"
+msgstr "Git 的安全边界"
+
+#: command-list.h
 msgid "Mounting one repository inside another"
 msgstr "将一个仓库挂载到另一个仓库中"
 
 #: command-list.h
-msgid "A tutorial introduction to Git"
-msgstr "Git 入门教程"
-
-#: command-list.h
-msgid "A tutorial introduction to Git: part two"
-msgstr "Git 入门教程：第二部分"
+msgid "Introduction to Git for beginners"
+msgstr "面向初学者的 Git 入门指南"
 
 #: command-list.h
 msgid "Git web interface (web frontend to Git repositories)"
@@ -21054,7 +21352,7 @@ msgstr "提交祖先中包含循环"
 msgid "failed to check reachability"
 msgstr "检查可达性失败"
 
-#: commit.c object.c
+#: commit.c object.c tree-verify.c
 #, c-format
 msgid "object %s is a %s, not a %s"
 msgstr "对象 %s 是一个 %s，不是一个 %s"
@@ -21696,6 +21994,11 @@ msgstr "不允许多行注释：'%s'"
 
 #: config.c
 #, c-format
+msgid "file %s unwritable"
+msgstr "文件 %s 不可写"
+
+#: config.c
+#, c-format
 msgid "could not lock config file %s"
 msgstr "无法锁定配置文件 %s"
 
@@ -21743,11 +22046,6 @@ msgstr "无效的小节名称：%s"
 #, c-format
 msgid "refusing to work with overly long line in '%s' on line %<PRIuMAX>"
 msgstr "拒绝处理内容过长的行，位于文件 '%s' 中的第 %<PRIuMAX> 行"
-
-#: config.c
-#, c-format
-msgid "missing value for '%s'"
-msgstr "%s 的取值缺失"
 
 #: connect.c
 msgid "the remote end hung up upon initial contact"
@@ -21804,6 +22102,16 @@ msgstr "无效数据包"
 #, c-format
 msgid "protocol error: unexpected '%s'"
 msgstr "协议错误：意外的 '%s'"
+
+#: connect.c
+#, c-format
+msgid "remote advertised invalid symref-target '%s', ignoring"
+msgstr "远程通告了无效的 symref-target '%s'，已忽略"
+
+#: connect.c
+#, c-format
+msgid "remote advertised invalid ref name '%s', ignoring"
+msgstr "远程通告了无效的引用名 '%s'，已忽略"
 
 #: connect.c
 #, c-format
@@ -21938,6 +22246,11 @@ msgstr "已阻止奇怪的路径名 '%s'"
 #: connect.c
 msgid "unable to fork"
 msgstr "无法 fork"
+
+#: connected.c
+#, c-format
+msgid "unknown transfer.connectivityCheck algorithm '%s', using 'full'"
+msgstr "未知的 transfer.connectivityCheck 算法 '%s'，改用 'full'"
 
 #: connected.c
 msgid "Could not run 'git rev-list'"
@@ -22203,8 +22516,10 @@ msgstr "来自配置的数据岛正则表达式有太多的捕获组（最多 %d
 
 #: delta-islands.c
 #, c-format
-msgid "Marked %d islands, done.\n"
-msgstr "已标记 %d 个数据岛，完成。\n"
+msgid "Marked %d island, done.\n"
+msgid_plural "Marked %d islands, done.\n"
+msgstr[0] "已标记 %d 个数据岛，完成。\n"
+msgstr[1] "已标记 %d 个数据岛，完成。\n"
 
 #: diagnose.c
 #, c-format
@@ -22424,6 +22739,11 @@ msgstr "--color-moved-ws 中的无效模式 '%s'"
 #, c-format
 msgid "invalid argument to %s"
 msgstr "%s 的参数无效"
+
+#: diff.c
+#, c-format
+msgid "invalid argument to --follow: '%s'"
+msgstr "--follow 的参数无效：'%s'"
 
 #: diff.c
 #, c-format
@@ -22666,6 +22986,10 @@ msgstr "禁用重命名探测"
 #: diff.c
 msgid "use empty blobs as rename source"
 msgstr "使用空的数据对象作为重命名的源"
+
+#: diff.c
+msgid "merges"
+msgstr "merges"
 
 #: diff.c
 msgid "continue listing the history of a file beyond renames"
@@ -23052,6 +23376,11 @@ msgstr "%s 的取值格式错误：%s"
 #: environment.c
 msgid "must be one of nothing, matching, simple, upstream or current"
 msgstr "必须是其中之一：nothing、matching、simple、upstream 或 current"
+
+#: environment.c
+#, c-format
+msgid "value for '%s' exceeds maximum of %d"
+msgstr "'%s' 的值超出了最大值 %d"
 
 #: exec-cmd.c
 #, c-format
@@ -23990,14 +24319,18 @@ msgstr "响应请求的延迟超过 http.maxRetryTime（%ld > %ld 秒）"
 
 #: http.c
 #, c-format
-msgid ""
-"configured http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
-msgstr "配置的 http.retryAfter 超过了 http.maxRetryTime（%ld > %ld 秒）"
+msgid "http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
+msgstr "http.retryAfter 超过了 http.maxRetryTime（%ld > %ld 秒）"
 
 #: http.c
 #, c-format
 msgid "rate limited, waiting %ld seconds before retry"
 msgstr "速率受限，等待 %ld 秒后重试"
+
+#: http.c
+#, c-format
+msgid "HTTP %ld, waiting %ld seconds before retry"
+msgstr "HTTP %ld，等待 %ld 秒后重试"
 
 #: http.h
 #, c-format
@@ -24178,7 +24511,7 @@ msgstr "树 %2$s 中的条目 '%1$s' 具有树的模式，但不是一个树对�
 msgid "entry '%s' in tree %s has blob mode, but is not a blob"
 msgstr "树 %2$s 中的条目 '%1$s' 具有数据对象的模式，但不是一个数据对象"
 
-#: list-objects.c
+#: list-objects.c tree-verify.c
 #, c-format
 msgid "unable to load root tree for commit %s"
 msgstr "无法为提交 %s 加载根树"
@@ -24229,19 +24562,24 @@ msgstr "另一 git 进程似乎正在此仓库中运行，或者锁文件可能�
 msgid "Unable to create '%s.lock': %s"
 msgstr "无法创建 '%s.lock'：%s"
 
-#: log-tree.c object-file.c
+#: log-tree.c
 msgid "unable to create temporary object directory"
 msgstr "无法创建临时对象目录"
 
 #: loose.c
 #, c-format
-msgid "could not write loose object index %s"
+msgid "failed to write loose object index %s"
 msgstr "无法写入松散对象索引 %s"
 
 #: loose.c
 #, c-format
-msgid "failed to write loose object index %s"
-msgstr "无法写入松散对象索引 %s"
+msgid "unable to read loose object index %s"
+msgstr "无法读取松散对象索引 %s"
+
+#: loose.c
+#, c-format
+msgid "unable to lock %s"
+msgstr "无法锁定 %s"
 
 #: ls-refs.c
 #, c-format
@@ -24260,6 +24598,11 @@ msgstr "检测到被引用的 CRLF"
 #, c-format
 msgid "unable to format message: %s"
 msgstr "无法格式化消息：%s"
+
+#: merge-ll.c
+#, c-format
+msgid "unable to close %s"
+msgstr "无法关闭 %s"
 
 #: merge-ll.c
 #, c-format
@@ -24654,10 +24997,6 @@ msgid "no pack files to index."
 msgstr "没有要索引的包文件。"
 
 #: midx-write.c
-msgid "refusing to write multi-pack .bitmap without any objects"
-msgstr "拒绝写入没有任何对象的多包位图"
-
-#: midx-write.c
 msgid "unable to create temporary MIDX layer"
 msgstr "无法创建临时 MIDX 层"
 
@@ -24816,6 +25155,11 @@ msgstr "多包索引存储一个 64 位偏移，但是 off_t 太小"
 #: midx.c
 msgid "multi-pack-index large offset out of bounds"
 msgstr "多包索引大偏移区越界"
+
+#: midx.c
+#, c-format
+msgid "bad pack-int-id: %<PRIu32> (%<PRIu32> total packs)"
+msgstr "无效的 pack-int-id：%<PRIu32>（共有 %<PRIu32> 个包）"
 
 #: midx.c
 #, c-format
@@ -25050,9 +25394,33 @@ msgstr "无法从 %2$s 的包头 '%1$s' 中解析类型"
 msgid "unable to unpack contents of %s"
 msgstr "无法解压缩 %s 的内容"
 
+#: object-file.c wrapper.c
+#, c-format
+msgid "unable to create '%s'"
+msgstr "无法创建 '%s'"
+
+#: object-file.c
+#, c-format
+msgid "unable to write '%s'"
+msgstr "无法写入 '%s'"
+
+#: object-file.c
+#, c-format
+msgid "unable to close '%s'"
+msgstr "无法关闭 '%s'"
+
+#: object-file.c
+msgid "unable to lock packfiles"
+msgstr "无法锁定包文件"
+
 #: object-file.c
 msgid "unable to migrate temporary objects"
 msgstr "无法迁移临时对象"
+
+#: object-file.c
+#, c-format
+msgid "unable to create temporary object directory in %s"
+msgstr "无法在 %s 中创建临时对象目录"
 
 #. TRANSLATORS: This is a line of ambiguous object
 #. output shown when we cannot look up or parse the
@@ -25253,21 +25621,6 @@ msgstr "哈希值与 %s 不匹配"
 
 #: odb.c
 #, c-format
-msgid "object directory %s does not exist; check .git/objects/info/alternates"
-msgstr "对象目录 %s 不存在，检查 .git/objects/info/alternates"
-
-#: odb.c
-#, c-format
-msgid "unable to normalize alternate object path: %s"
-msgstr "无法规范化备用对象路径：%s"
-
-#: odb.c
-#, c-format
-msgid "%s: ignoring alternate object stores, nesting too deep"
-msgstr "%s：忽略备用对象库，嵌套太深"
-
-#: odb.c
-#, c-format
 msgid "path '%s' does not exist"
 msgstr "路径 '%s' 不存在"
 
@@ -25290,11 +25643,6 @@ msgstr "参考仓库 '%s' 是浅克隆"
 #, c-format
 msgid "reference repository '%s' is grafted"
 msgstr "参考仓库 '%s' 已被嫁接"
-
-#: odb.c
-#, c-format
-msgid "could not find object directory matching %s"
-msgstr "无法找到和 %s 匹配的对象目录"
 
 #: odb.c
 #, c-format
@@ -25339,8 +25687,32 @@ msgid "unable to read alternates file"
 msgstr "无法读取 alternates 文件"
 
 #: odb/source-files.c
-msgid "unable to move new alternates file into place"
-msgstr "无法将新的 alternates 文件移动到位"
+msgid "unable to write alternates file"
+msgstr "无法写入 alternates 文件"
+
+#: odb/source-files.c
+msgid "unable to commit alternates file"
+msgstr "无法提交 alternates 文件"
+
+#: odb/source-files.c
+#, c-format
+msgid "object directory %s does not exist; check .git/objects/info/alternates"
+msgstr "对象目录 %s 不存在，检查 .git/objects/info/alternates"
+
+#: odb/source-files.c
+#, c-format
+msgid "unable to normalize alternate object path: %s"
+msgstr "无法规范化备用对象路径：%s"
+
+#: odb/source-files.c
+#, c-format
+msgid "unable to read alternates file '%s'"
+msgstr "无法读取 alternates 文件 '%s'"
+
+#: odb/source-files.c
+#, c-format
+msgid "%s: ignoring alternate object stores, nesting too deep"
+msgstr "%s：忽略备用对象库，嵌套太深"
 
 #: odb/source-files.c
 msgid ""
@@ -25484,16 +25856,16 @@ msgid "object database transaction already pending"
 msgstr "对象数据库事务已处于待处理状态"
 
 #: odb/transaction.h
-msgid "failed to start ODB transaction"
-msgstr "启动 ODB 事务失败"
+msgid "failed to start object transaction"
+msgstr "启动对象事务失败"
 
 #: odb/transaction.h
-msgid "failed to commit ODB transaction"
-msgstr "提交 ODB 事务失败"
+msgid "failed to commit object transaction"
+msgstr "提交对象事务失败"
 
 #: odb/transaction.h
-msgid "failed to finalize ODB transaction"
-msgstr "完成 ODB 事务失败"
+msgid "failed to finalize object transaction"
+msgstr "完成对象事务失败"
 
 #: pack-bitmap-write.c
 #, c-format
@@ -25944,6 +26316,15 @@ msgid "..."
 msgstr "..."
 
 #: parse-options.c
+msgid "-NUM"
+msgstr "-数字"
+
+#: parse-options.c
+#, c-format
+msgid "opposite of --no-%s"
+msgstr "与 --no-%s 相反"
+
+#: parse-options.c
 #, c-format
 msgid "usage: %s"
 msgstr "用法：%s"
@@ -25985,15 +26366,6 @@ msgstr "%*s%s"
 #, c-format
 msgid "    %s"
 msgstr "    %s"
-
-#: parse-options.c
-msgid "-NUM"
-msgstr "-数字"
-
-#: parse-options.c
-#, c-format
-msgid "opposite of --no-%s"
-msgstr "与 --no-%s 相反"
 
 #: parse-options.h
 msgid "expiry-date"
@@ -26240,10 +26612,6 @@ msgid "%s is not supported by this command"
 msgstr "此命令不支持 %s"
 
 #: promisor-remote.c
-msgid "lazy fetching disabled; some objects may not be available"
-msgstr "已禁用延迟获取，某些对象可能不可用"
-
-#: promisor-remote.c
 msgid "promisor-remote: unable to fork off fetch subprocess"
 msgstr "promisor-remote：无法派生 fetch 子进程"
 
@@ -26259,6 +26627,17 @@ msgstr "promisor-remote：无法关闭至 fetch 子进程的标准输入"
 #, c-format
 msgid "promisor remote name cannot begin with '/': %s"
 msgstr "promisor 远程名称不能以 '/' 开始：%s"
+
+#: promisor-remote.c
+msgid "lazy fetching disabled; some objects may not be available"
+msgstr "已禁用延迟获取，某些对象可能不可用"
+
+#: promisor-remote.c
+#, c-format
+msgid ""
+"too many nested lazy fetches (%d); is a promisor remote pointing at the "
+"repository itself?"
+msgstr "嵌套的延迟获取过多（%d）；是否有一个承诺者远程指向仓库自身？"
 
 #: promisor-remote.c
 #, c-format
@@ -26497,6 +26876,11 @@ msgstr "无法枚举额外的近期对象"
 
 #: read-cache.c
 #, c-format
+msgid "index entry path is too long (%<PRIuMAX> bytes)"
+msgstr "索引条目路径太长（%<PRIuMAX> 字节）"
+
+#: read-cache.c
+#, c-format
 msgid "remove '%s'\n"
 msgstr "删除 '%s'\n"
 
@@ -26699,6 +27083,10 @@ msgid ""
 msgstr ""
 "您可以用 'git rebase --edit-todo' 修正，然后执行 'git rebase --continue'。\n"
 "或者您可以用 'git rebase --abort' 中止变基。\n"
+
+#: rebase-interactive.c
+msgid "missing value for option rebase.missingCommitsCheck. Ignoring."
+msgstr "选项 rebase.missingCommitsCheck 缺少取值。已忽略。"
 
 #: rebase-interactive.c
 #, c-format
@@ -27787,6 +28175,10 @@ msgid "push destination '%s' on remote '%s' has no local tracking branch"
 msgstr "推送目标 '%s' 至远程 '%s' 没有本地跟踪分支"
 
 #: remote.c
+msgid "cannot resolve 'simple' push to a single destination"
+msgstr "无法确定 'simple' 推送的单一目标"
+
+#: remote.c
 #, c-format
 msgid "branch '%s' has no remote for pushing"
 msgstr "分支 '%s' 没有设置要推送的远程服务器"
@@ -27799,10 +28191,6 @@ msgstr "向 '%s' 推送引用规格未包含 '%s'"
 #: remote.c
 msgid "push has no destination (push.default is 'nothing')"
 msgstr "推送无目标（push.default 是 'nothing'）"
-
-#: remote.c
-msgid "cannot resolve 'simple' push to a single destination"
-msgstr "无法解析 'simple' 推送至一个单独的目标"
 
 #: remote.c
 #, c-format
@@ -27904,6 +28292,11 @@ msgstr "您的分支基于 '%s'，但此上游分支已经不存在。\n"
 msgid "  (use \"git branch --unset-upstream\" to fixup)\n"
 msgstr "  （使用 \"git branch --unset-upstream\" 来修复）\n"
 
+#: remote.c replay.c sequencer.c
+#, c-format
+msgid "'%s' is not a valid refname"
+msgstr "'%s' 不是一个有效的引用名"
+
 #: remote.c
 #, c-format
 msgid "cannot parse expected object name '%s'"
@@ -27914,7 +28307,7 @@ msgstr "无法解析期望的对象名 '%s'"
 msgid "cannot strip one component off url '%s'"
 msgstr "无法从 URL '%s' 剥离一个组件"
 
-#: repack-geometry.c
+#: repack-geometry.c repack-midx.c
 #, c-format
 msgid "cannot open index for %s"
 msgstr "无法打开 %s 的索引"
@@ -27958,13 +28351,13 @@ msgid "unexpected MIDX output: '%s'"
 msgstr "意外的 MIDX 输出：'%s'"
 
 #: repack-midx.c
+msgid "too many objects in MIDX compaction step"
+msgstr "MIDX 压实步骤中对象过多"
+
+#: repack-midx.c
 #, c-format
 msgid "could not load pack %<PRIu32> from MIDX"
 msgstr "无法从 MIDX 加载包 %<PRIu32>"
-
-#: repack-midx.c
-msgid "too many objects in MIDX compaction step"
-msgstr "MIDX 压实步骤中对象过多"
 
 #: repack-midx.c
 #, c-format
@@ -28083,11 +28476,6 @@ msgstr "'--linearize' 不能与多个分支一起使用"
 msgid "'--ref' cannot be used with multiple revision ranges"
 msgstr "'--ref' 不能与多个版本范围一起使用"
 
-#: replay.c sequencer.c
-#, c-format
-msgid "'%s' is not a valid refname"
-msgstr "'%s' 不是一个有效的引用名"
-
 #: repository.c
 msgid "compatibility hash algorithm support requires Rust"
 msgstr "兼容性哈希算法的支持需要 Rust"
@@ -28124,6 +28512,11 @@ msgstr "写入 '%s' 失败"
 #, c-format
 msgid "Staged '%s' using previous resolution."
 msgstr "使用之前的解决方案暂存 '%s'。"
+
+#: rerere.c
+#, c-format
+msgid "could not copy resolution for '%s'"
+msgstr "无法复制 '%s' 的解决方案"
 
 #: rerere.c
 #, c-format
@@ -28202,12 +28595,8 @@ msgid "%s exists but is a symbolic ref"
 msgstr "%s 存在但为符号引用"
 
 #: revision.c
-msgid ""
-"--merge requires one of the pseudorefs MERGE_HEAD, CHERRY_PICK_HEAD, "
-"REVERT_HEAD or REBASE_HEAD"
-msgstr ""
-"--merge 选项需要指定 MERGE_HEAD、CHERRY_PICK_HEAD、REVERT_HEAD 或 "
-"REBASE_HEAD 中的一个伪引用"
+msgid "--merge requires an ongoing merge, cherry-pick, revert or rebase"
+msgstr "--merge 需要一个正在进行的合并、拣选、还原或变基操作"
 
 #: revision.c
 #, c-format
@@ -29670,10 +30059,10 @@ msgstr "无法切换目录到 '%s'"
 msgid "failed to stat '%*s%s%s'"
 msgstr "无法获取 '%*s%s%s' 状态（stat）"
 
-#: setup.c
+#: setup.c upload-pack.c
 #, c-format
-msgid "safe.directory '%s' not absolute"
-msgstr "safe.directory '%s' 不是绝对路径"
+msgid "%s '%s' not absolute"
+msgstr "%s '%s' 不是绝对路径"
 
 #: setup.c
 #, c-format
@@ -29730,6 +30119,11 @@ msgstr "无法使用纯仓库 '%s' （safe.bareRepository 为 '%s'）"
 #, c-format
 msgid "unknown ref storage format: '%s'"
 msgstr "未知的引用存储格式：'%s'"
+
+#: setup.c
+#, c-format
+msgid "unknown object storage format: '%s'"
+msgstr "未知的对象存储格式：'%s'"
 
 #: setup.c
 #, c-format
@@ -29809,6 +30203,26 @@ msgid "unable to move %s to %s"
 msgstr "无法移动 %s 至 %s"
 
 #: setup.c
+#, c-format
+msgid "unknown ref storage format specified via command line: '%s'"
+msgstr "通过命令行指定的引用存储格式未知：'%s'"
+
+#: setup.c
+#, c-format
+msgid "unknown ref storage format specified via %s: '%s'"
+msgstr "通过 %s 指定的引用存储格式未知：'%s'"
+
+#: setup.c
+#, c-format
+msgid "unknown object storage format specified via command line: '%s'"
+msgstr "通过命令行指定的对象存储格式未知：'%s'"
+
+#: setup.c
+#, c-format
+msgid "unknown object storage format specified via %s: '%s'"
+msgstr "通过 %s 指定的对象存储格式未知：'%s'"
+
+#: setup.c
 msgid "attempt to reinitialize repository with different hash"
 msgstr "尝试用不同的哈希算法重新初始化仓库"
 
@@ -29818,34 +30232,28 @@ msgid ""
 msgstr "尝试使用不同的引用存储格式重新初始化仓库"
 
 #: setup.c
+msgid ""
+"attempt to reinitialize repository with different reference storage payload"
+msgstr "尝试使用不同的引用存储载荷重新初始化仓库"
+
+#: setup.c
+msgid "attempt to reinitialize repository with different object storage format"
+msgstr "尝试使用不同的对象存储格式重新初始化仓库"
+
+#: setup.c
+msgid ""
+"attempt to reinitialize repository with different object storage payload"
+msgstr "尝试使用不同的对象存储载荷重新初始化仓库"
+
+#: setup.c
 #, c-format
 msgid "%s already exists"
 msgstr "%s 已经存在"
 
-#: setup.c
-#, c-format
-msgid "Reinitialized existing shared Git repository in %s%s\n"
-msgstr "在 %s%s 重新初始化已存在的共享 Git 仓库\n"
-
-#: setup.c
-#, c-format
-msgid "Reinitialized existing Git repository in %s%s\n"
-msgstr "在 %s%s 重新初始化已存在的 Git 仓库\n"
-
-#: setup.c
-#, c-format
-msgid "Initialized empty shared Git repository in %s%s\n"
-msgstr "在 %s%s 初始化空的共享 Git 仓库\n"
-
-#: setup.c
-#, c-format
-msgid "Initialized empty Git repository in %s%s\n"
-msgstr "在 %s%s 初始化空的 Git 仓库\n"
-
 #: sideband.c
 #, c-format
-msgid "unrecognized value for '%s': '%s'"
-msgstr "'%s' 的值无法识别：'%s'"
+msgid "unrecognized value for '%s': '%.*s'"
+msgstr "'%s' 的值无法识别：'%.*s'"
 
 #: sparse-index.c
 #, c-format
@@ -30154,8 +30562,9 @@ msgstr ""
 "'%s'\n"
 
 #: submodule.c
-msgid "could not start ls-files in .."
-msgstr "无法在 .. 中启动 ls-files"
+#, c-format
+msgid "could not start ls-files in %s"
+msgstr "无法在 %s 中启动 ls-files"
 
 #: submodule.c
 #, c-format
@@ -30263,6 +30672,10 @@ msgstr "太多提交标记为可达"
 #, c-format
 msgid "could not find MIDX with checksum %s"
 msgstr "找不到校验和为 %s 的 MIDX"
+
+#: t/helper/test-read-midx.c
+msgid "failed to load pack entry"
+msgstr "加载包条目失败"
 
 #: t/helper/test-read-midx.c
 msgid "could not determine MIDX preferred pack"
@@ -30724,6 +31137,24 @@ msgstr "无法获取服务器公布的 bundle-uri 列表"
 msgid "operation not supported by protocol"
 msgstr "协议不支持该操作"
 
+#: tree-verify.c
+#, c-format
+msgid "missing %s object %s"
+msgstr "缺失 %s 对象 %s"
+
+#: tree-verify.c
+#, c-format
+msgid "unable to read %s object %s"
+msgstr "无法读取 %s 对象 %s"
+
+#: tree-verify.c
+msgid "exceeded maximum allowed tree depth"
+msgstr "超过了允许的最大树深度"
+
+#: tree-verify.c
+msgid "cycle detected in incoming commit graph"
+msgstr "在传入的提交图中检测到环"
+
 #: tree-walk.c
 msgid "too-short tree object"
 msgstr "树对象太短"
@@ -31178,11 +31609,6 @@ msgid "unable to read gitdir file (%s)"
 msgstr "无法读取 gitdir 文件（%s）"
 
 #: worktree.c
-#, c-format
-msgid "short read (expected %<PRIuMAX> bytes, read %<PRIuMAX>)"
-msgstr "读取过短（期望 %<PRIuMAX> 字节，读取 %<PRIuMAX>）"
-
-#: worktree.c
 msgid "invalid gitdir file"
 msgstr "无效的 gitdir 文件"
 
@@ -31216,11 +31642,6 @@ msgstr "无法设定 extensions.relativeWorktrees 的配置"
 #, c-format
 msgid "could not setenv '%s'"
 msgstr "无法设置环境变量 '%s'"
-
-#: wrapper.c
-#, c-format
-msgid "unable to create '%s'"
-msgstr "无法创建 '%s'"
 
 #: wrapper.c
 #, c-format
@@ -31435,8 +31856,8 @@ msgstr "您有尚未合并的路径。"
 
 #  译者：注意保持前导空格
 #: wt-status.c
-msgid "  (fix conflicts and run \"git commit\")"
-msgstr "  （解决冲突并运行 \"git commit\"）"
+msgid "  (fix conflicts and run \"git merge --continue\")"
+msgstr "  （解决冲突并执行 \"git merge --continue\"）"
 
 #  译者：注意保持前导空格
 #: wt-status.c
@@ -31449,8 +31870,8 @@ msgstr "所有冲突已解决但您仍处于合并中。"
 
 #  译者：注意保持前导空格
 #: wt-status.c
-msgid "  (use \"git commit\" to conclude merge)"
-msgstr "  （使用 \"git commit\" 结束合并）"
+msgid "  (use \"git merge --continue\" to conclude the merge)"
+msgstr "  （使用 \"git merge --continue\" 结束合并）"
 
 #: wt-status.c
 msgid "You are in the middle of an am session."
@@ -32315,25 +32736,3 @@ msgstr "略过 %s 含备份后缀 '%s'。\n"
 #, perl-format
 msgid "Do you really want to send %s? [y|N]: "
 msgstr "您真的要发送 %s？[y|N]："
-
-#~ msgid "cannot do a partial commit during a revert."
-#~ msgstr "在还原过程中不能做部分提交。"
-
-#~ msgid "cannot do a partial commit during an am session."
-#~ msgstr "在 am 会话过程中不能做部分提交。"
-
-#~ msgid ""
-#~ "cannot do a partial commit while resolving conflicts during a rebase."
-#~ msgstr "在解决变基冲突过程中不能做部分提交。"
-
-#~ msgid "The now-empty commit has been dropped -- cannot amend."
-#~ msgstr "当前为空的提交已经被丢弃 -- 不能修订提交。"
-
-#~ msgid "You are in the middle of a revert -- cannot amend."
-#~ msgstr "您正处于一个还原过程中 -- 不能修订提交。"
-
-#~ msgid "You are in the middle of an am session -- cannot amend."
-#~ msgstr "您正处于一个 am 会话过程中 -- 不能修订提交。"
-
-#~ msgid "You are resolving conflicts during a rebase -- cannot amend."
-#~ msgstr "您正处于一个解决变基冲突的过程中 -- 不能修订提交。"

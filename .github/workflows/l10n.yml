@@ -1,57 +1,112 @@
 name: git-l10n
 
-on: [push, pull_request_target]
+# Use pull_request_target to post localization check reports on PRs from
+# forks. The check job only reads the PR's Git objects in a bare repository,
+# without checking out a working tree or executing code from the PR.
+# Only the label removal and comment jobs have pull-requests: write permission.
+#
+# GitHub's default Actions event policy can block pull_request_target for
+# public repositories. If blocked, allow the event in the policy that
+# applies to this repository to enable PR checks and report comments.
+# https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target
+on:
+  push:
+  pull_request_target:
+    # Add l10n-retest to run the current workflow against the PR again.
+    # Removing the label does not trigger another run.
+    types: [opened, synchronize, reopened, labeled]
 
-# Avoid unnecessary builds. Unlike the main CI jobs, these are not
-# ci-configurable (but could be).
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+# A job-level condition alone cannot prevent workflow cancellation.
+# Isolate unrelated labels before GitHub evaluates the jobs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+      github.event.action == 'labeled' && github.event.label.name != 'l10n-retest' &&
+      format('ignored-{0}', github.run_id) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   git-po-helper:
+    # Give skipped jobs distinct names so unrelated labels cannot replace
+    # the latest check and report for the same commit.
+    name: >-
+      ${{ github.event.action == 'labeled' && github.event.label.name != 'l10n-retest' &&
+          'Ignore unrelated label (check)' || 'Check localization commits' }}
     if: >-
-      endsWith(github.repository, '/git-po') ||
-      contains(github.head_ref, 'l10n') ||
-      contains(github.ref, 'l10n')
+      !(github.event_name == 'push' && github.event.deleted) &&
+      (github.event.action != 'labeled' || github.event.label.name == 'l10n-retest') &&
+      (endsWith(github.repository, '/git-po') ||
+       contains(github.head_ref, 'l10n') ||
+       contains(github.ref, 'l10n'))
     runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
+    timeout-minutes: 15
+    outputs:
+      report-artifact-id: ${{ steps.upload-report.outputs.artifact-id }}
+      report-artifact-name: ${{ steps.check-commits.outputs.report-artifact-name }}
     steps:
       - name: Setup base and head objects
         id: setup-tips
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.event.after }}
         run: |
-          if test "${{ github.event_name }}" = "pull_request_target"
-          then
-            base=${{ github.event.pull_request.base.sha }}
-            head=${{ github.event.pull_request.head.sha }}
-          else
-            base=${{ github.event.before }}
-            head=${{ github.event.after }}
-          fi
-          echo base=$base >>$GITHUB_OUTPUT
-          echo head=$head >>$GITHUB_OUTPUT
+          case "$GITHUB_EVENT_NAME" in
+          push)
+            base="$PUSH_BASE"
+            head="$PUSH_HEAD"
+            ;;
+          pull_request_target)
+            base="$PR_BASE"
+            head="$PR_HEAD"
+            ;;
+          *)
+            echo "Unexpected event: $GITHUB_EVENT_NAME" >&2
+            exit 1
+            ;;
+          esac
+          for oid in "$base" "$head"
+          do
+            case "$oid" in
+            ''|*[!0123456789abcdefABCDEF]*)
+              printf '%s\n' 'Expected full Git object IDs for base and head' >&2
+              exit 1
+              ;;
+            esac
+            if test "${#oid}" -ne 40 && test "${#oid}" -ne 64
+            then
+              printf '%s\n' 'Expected full Git object IDs for base and head' >&2
+              exit 1
+            fi
+          done
+          printf 'base=%s\nhead=%s\n' "$base" "$head" >>"$GITHUB_OUTPUT"
       - name: Run partial clone
+        env:
+          BASE: ${{ steps.setup-tips.outputs.base }}
+          HEAD_TIP: ${{ steps.setup-tips.outputs.head }}
         run: |
           git -c init.defaultBranch=master init --bare .
           git remote add \
             --mirror=fetch \
             origin \
-            https://github.com/${{ github.repository }}
-          # Fetch tips that may be unreachable from github.ref:
-          # - For a forced push, "$base" may be unreachable.
-          # - For a "pull_request_target" event, "$head" may be unreachable.
-          args=
-          for commit in \
-            ${{ steps.setup-tips.outputs.base }} \
-            ${{ steps.setup-tips.outputs.head }}
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          # Build the list of additional arguments for git fetch:
+          # - For a forced push, the previous tip may be unreachable from github.ref.
+          # - For a new branch, skip the all-zero "before" object ID.
+          # - For pull_request_target, fetch the PR head by object ID.
+          set --
+          for tip in "$BASE" "$HEAD_TIP"
           do
-            case $commit in
-            *[^0]*)
-              args="$args $commit"
-              ;;
-            *)
-              # Should not fetch ZERO-OID.
+            case "$tip" in
+            *[!0]*)
+              set -- "$@" "$tip"
               ;;
             esac
           done
@@ -60,52 +115,214 @@ jobs:
             --no-tags \
             --no-write-fetch-head \
             --filter=blob:none \
-            origin \
-            ${{ github.ref }} \
-            $args
-      - uses: actions/setup-go@v6
-        with:
-          go-version: '>=1.16'
-          cache: false
-      - name: Install git-po-helper
-        run: go install github.com/git-l10n/git-po-helper@main
-      - name: Install other dependencies
+            -- origin "$GITHUB_REF" "$@"
+      - name: Install gettext
         run: |
-          sudo apt-get update -q &&
+          if command -v msgfmt >/dev/null && command -v msgmerge >/dev/null
+          then
+            exit 0
+          fi
+
+          # Avoid the cost of updating the package index and running
+          # installation hooks by unpacking gettext directly.
+          dir=$(mktemp -d "$RUNNER_TEMP/gettext.XXXXXX")
+          cd "$dir"
+          updated=false
+          downloaded=true
+          if ! apt-get download gettext
+          then
+            sudo apt-get update -q
+            updated=true
+            apt-get download gettext || downloaded=false
+          fi
+
+          if $downloaded &&
+             dpkg-deb -x gettext_*.deb "$dir" &&
+             multiarch=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
+          then
+            bin="$dir/usr/bin"
+            lib="$dir/usr/lib/$multiarch"
+            lib="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+            if LD_LIBRARY_PATH="$lib" "$bin/msgfmt" --version &&
+               LD_LIBRARY_PATH="$lib" "$bin/msgmerge" --version
+            then
+              echo "$bin" >>"$GITHUB_PATH"
+              echo "LD_LIBRARY_PATH=$lib" >>"$GITHUB_ENV"
+              exit 0
+            fi
+          fi
+
+          # Fall back to a regular installation if we cannot set up
+          # or run the tools from the downloaded package.
+          if ! $updated
+          then
+            sudo apt-get update -q
+          fi
           sudo apt-get install -q -y gettext
+      - name: Install git-po-helper
+        env:
+          # Leave unset to follow the latest stable release.
+          GIT_PO_HELPER_VERSION: ${{ vars.GIT_PO_HELPER_VERSION }}
+        run: |
+          releases=https://github.com/git-l10n/git-po-helper/releases
+          tag="$GIT_PO_HELPER_VERSION"
+          if test -z "$tag"
+          then
+            release_url=$(curl --fail --silent --show-error --head --location \
+              --retry 3 --output /dev/null --write-out '%{url_effective}' \
+              "$releases/latest")
+            tag=${release_url#"$releases/tag/"}
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          then
+            echo 'Expected a git-po-helper release tag (vMAJOR.MINOR.PATCH)' >&2
+            exit 1
+          fi
+
+          url="$releases/download/$tag"
+          asset="git-po-helper-linux-$(dpkg --print-architecture)"
+          echo "Installing $asset from release $tag"
+          install_dir="$RUNNER_TEMP/git-po-helper-bin"
+          mkdir -p "$install_dir"
+          cd "$install_dir"
+          curl --fail --fail-early --silent --show-error --location --retry 3 --remote-name \
+            "$url/$asset" --remote-name "$url/$asset.sha256"
+          sha256sum --check --strict "$asset.sha256"
+          chmod +x "$asset"
+          mv "$asset" git-po-helper
+          ./git-po-helper version
+          printf '%s\n' "$install_dir" >>"$GITHUB_PATH"
       - name: Run git-po-helper
         id: check-commits
+        env:
+          BASE: ${{ steps.setup-tips.outputs.base }}
+          HEAD_TIP: ${{ steps.setup-tips.outputs.head }}
         run: |
+          # For a tag push, peel an annotated tag to its commit.
+          head_oid=$(git rev-parse --verify "$HEAD_TIP^{commit}")
+
           exit_code=0
           git-po-helper check-commits \
-            --github-action-event="${{ github.event_name }}" -- \
-            ${{ steps.setup-tips.outputs.base }}..${{ steps.setup-tips.outputs.head }} \
+            --github-action-event="$GITHUB_EVENT_NAME" -- \
+            "$BASE..$head_oid" \
             >git-po-helper.out 2>&1 || exit_code=$?
-          if test $exit_code -ne 0 || grep -q WARNING git-po-helper.out
-          then
-            # Remove ANSI colors which are proper for console logs but not
-            # proper for PR comment.
-            echo "COMMENT_BODY<<EOF" >>$GITHUB_ENV
-            perl -pe 's/\e\[[0-9;]*m//g; s/\bEOF$//g' git-po-helper.out >>$GITHUB_ENV
-            echo "EOF" >>$GITHUB_ENV
-          fi
           cat git-po-helper.out
-          exit $exit_code
-      - name: Create comment in pull request for report
-        uses: mshick/add-pr-comment@v3
+          if test "$GITHUB_EVENT_NAME" != push
+          then
+            if test "$exit_code" -ne 0
+            then
+              result='❌ L10n check failed'
+              details='View errors and warnings'
+            elif grep -q WARNING git-po-helper.out
+            then
+              result='⚠️ L10n check passed with warnings'
+              details='View warnings'
+            else
+              result='✅ L10n check passed'
+              details=
+            fi
+
+            {
+              printf '**%s**\n\n' "$result"
+              printf 'Commit \140%.12s\140 · ' "$head_oid"
+              printf '[Workflow #%s · Attempt %s](%s/%s/actions/runs/%s/attempts/%s)\n' \
+                "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SERVER_URL" \
+                "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+              if test -n "$details"
+              then
+                printf '\n<details>\n<summary>%s</summary>\n\n' "$details"
+                # Strip ANSI colors and render diagnostics as a Markdown code block.
+                perl -pe 's/\e\[[0-9;]*m//g; s/\r//g; s/^/    /' git-po-helper.out
+                printf '\n\n</details>\n'
+              fi
+            } >"$RUNNER_TEMP/l10n-comment.md"
+            printf 'report-artifact-name=l10n-report-%s-%s\n' \
+              "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >>"$GITHUB_OUTPUT"
+          fi
+          exit "$exit_code"
+      - name: Upload PR check report
+        id: upload-report
+        uses: actions/upload-artifact@v7
+        # !cancelled() overrides the implicit success() so failed checks
+        # can still upload their reports.
         if: >-
-          always() &&
-          github.event_name == 'pull_request_target' &&
-          env.COMMENT_BODY != ''
+          !cancelled() &&
+          steps.check-commits.outputs.report-artifact-name != ''
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          message: >
-            ${{ steps.check-commits.outcome == 'failure' && 'Errors and warnings' || 'Warnings' }}
-            found by [git-po-helper](https://github.com/git-l10n/git-po-helper#readme) in workflow
-            [#${{ github.run_number }}](${{ env.GITHUB_SERVER_URL }}/${{ github.repository }}/actions/runs/${{ github.run_id }}):
+          name: ${{ steps.check-commits.outputs.report-artifact-name }}
+          path: ${{ runner.temp }}/l10n-comment.md
+          if-no-files-found: error
 
-            ```
+  comment:
+    name: >-
+      ${{ github.event.action == 'labeled' && github.event.label.name != 'l10n-retest' &&
+          'Ignore unrelated label (report)' || 'Post localization report' }}
+    needs: git-po-helper
+    # !cancelled() overrides the implicit success() so failed checks
+    # can still report their results on the PR.
+    if: >-
+      !cancelled() &&
+      github.event_name != 'push' &&
+      needs.git-po-helper.outputs.report-artifact-id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write # Publish the report on the pull request.
+    steps:
+      - name: Download PR check report
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.git-po-helper.outputs.report-artifact-id }}
+          path: ${{ runner.temp }}/l10n-report
+      - name: Create PR comment for this check attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPORT_ARTIFACT_NAME: ${{ needs.git-po-helper.outputs.report-artifact-name }}
+        run: |
+          report="$RUNNER_TEMP/l10n-report/l10n-comment.md"
+          # GitHub limits PR comments to 65,536 characters.
+          if test "$(LC_ALL=C.UTF-8 wc -m <"$report")" -gt 65536
+          then
+            preview="$RUNNER_TEMP/l10n-comment-preview.md"
+            {
+              # Read characters rather than bytes to keep UTF-8 intact.
+              perl -e '
+                open my $report, "<:encoding(UTF-8)", $ARGV[0] or die "$ARGV[0]: $!";
+                binmode STDOUT, ":encoding(UTF-8)" or die "stdout: $!";
+                defined read($report, my $preview, 60_000) or die "$ARGV[0]: $!";
+                print $preview;
+              ' "$report"
+              printf '\n\n</details>\n\n'
+              printf 'Diagnostics truncated. The full report is in the \140%s\140 artifact on the workflow run.\n' \
+                "$REPORT_ARTIFACT_NAME"
+            } >"$preview"
+            report="$preview"
+          fi
+          gh pr comment "$PR_NUMBER" --body-file "$report"
 
-            ${{ env.COMMENT_BODY }}
-
-            ```
+  remove-retest-label:
+    name: Remove retest label
+    # Keep the repository and ref filters in sync with git-po-helper.
+    # Re-running an old attempt must not remove a new request.
+    if: >-
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'l10n-retest' &&
+      github.run_attempt == '1' &&
+      (endsWith(github.repository, '/git-po') ||
+       contains(github.head_ref, 'l10n') ||
+       contains(github.ref, 'l10n'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Remove l10n-retest so it can be added again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --silent --method DELETE \
+            "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/l10n-retest" ||
+          echo "::warning::Could not remove l10n-retest. Remove it manually before requesting another check."

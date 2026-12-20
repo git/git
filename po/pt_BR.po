@@ -73,8 +73,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Git\n"
 "Report-Msgid-Bugs-To: Git Mailing List <git@vger.kernel.org>\n"
-"POT-Creation-Date: 2026-09-27 15:58+0800\n"
-"PO-Revision-Date: 2026-09-17 21:30-0300\n"
+"POT-Creation-Date: 2026-12-16 21:15-0300\n"
+"PO-Revision-Date: 2026-12-16 21:17-0300\n"
 "Last-Translator: Daniel Pereira <danielmaraboo@gmail.com>\n"
 "Language-Team: Brazilian Portuguese\n"
 "Language: pt_BR\n"
@@ -107,7 +107,7 @@ msgid "could not stage '%s'"
 msgstr "não foi possível preparar '%s'"
 
 msgid "could not write index"
-msgstr "não foi possível escrever o índice"
+msgstr "não foi possível gravar o índice"
 
 #, c-format
 msgid "updated %d path\n"
@@ -167,7 +167,7 @@ msgid "Review diff"
 msgstr "Revisar o diff"
 
 msgid "show paths with changes"
-msgstr "mostrar caminhos com mudanças"
+msgstr "mostrar caminhos com alterações"
 
 msgid "add working tree state to the staged set of changes"
 msgstr ""
@@ -178,7 +178,7 @@ msgstr ""
 "reverter o conjunto de alterações preparadas de volta para a versão HEAD"
 
 msgid "pick hunks and update selectively"
-msgstr "escolher trechos e atualizar seletivamente"
+msgstr "escolher pedaços e atualizar seletivamente"
 
 msgid "view diff between HEAD and index"
 msgstr "ver diff entre HEAD e o índice"
@@ -647,7 +647,7 @@ msgstr ""
 "> - ir para o próximo arquivo, recomeçar do início ao atingir o final\n"
 "< - ir para o arquivo anterior, recomeçar do fim ao atingir o início\n"
 "? - imprimir ajuda\n"
-"RESUMO DE PEDAÇOS - Pedaços: %d, USE: %d, SKIP: %d\n"
+"HUNKS SUMMARY - Pedaços: %d, USAR: %d, PULAR: %d\n"
 
 msgid "'git apply' failed"
 msgstr "'git apply' falhou"
@@ -748,10 +748,10 @@ msgstr "A revisão não se refere a um commit"
 #, c-format
 msgid ""
 "\n"
-"Disable this message with \"git config set advice.%s false\""
+"Disable this message with \"git config set --global advice.%s false\""
 msgstr ""
 "\n"
-"Desative esta mensagem com \"git config set advice.%s false\""
+"Desative esta mensagem com \"git config set --global advice.%s false\""
 
 #, c-format
 msgid "%shint:%s%.*s%s\n"
@@ -1027,12 +1027,36 @@ msgstr ""
 "o cabeçalho do git diff não contém informações de nome de arquivo (linha %d)"
 
 #, c-format
+msgid "git diff header has \"---\" before \"new file mode\" at %s:%d"
+msgstr ""
+"o cabeçalho do git diff tem \"---\" antes de \"new file mode\" em %s:%d"
+
+#, c-format
+msgid "git diff header has \"---\" before \"new file mode\" (line %d)"
+msgstr ""
+"o cabeçalho do git diff tem \"---\" antes de \"new file mode\" (linha %d)"
+
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" at %s:%d"
+msgstr ""
+"o cabeçalho do git diff tem \"+++\" antes de \"deleted file mode\" em %s:%d"
+
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" (line %d)"
+msgstr ""
+"o cabeçalho do git diff tem \"+++\" antes de \"deleted file mode\" (linha %d)"
+
+#, c-format
 msgid "recount: unexpected line: %.*s"
 msgstr "recontagem: linha inesperada: %.*s"
 
 #, c-format
 msgid "patch fragment without header at %s:%d: %.*s"
 msgstr "fragmento de patch sem cabeçalho em %s:%d: %.*s"
+
+#, c-format
+msgid "corrupt patch: empty \"diff --git\" header at %s:%d"
+msgstr "patch corrompido: cabeçalho \"diff --git\" vazio em %s:%d"
 
 msgid "new file depends on old contents"
 msgstr "novo arquivo depende do conteúdo antigo"
@@ -1425,7 +1449,7 @@ msgid "ensure at least <n> lines of context match"
 msgstr "garantir que pelo menos <n> linhas de contexto correspondam"
 
 msgid "action"
-msgstr "ação"
+msgstr "action"
 
 msgid "detect new or modified lines that have whitespace errors"
 msgstr ""
@@ -1492,8 +1516,10 @@ msgid "path is not valid UTF-8: %s"
 msgstr "o caminho não é UTF-8 válido: %s"
 
 #, c-format
-msgid "path too long (%d chars, SHA1: %s): %s"
-msgstr "caminho muito longo (%d caracteres, SHA1: %s): %s"
+msgid "path too long (%d char, SHA1: %s): %s"
+msgid_plural "path too long (%d chars, SHA1: %s): %s"
+msgstr[0] "caminho muito longo (%d caractere, SHA1: %s): %s"
+msgstr[1] "caminho muito longo (%d caracteres, SHA1: %s): %s"
 
 #, c-format
 msgid "timestamp too large for this system: %<PRIuMAX>"
@@ -1524,7 +1550,7 @@ msgstr "o pathspec '%s' não corresponde a nenhum arquivo"
 
 #, c-format
 msgid "no such ref: %.*s"
-msgstr "referência inexistente: %.*s"
+msgstr "ref inexistente: %.*s"
 
 #, c-format
 msgid "not a valid object name: %s"
@@ -1539,14 +1565,6 @@ msgid "failed to unpack tree object %s"
 msgstr "falha ao descompactar o objeto tree %s"
 
 #, c-format
-msgid "File not found: %s"
-msgstr "Arquivo não encontrado: %s"
-
-#, c-format
-msgid "Not a regular file: %s"
-msgstr "Não é um arquivo regular: %s"
-
-#, c-format
 msgid "unclosed quote: '%s'"
 msgstr "aspas não fechadas: '%s'"
 
@@ -1559,28 +1577,28 @@ msgid "empty file name: '%s'"
 msgstr "nome de arquivo vazio: '%s'"
 
 msgid "fmt"
-msgstr "formato"
+msgstr "fmt"
 
 msgid "archive format"
 msgstr "formato do arquivo compactado"
 
 msgid "prefix"
-msgstr "prefixo"
+msgstr "prefix"
 
 msgid "prepend prefix to each pathname in the archive"
 msgstr "prefixar cada caminho no arquivo compactado com o prefixo"
 
 msgid "file"
-msgstr "arquivo"
+msgstr "file"
 
 msgid "add untracked file to archive"
 msgstr "adicionar arquivo não rastreado ao arquivo compactado"
 
 msgid "path:content"
-msgstr "caminho:conteúdo"
+msgstr "path:content"
 
 msgid "write the archive to this file"
-msgstr "escrever o arquivo compactado neste arquivo"
+msgstr "gravar o archive neste arquivo"
 
 msgid "read .gitattributes in working directory"
 msgstr "ler .gitattributes no diretório de trabalho"
@@ -1589,7 +1607,7 @@ msgid "report archived files on stderr"
 msgstr "reportar arquivos arquivados na stderr"
 
 msgid "time"
-msgstr "tempo"
+msgstr "time"
 
 msgid "set modification time of archive entries"
 msgstr "definir o tempo de modificação das entradas do arquivo compactado"
@@ -1601,13 +1619,13 @@ msgid "list supported archive formats"
 msgstr "listar os formatos de arquivo compactado suportados"
 
 msgid "repo"
-msgstr "repositório"
+msgstr "repo"
 
 msgid "retrieve the archive from remote repository <repo>"
 msgstr "recuperar o arquivo compactado do repositório remoto <repo>"
 
 msgid "command"
-msgstr "comando"
+msgstr "command"
 
 msgid "path to the remote git-upload-archive command"
 msgstr "caminho para o comando remoto git-upload-archive"
@@ -1621,6 +1639,14 @@ msgstr "a opção '%s' requer '%s'"
 
 msgid "Unexpected option --output"
 msgstr "Opção inesperada --output"
+
+#, c-format
+msgid "File not found: %s"
+msgstr "Arquivo não encontrado: %s"
+
+#, c-format
+msgid "Not a regular file: %s"
+msgstr "Não é um arquivo regular: %s"
 
 #, c-format
 msgid "extra command line parameter '%s'"
@@ -1871,7 +1897,7 @@ msgstr ""
 
 #, c-format
 msgid "not tracking: ambiguous information for ref '%s'"
-msgstr "sem rastreamento: informação ambígua para o ref '%s'"
+msgstr "sem rastreamento: informação ambígua para a ref '%s'"
 
 #. #-#-#-#-#  branch.c.po  #-#-#-#-#
 #. TRANSLATORS: This is a line listing a remote with duplicate
@@ -1902,7 +1928,7 @@ msgid ""
 "different remotes' fetch refspecs map into different\n"
 "tracking namespaces."
 msgstr ""
-"Existem múltiplos remotos cujos refspecs de fetch mapeiam para o ref\n"
+"Existem múltiplos remotos cujos refspecs de fetch mapeiam para a ref\n"
 "de rastreamento remoto '%s':\n"
 "%s\n"
 "Isso é tipicamente um erro de configuração.\n"
@@ -1926,7 +1952,7 @@ msgstr "já existe um branch chamado '%s'"
 #, c-format
 msgid "cannot force update the branch '%s' used by worktree at '%s'"
 msgstr ""
-"não é possível forçar a atualização do branch '%s' utilizado pelo worktree "
+"não é possível forçar a atualização do branch '%s' utilizado pela worktree "
 "em '%s'"
 
 #, c-format
@@ -1988,7 +2014,7 @@ msgstr "submódulo '%s': não é possível criar o branch '%s'"
 
 #, c-format
 msgid "'%s' is already used by worktree at '%s'"
-msgstr "'%s' já está sendo utilizado pelo worktree em '%s'"
+msgstr "'%s' já está sendo utilizado pela worktree em '%s'"
 
 msgid "git add [<options>] [--] <pathspec>..."
 msgstr "git add [<options>] [--] <pathspec>..."
@@ -2450,7 +2476,7 @@ msgid "n"
 msgstr "n"
 
 msgid "format"
-msgstr "formato"
+msgstr "format"
 
 msgid "format the patch(es) are in"
 msgstr "formato em que o(s) patch(es) estão"
@@ -2491,7 +2517,7 @@ msgid "use current timestamp for author date"
 msgstr "usar o timestamp atual para a data do autor"
 
 msgid "key-id"
-msgstr "id-da-chave"
+msgstr "key-id"
 
 msgid "GPG-sign commits"
 msgstr "assinar os commits com GPG"
@@ -2766,7 +2792,7 @@ msgstr "HEAD inválido - ref simbólica estranha"
 
 #, c-format
 msgid "invalid ref: '%s'"
-msgstr "referência inválida: '%s'"
+msgstr "ref inválida: '%s'"
 
 msgid "You need to start by \"git bisect start\"\n"
 msgstr "Você precisa começar por \"git bisect start\"\n"
@@ -2889,6 +2915,10 @@ msgid "must end with a color"
 msgstr "deve terminar com uma cor"
 
 #, c-format
+msgid "missing value for '%s'"
+msgstr "valor ausente para '%s'"
+
+#, c-format
 msgid "unknown value for config '%s': %s"
 msgstr "valor desconhecido para a configuração '%s': %s"
 
@@ -2898,6 +2928,14 @@ msgid ""
 msgstr ""
 "opção diff-algorithm aceita \"myers\", \"minimal\", \"patience\" e "
 "\"histogram\""
+
+#, c-format
+msgid "ignoring overly large ignore-revs blob '%s'"
+msgstr "ignorando blob ignore-revs excessivamente grande '%s'"
+
+#, c-format
+msgid "ignoring overly large ignore-revs file '%s'"
+msgstr "ignorando arquivo ignore-revs excessivamente grande '%s'"
 
 #, c-format
 msgid "cannot find revision %s to ignore"
@@ -2982,7 +3020,7 @@ msgid "use <file>'s contents as the final image"
 msgstr "usar o conteúdo de <file> como a imagem final"
 
 msgid "score"
-msgstr "pontuação"
+msgstr "score"
 
 msgid "find line copies within and across files"
 msgstr "encontrar cópias de linha dentro e entre arquivos"
@@ -2991,7 +3029,7 @@ msgid "find line movements within and across files"
 msgstr "encontrar movimentos de linha dentro e entre arquivos"
 
 msgid "range"
-msgstr "intervalo"
+msgstr "range"
 
 msgid "process only line range <start>,<end> or function :<funcname>"
 msgstr ""
@@ -3084,7 +3122,8 @@ msgstr "o branch '%s' não foi totalmente mesclado"
 
 #, c-format
 msgid "If you are sure you want to delete it, run 'git branch -D %s'"
-msgstr "Se você tem certeza que deseja excluí-lo, execute 'git branch -D %s'"
+msgstr ""
+"Se você tem certeza de que deseja excluí-lo, execute 'git branch -D %s'"
 
 msgid "update of config-file failed"
 msgstr "falha ao atualizar o arquivo de configuração"
@@ -3112,7 +3151,7 @@ msgid ""
 "Did you forget --remote?"
 msgstr ""
 "branch '%s' não encontrado.\n"
-"Você esqueceu da opção --remote?"
+"Você esqueceu a opção --remote?"
 
 #, c-format
 msgid "branch '%s' not found"
@@ -3120,11 +3159,11 @@ msgstr "branch '%s' não encontrado"
 
 #, c-format
 msgid "Would delete remote-tracking branch %s (was %s).\n"
-msgstr "Excluiria a branch de rastreamento remoto %s (era %s).\n"
+msgstr "Excluiria o branch de rastreamento remoto %s (era %s).\n"
 
 #, c-format
 msgid "Would delete branch %s (was %s).\n"
-msgstr "Excluiria a branch %s (era %s).\n"
+msgstr "Excluiria o branch %s (era %s).\n"
 
 #, c-format
 msgid "Deleted remote-tracking branch %s (was %s).\n"
@@ -3295,7 +3334,7 @@ msgid "edit the description for the branch"
 msgstr "editar a descrição do branch"
 
 msgid "pattern"
-msgstr "padrão"
+msgstr "pattern"
 
 msgid "delete merged branches whose upstream matches <pattern> (repeatable)"
 msgstr ""
@@ -3325,7 +3364,7 @@ msgid "list branches in columns"
 msgstr "listar branches em colunas"
 
 msgid "object"
-msgstr "objeto"
+msgstr "object"
 
 msgid "print only branches of the object"
 msgstr "imprimir apenas os branches do objeto"
@@ -3481,7 +3520,7 @@ msgstr ""
 "Você pode excluir quaisquer linhas que não deseja compartilhar.\n"
 
 msgid "mode"
-msgstr "modo"
+msgstr "mode"
 
 msgid ""
 "create an additional zip archive of detailed diagnostics (default 'stats')"
@@ -3878,7 +3917,7 @@ msgid "read list of paths from the standard input"
 msgstr "ler lista de caminhos da entrada padrão"
 
 msgid "write the content to temporary files"
-msgstr "escrever o conteúdo em arquivos temporários"
+msgstr "gravar o conteúdo em arquivos temporários"
 
 msgid "copy out the files from named stage"
 msgstr "copiar os arquivos do stage nomeado"
@@ -3975,7 +4014,7 @@ msgstr "não foi possível atualizar o HEAD"
 
 #, c-format
 msgid "Reset branch '%s'\n"
-msgstr "Redefinir o branch '%s'\n"
+msgstr "Branch '%s' redefinido\n"
 
 #, c-format
 msgid "Already on '%s'\n"
@@ -3995,7 +4034,9 @@ msgstr "Mudou para o branch '%s'\n"
 
 #, c-format
 msgid " ... and %d more.\n"
-msgstr " ... e %d mais.\n"
+msgid_plural " ... and %d more.\n"
+msgstr[0] " ... e mais %d.\n"
+msgstr[1] " ... e mais %d.\n"
 
 #, c-format
 msgid ""
@@ -4106,7 +4147,9 @@ msgstr "apenas uma referência esperada"
 
 #, c-format
 msgid "only one reference expected, %d given."
-msgstr "apenas uma referência esperada, %d fornecida."
+msgid_plural "only one reference expected, %d given."
+msgstr[0] "apenas uma referência esperada, %d fornecida."
+msgstr[1] "apenas uma referência esperada, %d fornecidas."
 
 #, c-format
 msgid "invalid reference: %s"
@@ -4197,10 +4240,10 @@ msgstr "'%s' não pode receber <start-point>"
 
 #, c-format
 msgid "Cannot switch branch to a non-commit '%s'"
-msgstr "Não é possível mudar o branch para um '%s' sem commit"
+msgstr "Não é possível mudar o branch para '%s', que não é um commit"
 
 msgid "missing branch or commit argument"
-msgstr "branch ausente ou argumento de commit"
+msgstr "argumento de branch ou commit ausente"
 
 #, c-format
 msgid "unknown conflict style '%s'"
@@ -4210,7 +4253,7 @@ msgid "perform a 3-way merge with the new branch"
 msgstr "realizar um merge de 3 vias com o novo branch"
 
 msgid "style"
-msgstr "estilo"
+msgstr "style"
 
 msgid "conflict style (merge, diff3, or zdiff3)"
 msgstr "estilo de conflito (merge, diff3 ou zdiff3)"
@@ -4231,7 +4274,7 @@ msgid "update ignored files (default)"
 msgstr "atualizar arquivos ignorados (padrão)"
 
 msgid "do not check if another worktree is using this branch"
-msgstr "não verificar se outra árvore de trabalho está usando este branch"
+msgstr "não verificar se outra worktree está usando este branch"
 
 msgid "checkout our version for unmerged files"
 msgstr "fazer checkout da nossa versão para arquivos não mesclados"
@@ -4298,10 +4341,10 @@ msgid "create/reset and checkout a branch"
 msgstr "criar/redefinir e fazer checkout de um branch"
 
 msgid "create reflog for new branch"
-msgstr "criar reflog para nova branch"
+msgstr "criar reflog para o novo branch"
 
 msgid "second guess 'git checkout <no-such-branch>' (default)"
-msgstr "segundo palpite 'git checkout <no-such-branch>' (padrão)"
+msgstr "adivinhar a intenção de 'git checkout <no-such-branch>' (padrão)"
 
 msgid "use overlay mode (default)"
 msgstr "usar o modo de sobreposição (padrão)"
@@ -4313,7 +4356,7 @@ msgid "create/reset and switch to a branch"
 msgstr "criar/redefinir e mudar para um branch"
 
 msgid "second guess 'git switch <no-such-branch>'"
-msgstr "segundo palpite 'git switch <no-such-branch>'"
+msgstr "adivinhar a intenção de 'git switch <no-such-branch>'"
 
 msgid "throw away local modifications"
 msgstr "descartar as modificações locais"
@@ -4540,7 +4583,7 @@ msgid "unable to update %s"
 msgstr "não foi possível atualizar %s"
 
 msgid "failed to initialize sparse-checkout"
-msgstr "falha ao inicializar o checkout esparso"
+msgstr "falha ao inicializar o sparse-checkout"
 
 msgid "remote HEAD refers to nonexistent ref, unable to checkout"
 msgstr ""
@@ -4581,7 +4624,7 @@ msgid "setup as shared repository"
 msgstr "configurar como repositório compartilhado"
 
 msgid "pathspec"
-msgstr "especificação de caminho"
+msgstr "pathspec"
 
 msgid "initialize submodules in the clone"
 msgstr "inicializar submódulos no clone"
@@ -4590,7 +4633,7 @@ msgid "number of submodules cloned in parallel"
 msgstr "número de submódulos clonados em paralelo"
 
 msgid "template-directory"
-msgstr "diretório de modelo"
+msgstr "template-directory"
 
 msgid "directory from which templates will be used"
 msgstr "diretório a partir do qual os modelos serão usados"
@@ -4602,7 +4645,7 @@ msgid "use --reference only while cloning"
 msgstr "use --reference apenas durante a clonagem"
 
 msgid "name"
-msgstr "nome"
+msgstr "name"
 
 msgid "use <name> instead of 'origin' to track upstream"
 msgstr "usar <name> em vez de 'origin' para rastrear o upstream"
@@ -4617,7 +4660,7 @@ msgid "path to git-upload-pack on the remote"
 msgstr "caminho para o git-upload-pack no remoto"
 
 msgid "depth"
-msgstr "profundidade"
+msgstr "depth"
 
 msgid "create a shallow clone of that depth"
 msgstr "criar um clone raso dessa profundidade"
@@ -4626,7 +4669,7 @@ msgid "create a shallow clone since a specific time"
 msgstr "criar um clone raso desde um horário específico"
 
 msgid "ref"
-msgstr "referência"
+msgstr "ref"
 
 msgid "deepen history of shallow clone, excluding ref"
 msgstr "aprofundar o histórico do clone raso, excluindo ref"
@@ -4638,7 +4681,7 @@ msgid "clone tags, and make later fetches not to follow them"
 msgstr "clonar tags e fazer com que fetches posteriores não as sigam"
 
 msgid "any cloned submodules will be shallow"
-msgstr "quaisquer submódulos clonados serão superficiais"
+msgstr "quaisquer submódulos clonados serão rasos"
 
 msgid "gitdir"
 msgstr "gitdir"
@@ -4646,20 +4689,23 @@ msgstr "gitdir"
 msgid "separate git dir from working tree"
 msgstr "separar o diretório git da árvore de trabalho"
 
-msgid "specify the reference format to use"
-msgstr "especificar o formato de referência a ser usado"
+msgid "specify the reference storage format to use"
+msgstr "especificar o formato de armazenamento de referências a ser usado"
+
+msgid "specify the object storage format to use"
+msgstr "especificar o formato de armazenamento de objetos a ser usado"
 
 msgid "key=value"
-msgstr "chave=valor"
+msgstr "key=value"
 
 msgid "set config inside the new repository"
 msgstr "definir configuração dentro do novo repositório"
 
 msgid "server-specific"
-msgstr "específico do servidor"
+msgstr "server-specific"
 
 msgid "option to transmit"
-msgstr "opção de transmitir"
+msgstr "opção a ser transmitida"
 
 msgid "apply partial clone filters to submodules"
 msgstr "aplicar filtros de clone parcial a submódulos"
@@ -4688,7 +4734,11 @@ msgstr "Você deve especificar um repositório para clonar."
 
 #, c-format
 msgid "unknown ref storage format '%s'"
-msgstr "formato de armazenamento de referência desconhecido '%s'"
+msgstr "formato de armazenamento de refs desconhecido '%s'"
+
+#, c-format
+msgid "unknown object storage format '%s'"
+msgstr "formato de armazenamento de objetos desconhecido '%s'"
 
 #, c-format
 msgid "repository '%s' does not exist"
@@ -4734,7 +4784,7 @@ msgstr ""
 
 #, c-format
 msgid "'%s' is not a valid remote name"
-msgstr "'%s' não é um nome remoto válido"
+msgstr "'%s' não é um nome de remoto válido"
 
 msgid "--depth is ignored in local clones; use file:// instead."
 msgstr "--depth é ignorado em clones locais; use file:// em vez disso."
@@ -4755,6 +4805,17 @@ msgstr "o repositório de origem é raso, recusando-se a clonar."
 msgid "source repository is shallow, ignoring --local"
 msgstr "o repositório de origem é raso, ignorando --local"
 
+msgid "cannot perform local clone with non-default object storage format"
+msgstr ""
+"não é possível realizar um clone local com formato de armazenamento de "
+"objetos não padrão"
+
+msgid ""
+"falling back to non-local clone because of non-default object storage format"
+msgstr ""
+"recorrendo a um clone não local por causa do formato de armazenamento de "
+"objetos não padrão"
+
 msgid "--local is ignored"
 msgstr "--local é ignorado"
 
@@ -4766,10 +4827,10 @@ msgstr "falha ao inicializar o repositório, ignorando a URI de bundle"
 
 #, c-format
 msgid "failed to fetch objects from bundle URI '%s'"
-msgstr "falha ao buscar objetos da URI de bundle '%s'"
+msgstr "falha ao fazer fetch dos objetos da URI de bundle '%s'"
 
 msgid "failed to fetch advertised bundles"
-msgstr "falha ao buscar os bundles anunciados"
+msgstr "falha ao fazer fetch dos bundles anunciados"
 
 msgid "remote transport reported error"
 msgstr "erro relatado de transporte remoto"
@@ -4843,6 +4904,10 @@ msgid "if the commit-graph is split, only verify the tip file"
 msgstr "se o commit-graph está dividido, verificar apenas o arquivo tip"
 
 #, c-format
+msgid "could not find object directory matching %s"
+msgstr "não foi possível encontrar o diretório de objetos correspondente a %s"
+
+#, c-format
 msgid "Could not open commit-graph '%s'"
 msgstr "Não foi possível abrir o commit-graph '%s'"
 
@@ -4882,7 +4947,7 @@ msgid "enable computation for changed paths"
 msgstr "habilitar computação para caminhos modificados"
 
 msgid "allow writing an incremental commit-graph file"
-msgstr "permitir a escrita de um arquivo commit-graph incremental"
+msgstr "permitir a gravação de um arquivo commit-graph incremental"
 
 msgid "maximum number of commits in a non-base split commit-graph"
 msgstr "número máximo de commits em um commit-graph dividido não-base"
@@ -4929,13 +4994,13 @@ msgid "git commit-tree: failed to close '%s'"
 msgstr "git commit-tree: falha ao fechar '%s'"
 
 msgid "parent"
-msgstr "pai"
+msgstr "parent"
 
 msgid "id of a parent commit object"
 msgstr "id de um objeto de commit pai"
 
 msgid "message"
-msgstr "mensagem"
+msgstr "message"
 
 msgid "commit message"
 msgstr "mensagem de commit"
@@ -4981,7 +5046,7 @@ msgid ""
 "it empty. You can repeat your command with --allow-empty, or you can\n"
 "remove the commit entirely with \"git reset HEAD^\".\n"
 msgstr ""
-"Você pediu para fazer um amend no commit mais recente, mas fazer isso o "
+"Você pediu para fazer amend do commit mais recente, mas fazer isso o "
 "tornaria\n"
 "vazio. Você pode repetir o seu comando com --allow-empty, ou você pode\n"
 "remover o commit inteiramente com \"git reset HEAD^\".\n"
@@ -5034,7 +5099,7 @@ msgid "failed to unpack HEAD tree object"
 msgstr "falha ao descompactar o objeto tree de HEAD"
 
 msgid "No paths with --include/--only does not make sense."
-msgstr "Nenhum caminho com --include/--only não faz sentido."
+msgstr "--include/--only sem caminhos não faz sentido."
 
 msgid "unable to create temporary index"
 msgstr "não foi possível criar o índice temporário"
@@ -5183,7 +5248,7 @@ msgstr ""
 
 #, c-format
 msgid "%sAuthor:    %.*s <%.*s>"
-msgstr "%sAutor:    %.*s <%.*s>"
+msgstr "%sAutor:     %.*s <%.*s>"
 
 #, c-format
 msgid "%sDate:      %s"
@@ -5270,7 +5335,7 @@ msgid "compute full ahead/behind values"
 msgstr "computar valores completos de ahead/behind"
 
 msgid "version"
-msgstr "versão"
+msgstr "version"
 
 msgid "machine-readable output"
 msgstr "saída legível por máquina"
@@ -5294,7 +5359,7 @@ msgstr ""
 "(Padrão: traditional)"
 
 msgid "when"
-msgstr "quando"
+msgstr "when"
 
 msgid ""
 "ignore changes to submodules, optional when: all, dirty, untracked. "
@@ -5329,13 +5394,13 @@ msgid "read message from file"
 msgstr "ler mensagem de um arquivo"
 
 msgid "author"
-msgstr "autor"
+msgstr "author"
 
 msgid "override author for commit"
 msgstr "substituir autor do commit"
 
 msgid "date"
-msgstr "data"
+msgstr "date"
 
 msgid "override date for commit"
 msgstr "substituir data do commit"
@@ -5454,7 +5519,7 @@ msgid ""
 "new index file. Check that disk is not full and quota is\n"
 "not exceeded, and then \"git restore --staged :/\" to recover."
 msgstr ""
-"o repositório foi atualizado, mas não foi possível escrever\n"
+"o repositório foi atualizado, mas não foi possível gravar\n"
 "o novo arquivo de índice. Verifique se o disco não está cheio e se a cota\n"
 "não foi excedida e, em seguida, execute \"git restore --staged :/\" para "
 "recuperar."
@@ -5541,7 +5606,7 @@ msgid "Type"
 msgstr "Tipo"
 
 msgid "type"
-msgstr "tipo"
+msgstr "type"
 
 msgid "value is given this type"
 msgstr "o valor é deste tipo"
@@ -5605,8 +5670,14 @@ msgid "missing value to set to the variable '%s'"
 msgstr "valor ausente para definir na variável '%s'"
 
 #, c-format
-msgid "did you mean \"git config set %s %s\"?"
-msgstr "você quis dizer \"git config set %s %s\"?"
+msgid ""
+"did you mean:\n"
+"\n"
+"\tgit config set %s"
+msgstr ""
+"você quis dizer:\n"
+"\n"
+"\tgit config set %s"
 
 #, c-format
 msgid "missing value to set to a variable with an invalid name '%s'"
@@ -5638,7 +5709,7 @@ msgid "writing to stdin is not supported"
 msgstr "não há suporte para escrita na entrada padrão"
 
 msgid "writing config blobs is not supported"
-msgstr "não há suporte para escrever blobs de configuração"
+msgstr "não há suporte para gravar blobs de configuração"
 
 #, c-format
 msgid ""
@@ -5716,7 +5787,7 @@ msgid "show config matching the given URL"
 msgstr "mostrar configuração que corresponda à URL fornecida"
 
 msgid "value"
-msgstr "valor"
+msgstr "value"
 
 msgid "use default value when missing entry"
 msgstr "usar valor padrão quando a entrada estiver ausente"
@@ -6008,7 +6079,7 @@ msgid "show abbreviated commit object as fallback"
 msgstr "mostrar objeto commit abreviado como alternativa"
 
 msgid "mark"
-msgstr "marca"
+msgstr "mark"
 
 msgid "append <mark> on dirty working tree (default: \"-dirty\")"
 msgstr "acrescentar <mark> em árvore de trabalho suja (padrão: \"-dirty\")"
@@ -6181,7 +6252,7 @@ msgid "use symlinks in dir-diff mode"
 msgstr "usar links simbólicos no modo dir-diff"
 
 msgid "tool"
-msgstr "ferramenta"
+msgstr "tool"
 
 msgid "use the specified diff tool"
 msgstr "usar a ferramenta de diff especificada"
@@ -6400,7 +6471,7 @@ msgid "anonymize output"
 msgstr "anonimizar a saída"
 
 msgid "from:to"
-msgstr "de:para"
+msgstr "from:to"
 
 msgid "convert <from> to <to> in anonymized output"
 msgstr "converter <from> para <to> na saída anonimizada"
@@ -6898,6 +6969,10 @@ msgid "unknown --signed-tags mode '%s'"
 msgstr "modo '%s' desconhecido de --signed-tags"
 
 #, c-format
+msgid "option '%s' forbidden in input without --allow-unsafe-features"
+msgstr "opção '%s' proibida na entrada sem --allow-unsafe-features"
+
+#, c-format
 msgid "feature '%s' forbidden in input without --allow-unsafe-features"
 msgstr "funcionalidade '%s' proibida na entrada sem --allow-unsafe-features"
 
@@ -7030,6 +7105,9 @@ msgstr "git fetch --all [<options>]"
 msgid "fetch.parallel cannot be negative"
 msgstr "fetch.parallel não pode ser negativo"
 
+msgid "missing value for 'fetch.followRemoteHEAD'"
+msgstr "valor ausente para 'fetch.followRemoteHEAD'"
+
 #, c-format
 msgid "unrecognized fetch.followRemoteHEAD value '%s' ignored"
 msgstr "valor fetch.followRemoteHEAD não reconhecido '%s' ignorado"
@@ -7058,7 +7136,7 @@ msgid "[tag update]"
 msgstr "[tag atualizada]"
 
 msgid "unable to update local ref"
-msgstr "não foi possível atualizar o ref local"
+msgstr "não foi possível atualizar a ref local"
 
 msgid "would clobber existing tag"
 msgstr "sobrescreveria a tag existente"
@@ -7109,7 +7187,7 @@ msgstr "%s não enviou todos os objetos necessários"
 
 #, c-format
 msgid "rejected %s because shallow roots are not allowed to be updated"
-msgstr "rejeitado %s porque shallow roots não podem ser atualizadas"
+msgstr "%s foi rejeitado porque raízes rasas não podem ser atualizadas"
 
 msgid "[deleted]"
 msgstr "[excluído]"
@@ -7173,30 +7251,26 @@ msgid ""
 "migrate your repository to use the 'reftable' backend with the\n"
 "following command:\n"
 "\n"
-"    git refs migrate --ref-format=reftable\n"
+"    git refs migrate --ref-storage-format=reftable\n"
 "\n"
 "Please keep in mind that not all implementations of Git support this\n"
 "new format yet. So if you use tools other than Git to access this\n"
 "repository it may not be an option to migrate to reftables.\n"
 msgstr ""
-"Você está em um sistema de arquivos insensível a maiúsculas/minúsculas, e o "
-"remoto do qual você está\n"
-"tentando fazer fetch possui referências que diferem apenas em maiúsculas/"
-"minúsculas. É\n"
-"impossível armazenar essas referências com o backend 'files'. Você\n"
-"pode aceitar isso como está, caso em que não será capaz de\n"
-"armazenar todas as referências do remoto no disco. Ou você pode "
-"alternativamente\n"
-"migrar seu repositório para usar o backend 'reftable' com o\n"
-"seguinte comando:\n"
+"Você está em um sistema de arquivos que não diferencia maiúsculas de\n"
+"minúsculas, e o remoto do qual você está tentando fazer fetch possui\n"
+"referências que diferem apenas em maiúsculas/minúsculas. É impossível\n"
+"armazenar essas referências com o backend 'files'. Você pode aceitar\n"
+"isso como está, caso em que não será possível armazenar todas as\n"
+"referências do remoto no disco. Ou, alternativamente, pode migrar seu\n"
+"repositório para usar o backend 'reftable' com o seguinte comando:\n"
 "\n"
-"    git refs migrate --ref-format=reftable\n"
+"    git refs migrate --ref-storage-format=reftable\n"
 "\n"
-"Por favor, tenha em mente que nem todas as implementações do Git suportam "
-"este\n"
-"novo formato ainda. Portanto, se você usa ferramentas além do Git para "
-"acessar este\n"
-"repositório, migrar para reftables pode não ser uma opção.\n"
+"Tenha em mente que nem todas as implementações do Git suportam este\n"
+"novo formato ainda. Portanto, se você usa outras ferramentas além do Git\n"
+"para acessar este repositório, migrar para reftables pode não ser uma\n"
+"opção.\n"
 
 #, c-format
 msgid ""
@@ -7208,7 +7282,7 @@ msgstr ""
 
 #, c-format
 msgid "fetching ref %s failed: %s"
-msgstr "falha ao buscar a ref %s: %s"
+msgstr "falha ao fazer fetch da ref %s: %s"
 
 msgid "multiple branches detected, incompatible with --set-upstream"
 msgstr "múltiplos branches detectados, incompatível com --set-upstream"
@@ -7288,7 +7362,7 @@ msgid "do not fetch all tags (--no-tags)"
 msgstr "não fazer fetch de todas as tags (--no-tags)"
 
 msgid "number of submodules fetched in parallel"
-msgstr "número de submódulos buscados em paralelo"
+msgstr "número de submódulos com fetch em paralelo"
 
 msgid "modify the refspec to place all refs within refs/prefetch/"
 msgstr ""
@@ -7303,7 +7377,7 @@ msgstr ""
 "tags alteradas"
 
 msgid "on-demand"
-msgstr "sob demanda"
+msgstr "on-demand"
 
 msgid "control recursive fetching of submodules"
 msgstr "controlar o fetch recursivo de submódulos"
@@ -7315,7 +7389,7 @@ msgid "keep downloaded pack"
 msgstr "manter o pack baixado"
 
 msgid "allow updating of HEAD ref"
-msgstr "permitir a atualização do ref HEAD"
+msgstr "permitir a atualização da ref HEAD"
 
 msgid "deepen history of shallow clone"
 msgstr "aprofundar o histórico do clone raso"
@@ -7349,13 +7423,13 @@ msgid "specify fetch refmap"
 msgstr "especificar refmap de fetch"
 
 msgid "revision"
-msgstr "revisão"
+msgstr "revision"
 
 msgid "report that we have only objects reachable from this object"
 msgstr "relatar que temos apenas objetos alcançáveis deste objeto"
 
 msgid "ensure this ref is always sent as a negotiation have"
-msgstr "garantir que este ref seja sempre enviado como uma negociação de have"
+msgstr "garantir que esta ref seja sempre enviada como um have da negociação"
 
 msgid "do not fetch a packfile; instead, print ancestors of negotiation tips"
 msgstr ""
@@ -7369,7 +7443,7 @@ msgid "check for forced-updates on all updated branches"
 msgstr "verificar atualizações forçadas em todos os branches atualizados"
 
 msgid "write the commit-graph after fetching"
-msgstr "escrever o commit-graph após o fetch"
+msgstr "gravar o commit-graph após o fetch"
 
 msgid "accept refspecs from stdin"
 msgstr "aceitar refspecs do stdin"
@@ -7382,7 +7456,7 @@ msgstr "--unshallow em um repositório completo não faz sentido"
 
 #, c-format
 msgid "failed to fetch bundles from '%s'"
-msgstr "falha ao buscar bundles de '%s'"
+msgstr "falha ao fazer fetch dos bundles de '%s'"
 
 msgid "fetch --all does not take a repository argument"
 msgstr "fetch --all não aceita um argumento de repositório"
@@ -7415,10 +7489,10 @@ msgstr ""
 "extensions.partialclone"
 
 msgid "--atomic can only be used when fetching from one remote"
-msgstr "--atomic só pode ser usado ao buscar de um único remoto"
+msgstr "--atomic só pode ser usado ao fazer fetch de um único remoto"
 
 msgid "--stdin can only be used when fetching from one remote"
-msgstr "--stdin só pode ser usado ao buscar de um único remoto"
+msgstr "--stdin só pode ser usado ao fazer fetch de um único remoto"
 
 msgid ""
 "git fmt-merge-msg [-m <message>] [--log[=<n>] | --no-log] [--file <file>]"
@@ -7432,7 +7506,7 @@ msgid "alias for --log (deprecated)"
 msgstr "alias para --log (obsoleto)"
 
 msgid "text"
-msgstr "texto"
+msgstr "text"
 
 msgid "use <text> as start of message"
 msgstr "usar <text> como início da mensagem"
@@ -7459,7 +7533,7 @@ msgid "show only <n> matched refs"
 msgstr "mostrar apenas <n> refs correspondentes"
 
 msgid "marker"
-msgstr "marcador"
+msgstr "marker"
 
 msgid "start iteration after the provided marker"
 msgstr "iniciar iteração após o marcador fornecido"
@@ -7485,8 +7559,8 @@ msgstr "imprimir apenas refs que não contêm o commit"
 msgid "read reference patterns from stdin"
 msgstr "ler padrões de referência do stdin"
 
-msgid "also include HEAD ref and pseudorefs"
-msgstr "incluir também o ref HEAD e pseudorefs"
+msgid "also include root refs"
+msgstr "incluir também as root refs"
 
 msgid "cannot use --start-after with custom sort options"
 msgstr ""
@@ -7505,7 +7579,7 @@ msgid "git for-each-repo --config=<config> [--] <arguments>"
 msgstr "git for-each-repo --config=<config> [--] <arguments>"
 
 msgid "config"
-msgstr "configuração"
+msgstr "config"
 
 msgid "config key storing a list of repository paths"
 msgstr "chave de configuração armazenando uma lista de caminhos de repositório"
@@ -7576,8 +7650,10 @@ msgid "Checking %s"
 msgstr "Verificando %s"
 
 #, c-format
-msgid "Checking connectivity (%d objects)"
-msgstr "Verificando conectividade (%d objetos)"
+msgid "Checking connectivity (%d object)"
+msgid_plural "Checking connectivity (%d objects)"
+msgstr[0] "Verificando conectividade (%d objeto)"
+msgstr[1] "Verificando conectividade (%d objetos)"
 
 #, c-format
 msgid "%s: object corrupt or missing"
@@ -7678,7 +7754,7 @@ msgid "enable more strict checking"
 msgstr "ativar verificação mais rigorosa"
 
 msgid "write dangling objects in .git/lost-found"
-msgstr "escrever objetos dangling em .git/lost-found"
+msgstr "gravar objetos pendentes em .git/lost-found"
 
 msgid "show progress"
 msgstr "exibir progresso"
@@ -7901,7 +7977,7 @@ msgid "failed to finish 'git pack-objects' process"
 msgstr "falha ao finalizar o processo 'git pack-objects'"
 
 msgid "failed to write multi-pack-index"
-msgstr "falha ao escrever o multi-pack-index"
+msgstr "falha ao gravar o multi-pack-index"
 
 msgid "'git multi-pack-index expire' failed"
 msgstr "'git multi-pack-index expire' falhou"
@@ -7942,7 +8018,7 @@ msgid "perform maintenance in the background"
 msgstr "realizar manutenção em segundo plano"
 
 msgid "frequency"
-msgstr "frequência"
+msgstr "frequency"
 
 msgid "run tasks based on frequency"
 msgstr "executar tarefas com base na frequência"
@@ -7951,7 +8027,7 @@ msgid "do not report progress or other information over stderr"
 msgstr "não relatar progresso ou outras informações via stderr"
 
 msgid "task"
-msgstr "tarefa"
+msgstr "task"
 
 msgid "run a specific task"
 msgstr "executar uma tarefa específica"
@@ -8059,7 +8135,7 @@ msgid "git maintenance start [--scheduler=<scheduler>]"
 msgstr "git maintenance start [--scheduler=<scheduler>]"
 
 msgid "scheduler"
-msgstr "agendador"
+msgstr "scheduler"
 
 msgid "scheduler to trigger git maintenance run"
 msgstr "agendador para acionar a execução do git maintenance"
@@ -8277,7 +8353,7 @@ msgid "invalid number of threads specified (%d)"
 msgstr "número inválido de threads especificado (%d)"
 
 msgid "--open-files-in-pager only works on the worktree"
-msgstr "--open-files-in-pager funciona apenas no worktree"
+msgstr "--open-files-in-pager funciona apenas na árvore de trabalho"
 
 msgid "--[no-]exclude-standard cannot be used for tracked contents"
 msgstr "--[no-]exclude-standard não pode ser usado para conteúdos rastreados"
@@ -8429,28 +8505,38 @@ msgstr "'git help config' para mais informações"
 
 msgid ""
 "git history drop <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"empty=(drop|keep|abort)]"
+"empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
 "git history drop <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"empty=(drop|keep|abort)]"
+"empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 
 msgid ""
 "git history fixup <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"reedit-message] [--empty=(drop|keep|abort)]"
+"reedit-message] [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
 "git history fixup <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"reedit-message] [--empty=(drop|keep|abort)]"
-
-msgid "git history reword <commit> [--dry-run] [--update-refs=(branches|head)]"
-msgstr ""
-"git history reword <commit> [--dry-run] [--update-refs=(branches|head)]"
+"reedit-message] [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 
 msgid ""
-"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--] "
-"[<pathspec>...]"
+"git history reword <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]]"
 msgstr ""
-"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--] "
-"[<pathspec>...]"
+"git history reword <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]]"
+
+msgid ""
+"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]] [--] [<pathspec>...]"
+msgstr ""
+"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]] [--] [<pathspec>...]"
+
+msgid ""
+"git history squash [--dry-run] [--update-refs=(branches|head)] [--[no-]edit] "
+"[--[no-]gpg-sign[=<key-id>]] <revision-range>"
+msgstr ""
+"git history squash [--dry-run] [--update-refs=(branches|head)] [--[no-]edit] "
+"[--[no-]gpg-sign[=<key-id>]] <revision-range>"
 
 #, c-format
 msgid ""
@@ -8468,6 +8554,9 @@ msgstr "não foi possível gravar em '%s'"
 #, c-format
 msgid "Aborting commit as launching the editor failed.\n"
 msgstr "Abortando o commit, pois a inicialização do editor falhou.\n"
+
+msgid "GPG-sign rewritten commits"
+msgstr "assinar com GPG os commits reescritos"
 
 #, c-format
 msgid "unable to parse parent commit %s"
@@ -8500,15 +8589,11 @@ msgstr "falha ao iniciar a transação de refs: %s"
 
 #, c-format
 msgid "failed to update ref '%s': %s"
-msgstr "falha ao atualizar o ref '%s': %s"
+msgstr "falha ao atualizar a ref '%s': %s"
 
 #, c-format
 msgid "failed to commit ref transaction: %s"
 msgstr "falha ao efetivar a transação de refs: %s"
-
-#, c-format
-msgid "unable to parse parent of %s"
-msgstr "não foi possível analisar o pai de %s"
 
 #, c-format
 msgid ""
@@ -8617,6 +8702,95 @@ msgstr "o comando espera um committish"
 
 msgid "cannot split up merge commit"
 msgstr "não é possível dividir o merge commit"
+
+#, c-format
+msgid "ignoring %s (%s): message body is empty"
+msgstr "ignorando %s (%s): o corpo da mensagem está vazio"
+
+#, c-format
+msgid ""
+"squashing %s (%s) would overwrite 'squash!' message, please combine them "
+"using '--edit'"
+msgstr ""
+"fazer squash de %s (%s) sobrescreveria a mensagem 'squash!'; combine as "
+"mensagens usando '--edit'"
+
+#, c-format
+msgid "cannot squash %s (%s) that does not target base commit without '--edit'"
+msgstr ""
+"não é possível fazer squash de %s (%s), que não tem como alvo o commit base, "
+"sem '--edit'"
+
+#, c-format
+msgid ""
+"squashing %s (%s) would discard its message, please combine them using '--"
+"edit'"
+msgstr ""
+"fazer squash de %s (%s) descartaria a mensagem dele; combine as mensagens "
+"usando '--edit'"
+
+#, c-format
+msgid "cannot squash %s (%s): its target is not being squashed"
+msgstr ""
+"não é possível fazer squash de %s (%s): o alvo dele não está sendo incluído "
+"no squash"
+
+msgid "ignoring rev-list options that would change how the range is walked"
+msgstr ""
+"ignorando opções do rev-list que mudariam a forma como o intervalo é "
+"percorrido"
+
+msgid "not a '<base>..<tip>' revision range"
+msgstr "não é um intervalo de revisões '<base>..<tip>'"
+
+msgid "cannot squash down to root commit"
+msgstr "não é possível fazer squash até o commit raiz"
+
+msgid "cannot parse commit"
+msgstr "não foi possível analisar o commit"
+
+#, c-format
+msgid "parent %s of commit %s is outside the revision range"
+msgstr "o pai %s do commit %s está fora do intervalo de revisões"
+
+msgid "the revision range is empty"
+msgstr "o intervalo de revisões está vazio"
+
+msgid "the revision range contains more than one tip commit"
+msgstr "o intervalo de revisões contém mais de um commit de ponta"
+
+msgid "the revision range holds a single commit; nothing to squash"
+msgstr "o intervalo de revisões contém um único commit; nada para fazer squash"
+
+msgid "could not filter refs"
+msgstr "não foi possível filtrar as refs"
+
+#, c-format
+msgid ""
+"the following branches cannot be rewritten as descendants of the squashed "
+"commit:%s"
+msgstr ""
+"os seguintes branches não podem ser reescritos como descendentes do commit "
+"resultante do squash:%s"
+
+msgid ""
+"Use --update-refs=head to rewrite only the current branch and leave such "
+"branches untouched."
+msgstr ""
+"Use --update-refs=head para reescrever apenas o branch atual e deixar esses "
+"branches intactos."
+
+msgid "could not prepare the squash message"
+msgstr "não foi possível preparar a mensagem de squash"
+
+msgid "edit the commit message"
+msgstr "editar a mensagem do commit"
+
+msgid "command expects a revision range"
+msgstr "o comando espera um intervalo de revisões"
+
+msgid "failed writing squashed commit"
+msgstr "falha ao gravar o commit resultante do squash"
 
 msgid "cannot resolve HEAD commit"
 msgstr "não é possível resolver o commit do HEAD"
@@ -8866,14 +9040,14 @@ msgstr "não é possível gravar o arquivo %s '%s'"
 
 #, c-format
 msgid "cannot close written %s file '%s'"
-msgstr "não é possível fechar o arquivo %s escrito '%s'"
+msgstr "não é possível fechar o arquivo %s gravado '%s'"
 
 #, c-format
 msgid "unable to rename temporary '*.%s' file to '%s'"
 msgstr "não foi possível renomear o arquivo temporário '*.%s' para '%s'"
 
 msgid "error while closing pack file"
-msgstr "erro ao fechar o arquivo do pacote"
+msgstr "erro ao fechar o arquivo de pack"
 
 #, c-format
 msgid "bad pack.indexVersion=%<PRIu32>"
@@ -8950,18 +9124,18 @@ msgstr "erro fsck em objetos de pack"
 msgid ""
 "git init [-q | --quiet] [--bare] [--template=<template-directory>]\n"
 "         [--separate-git-dir <git-dir>] [--object-format=<format>]\n"
-"         [--ref-format=<format>]\n"
+"         [--ref-storage-format=<format>] [--object-storage-format=<format>]\n"
 "         [-b <branch-name> | --initial-branch=<branch-name>]\n"
 "         [--shared[=<permissions>]] [<directory>]"
 msgstr ""
 "git init [-q | --quiet] [--bare] [--template=<template-directory>]\n"
 "         [--separate-git-dir <git-dir>] [--object-format=<format>]\n"
-"         [--ref-format=<format>]\n"
+"         [--ref-storage-format=<format>] [--object-storage-format=<format>]\n"
 "         [-b <branch-name> | --initial-branch=<branch-name>]\n"
 "         [--shared[=<permissions>]] [<directory>]"
 
 msgid "permissions"
-msgstr "permissões"
+msgstr "permissions"
 
 msgid "specify that the git repository is to be shared amongst several users"
 msgstr ""
@@ -8999,6 +9173,22 @@ msgstr "Não é possível acessar a árvore de trabalho '%s'"
 msgid "--separate-git-dir incompatible with bare repository"
 msgstr "--separate-git-dir é incompatível com um repositório bare"
 
+#, c-format
+msgid "Reinitialized existing shared Git repository in %s%s\n"
+msgstr "Repositório Git compartilhado existente reinicializado em %s%s\n"
+
+#, c-format
+msgid "Reinitialized existing Git repository in %s%s\n"
+msgstr "Repositório Git existente reinicializado em %s%s\n"
+
+#, c-format
+msgid "Initialized empty shared Git repository in %s%s\n"
+msgstr "Repositório Git compartilhado vazio inicializado em %s%s\n"
+
+#, c-format
+msgid "Initialized empty Git repository in %s%s\n"
+msgstr "Repositório Git vazio inicializado em %s%s\n"
+
 msgid ""
 "git interpret-trailers [--in-place] [--trim-empty]\n"
 "                       [(--trailer (<key>|<key-alias>)[(=|:)<value>])...]\n"
@@ -9030,7 +9220,7 @@ msgid "trim empty trailers"
 msgstr "remover trailers vazios"
 
 msgid "placement"
-msgstr "posicionamento"
+msgstr "placement"
 
 msgid "where to place the new trailer"
 msgstr "onde colocar o novo trailer"
@@ -9338,13 +9528,13 @@ msgid "Messaging"
 msgstr "Mensagens"
 
 msgid "header"
-msgstr "cabeçalho"
+msgstr "header"
 
 msgid "add email header"
 msgstr "adicionar cabeçalho de e-mail"
 
 msgid "email"
-msgstr "e-mail"
+msgstr "email"
 
 msgid "add To: header"
 msgstr "adicionar cabeçalho To:"
@@ -9365,7 +9555,7 @@ msgid "make first mail a reply to <message-id>"
 msgstr "tornar o primeiro e-mail uma resposta a <message-id>"
 
 msgid "boundary"
-msgstr "limite"
+msgstr "boundary"
 
 msgid "attach the patch"
 msgstr "anexar o patch"
@@ -9377,7 +9567,7 @@ msgid "enable message threading, styles: shallow, deep"
 msgstr "habilitar encadeamento de mensagens, estilos: shallow, deep"
 
 msgid "signature"
-msgstr "assinatura"
+msgstr "signature"
 
 msgid "add a signature"
 msgstr "adicionar uma assinatura"
@@ -9399,12 +9589,18 @@ msgstr "mostrar o progresso ao gerar patches"
 
 msgid "show changes against <rev> in cover letter or single patch"
 msgstr ""
-"mostrar mudanças em relação a <rev> na carta de apresentação ou patch único"
+"mostrar alterações em relação a <rev> na carta de apresentação ou patch único"
 
 msgid "show changes against <refspec> in cover letter or single patch"
 msgstr ""
-"mostrar mudanças em relação a <refspec> na carta de apresentação ou patch "
+"mostrar alterações em relação a <refspec> na carta de apresentação ou patch "
 "único"
+
+msgid "note"
+msgstr "note"
+
+msgid "override notes behavior for the range diff"
+msgstr "sobrescrever o comportamento das notas no range-diff"
 
 msgid "percentage by which creation is weighted"
 msgstr "porcentagem pela qual a criação é ponderada"
@@ -9542,8 +9738,9 @@ msgstr "adicionar as exclusões padrão do git"
 msgid "make the output relative to the project top directory"
 msgstr "tornar a saída relativa ao diretório superior do projeto"
 
-msgid "if any <file> is not in the index, treat this as an error"
-msgstr "se qualquer <file> não estiver no índice, tratar isso como um erro"
+msgid "report an error if any <file> matches no selected path"
+msgstr ""
+"relatar um erro se algum <file> não corresponder a nenhum caminho selecionado"
 
 msgid "tree-ish"
 msgstr "tree-ish"
@@ -9571,11 +9768,13 @@ msgstr ""
 msgid ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<key>]\n"
-"              [--symref] [<repository> [<patterns>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<repository> [<patterns>...]]"
 msgstr ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<key>]\n"
-"              [--symref] [<repository> [<patterns>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<repository> [<patterns>...]]"
 
 msgid "do not print remote URL"
 msgstr "não imprimir a URL do remoto"
@@ -9607,6 +9806,9 @@ msgstr ""
 
 msgid "show underlying ref in addition to the object pointed by it"
 msgstr "mostrar a ref subjacente em adição ao objeto apontado por ela"
+
+msgid "show the object format used by the remote repository"
+msgstr "mostrar o formato de objeto usado pelo repositório remoto"
 
 msgid "git ls-tree [<options>] <tree-ish> [<path>...]"
 msgstr "git ls-tree [<options>] <tree-ish> [<path>...]"
@@ -9660,7 +9862,7 @@ msgid "disable charset re-coding of metadata"
 msgstr "desativar re-codificação de charset de metadados"
 
 msgid "encoding"
-msgstr "codificação"
+msgstr "encoding"
 
 msgid "re-code metadata to this encoding"
 msgstr "re-codificar metadados para esta codificação"
@@ -9768,7 +9970,7 @@ msgstr "não é possível lidar com nada além do merge de duas heads."
 
 #, c-format
 msgid "could not resolve ref '%s'"
-msgstr "não foi possível resolver o ref '%s'"
+msgstr "não foi possível resolver a ref '%s'"
 
 #, c-format
 msgid "Merging %s with %s\n"
@@ -9779,7 +9981,7 @@ msgid "could not parse as tree '%s'"
 msgstr "não foi possível analisar '%s' como uma tree"
 
 msgid "not something we can merge"
-msgstr "não é algo que possamos fazer o merge"
+msgstr "não é algo com que possamos fazer merge"
 
 msgid "refusing to merge unrelated histories"
 msgstr "recusando-se a fazer merge de históricos não relacionados"
@@ -9818,7 +10020,7 @@ msgid "specify a merge-base for the merge"
 msgstr "especificar uma merge-base para o merge"
 
 msgid "option=value"
-msgstr "opção=valor"
+msgstr "option=value"
 
 msgid "option for selected merge strategy"
 msgstr "opção para a estratégia de merge selecionada"
@@ -9891,7 +10093,7 @@ msgid "verify that the named commit has a valid GPG signature"
 msgstr "verificar se o commit nomeado tem uma assinatura GPG válida"
 
 msgid "strategy"
-msgstr "estratégia"
+msgstr "strategy"
 
 msgid "merge strategy to use"
 msgstr "estratégia de merge a ser usada"
@@ -9946,7 +10148,7 @@ msgid "Bad branch.%s.mergeoptions string: %s"
 msgstr "String branch.%s.mergeoptions inválida: %s"
 
 msgid "Unable to write index."
-msgstr "Não foi possível escrever o índice."
+msgstr "Não foi possível gravar o índice."
 
 msgid "Not handling anything other than two heads merge."
 msgstr "Não estamos lidando com nada além de um merge de dois heads."
@@ -10021,7 +10223,7 @@ msgstr "não foi possível fechar '%s'"
 
 #, c-format
 msgid "not something we can merge in %s: %s"
-msgstr "não é algo que possamos fazer merge em %s: %s"
+msgstr "não é algo com que possamos fazer merge em %s: %s"
 
 msgid "--abort expects no arguments"
 msgstr "--abort não espera argumentos"
@@ -10067,7 +10269,7 @@ msgstr "Um commit non-fast-forward não faz sentido em um head vazio"
 
 #, c-format
 msgid "%s - not something we can merge"
-msgstr "%s - não é algo que possamos fazer merge"
+msgstr "%s - não é algo com que possamos fazer merge"
 
 msgid "Can merge only exactly one commit into empty head"
 msgstr "Só é possível fazer merge de exatamente um commit em um head vazio"
@@ -10191,7 +10393,7 @@ msgid "object directory is not an alternate of the current repository: '%s'"
 msgstr "o diretório de objetos não é um alternate do repositório atual: '%s'"
 
 msgid "directory"
-msgstr "diretório"
+msgstr "directory"
 
 msgid "object directory containing set of packfile and pack-index pairs"
 msgstr ""
@@ -10398,7 +10600,7 @@ msgid "how revs are processed"
 msgstr "como os revs são processados"
 
 msgid "notes"
-msgstr "notas"
+msgstr "notes"
 
 msgid "display notes for pretty format"
 msgstr "exibir notas para formato pretty"
@@ -10800,11 +11002,11 @@ msgstr "objeto esperado no deslocamento %<PRIuMAX> no pack %s"
 
 msgid "disabling bitmap writing, packs are split due to pack.packSizeLimit"
 msgstr ""
-"desativando a escrita de bitmap, os packs estão divididos devido a "
+"desativando a gravação de bitmap, os packs estão divididos devido a "
 "pack.packSizeLimit"
 
 msgid "Writing objects"
-msgstr "Escrevendo objetos"
+msgstr "Gravando objetos"
 
 #, c-format
 msgid "failed to stat %s"
@@ -10819,11 +11021,11 @@ msgstr "falha ao gravar o índice de bitmap"
 
 #, c-format
 msgid "wrote %<PRIu32> objects while expecting %<PRIu32>"
-msgstr "escritos %<PRIu32> objetos quando esperado %<PRIu32>"
+msgstr "foram gravados %<PRIu32> objetos quando se esperava %<PRIu32>"
 
 msgid "disabling bitmap writing, as some objects are not being packed"
 msgstr ""
-"desativando a escrita de bitmap, já que alguns objetos não estão sendo "
+"desativando a gravação de bitmap, já que alguns objetos não estão sendo "
 "empacotados"
 
 #, c-format
@@ -10989,7 +11191,7 @@ msgid "bad index version '%s'"
 msgstr "versão de índice inválida '%s'"
 
 msgid "show progress meter during object writing phase"
-msgstr "exibir o medidor de progresso durante a fase de escrita de objetos"
+msgstr "exibir o medidor de progresso durante a fase de gravação de objetos"
 
 msgid "similar to --all-progress when progress meter is shown"
 msgstr "semelhante a --all-progress quando o medidor de progresso é exibido"
@@ -10999,7 +11201,7 @@ msgstr "<version>[,<offset>]"
 
 msgid "write the pack index file in the specified idx format version"
 msgstr ""
-"escrever o arquivo de índice do pack na versão de formato idx especificada"
+"gravar o arquivo de índice do pack na versão de formato idx especificada"
 
 msgid "ignore borrowed objects from alternate object store"
 msgstr "ignorar objetos emprestados de armazenamentos de objetos alternativos"
@@ -11099,16 +11301,16 @@ msgstr ""
 "usar um índice bitmap, se disponível, para acelerar a contagem de objetos"
 
 msgid "write a bitmap index together with the pack index"
-msgstr "escrever um índice bitmap junto com o índice do pack"
+msgstr "gravar um índice bitmap junto com o índice do pack"
 
 msgid "write a bitmap index if possible"
-msgstr "escrever um índice de bitmap se possível"
+msgstr "gravar um índice de bitmap se possível"
 
 msgid "handling for missing objects"
 msgstr "tratamento de objetos ausentes"
 
 msgid "do not pack objects in promisor packfiles"
-msgstr "não empacotar objetos em packfiles promisors"
+msgstr "não empacotar objetos em packfiles promisor"
 
 msgid "implies --missing=allow-any"
 msgstr "implica em --missing=allow-any"
@@ -11117,7 +11319,7 @@ msgid "respect islands during delta compression"
 msgstr "respeitar islands durante a compressão delta"
 
 msgid "protocol"
-msgstr "protocolo"
+msgstr "protocol"
 
 msgid "exclude any configured uploadpack.blobpackfileuri with this protocol"
 msgstr ""
@@ -11194,7 +11396,7 @@ msgid "expire objects older than <time>"
 msgstr "expirar objetos mais antigos que <time>"
 
 msgid "limit traversal to objects outside promisor packfiles"
-msgstr "limitar a travessia aos objetos fora dos packfiles promisors"
+msgstr "limitar a travessia aos objetos fora dos packfiles promisor"
 
 msgid "cannot prune in a precious-objects repo"
 msgstr "não é possível fazer prune em um repositório precious-objects"
@@ -11263,8 +11465,8 @@ msgid ""
 "Your configuration specifies to merge with the ref '%s'\n"
 "from the remote, but no such ref was fetched."
 msgstr ""
-"Sua configuração especifica fazer merge com o ref '%s'\n"
-"do remoto, mas esse ref não foi obtido via fetch."
+"Sua configuração especifica fazer merge com a ref '%s'\n"
+"do remoto, mas essa ref não foi obtida via fetch."
 
 #, c-format
 msgid "unable to access commit %s"
@@ -11314,7 +11516,7 @@ msgid "Options related to merging"
 msgstr "Opções relacionadas a merge"
 
 msgid "incorporate changes by rebasing rather than merging"
-msgstr "incorporar as mudanças por rebase em vez de merge"
+msgstr "incorporar as alterações por rebase em vez de merge"
 
 msgid "allow fast-forward"
 msgstr "permitir fast-forward"
@@ -11341,7 +11543,8 @@ msgid "use IPv6 addresses only"
 msgstr "usar apenas endereços IPv6"
 
 msgid "Updating an unborn branch with changes added to the index."
-msgstr "Atualizando um branch não nascido com mudanças adicionadas ao índice."
+msgstr ""
+"Atualizando um branch não nascido com alterações adicionadas ao índice."
 
 msgid "pull with rebase"
 msgstr "fazer pull com rebase"
@@ -11385,7 +11588,7 @@ msgid "Cannot fast-forward to multiple branches."
 msgstr "Não é possível fazer o fast-forward para múltiplos branches."
 
 msgid "Need to specify how to reconcile divergent branches."
-msgstr "Necessário especificar como reconciliar branches divergentes."
+msgstr "É necessário especificar como reconciliar branches divergentes."
 
 msgid "cannot rebase with locally recorded submodule modifications"
 msgstr ""
@@ -11398,7 +11601,7 @@ msgid "tag shorthand without <tag>"
 msgstr "abreviação de tag sem <tag>"
 
 msgid "--delete only accepts plain target ref names"
-msgstr "--delete aceita apenas nomes de referência de destino simples"
+msgstr "--delete aceita apenas nomes simples de ref de destino"
 
 msgid ""
 "\n"
@@ -11549,10 +11752,8 @@ msgid ""
 "or update a remote ref to make it point at a non-commit object,\n"
 "without using the '--force' option.\n"
 msgstr ""
-"Você não pode atualizar uma referência remota que aponta para um objeto que "
-"não é\n"
-"um commit, nem atualizar uma referência remota para fazê-la apontar para um "
-"objeto\n"
+"Você não pode atualizar uma ref remota que aponta para um objeto que não é\n"
+"um commit, nem atualizar uma ref remota para fazê-la apontar para um objeto\n"
 "que não é um commit, sem usar a opção '--force'.\n"
 
 msgid ""
@@ -11573,7 +11774,7 @@ msgstr "Fazendo push para %s\n"
 
 #, c-format
 msgid "failed to push some refs to '%s'"
-msgstr "falha ao enviar algumas referências para '%s'"
+msgstr "falha ao fazer push de algumas refs para '%s'"
 
 msgid ""
 "recursing into submodule with push.recurseSubmodules=only; using on-demand "
@@ -11599,16 +11800,16 @@ msgid "Did you mean to use: git push %s %s?"
 msgstr "Você quis dizer: git push %s %s?"
 
 msgid "repository"
-msgstr "repositório"
+msgstr "repository"
 
 msgid "push all branches"
 msgstr "fazer push de todos os branches"
 
 msgid "mirror all refs"
-msgstr "espelhar todas as referências"
+msgstr "espelhar todas as refs"
 
 msgid "delete refs"
-msgstr "excluir referências"
+msgstr "excluir refs"
 
 msgid "push tags (can't be used with --all or --branches or --mirror)"
 msgstr ""
@@ -11639,7 +11840,7 @@ msgid "set upstream for git pull/status"
 msgstr "configurar upstream para git pull/status"
 
 msgid "prune locally removed refs"
-msgstr "podar referências removidas localmente"
+msgstr "podar refs removidas localmente"
 
 msgid "bypass pre-push hook"
 msgstr "ignorar o hook pre-push"
@@ -11654,7 +11855,7 @@ msgid "request atomic transaction on remote side"
 msgstr "solicitar transação atômica no lado remoto"
 
 msgid "--delete doesn't make sense without any refs"
-msgstr "--delete não faz sentido sem nenhuma referência"
+msgstr "--delete não faz sentido sem nenhuma ref"
 
 #, c-format
 msgid "bad repository '%s'"
@@ -11730,7 +11931,7 @@ msgid "passed to 'git log'"
 msgstr "passado para o 'git log'"
 
 msgid "size"
-msgstr "tamanho"
+msgstr "size"
 
 msgid "maximum memory for cost matrix (default 4G)"
 msgstr "memória máxima para a matriz de custos (padrão 4G)"
@@ -11768,7 +11969,7 @@ msgstr ""
 "              (--empty | <tree-ish1> [<tree-ish2> [<tree-ish3>]])"
 
 msgid "write resulting index to <file>"
-msgstr "escrever o índice resultante em <file>"
+msgstr "gravar o índice resultante em <file>"
 
 msgid "only empty the index"
 msgstr "apenas esvaziar o índice"
@@ -11988,7 +12189,7 @@ msgid "passed to 'git apply'"
 msgstr "passado para 'git apply'"
 
 msgid "ignore changes in whitespace"
-msgstr "ignorar mudanças em espaços em branco"
+msgstr "ignorar alterações em espaços em branco"
 
 msgid "cherry-pick all commits, even if unchanged"
 msgstr "fazer cherry-pick de todos os commits, mesmo se não modificados"
@@ -12048,7 +12249,7 @@ msgid "use the given merge strategy"
 msgstr "usar a estratégia de merge fornecida"
 
 msgid "option"
-msgstr "opção"
+msgstr "option"
 
 msgid "pass the argument through to the merge strategy"
 msgstr "passar o argumento para a estratégia de merge"
@@ -12204,7 +12405,7 @@ msgstr "Alterações em %s:\n"
 
 #, c-format
 msgid "Changes from %s to %s:\n"
-msgstr "Mudanças de %s para %s:\n"
+msgstr "Alterações de %s para %s:\n"
 
 #, c-format
 msgid "First, rewinding head to replay your work on top of it...\n"
@@ -12410,8 +12611,10 @@ msgstr "não é possível enfileirar a atualização do reflog: %s"
 msgid "cannot commit reflog update: %s"
 msgstr "não é possível fazer commit da atualização do reflog: %s"
 
-msgid "git refs migrate --ref-format=<format> [--no-reflog] [--dry-run]"
-msgstr "git refs migrate --ref-format=<format> [--no-reflog] [--dry-run]"
+msgid ""
+"git refs migrate --ref-storage-format=<format> [--no-reflog] [--dry-run]"
+msgstr ""
+"git refs migrate --ref-storage-format=<format> [--no-reflog] [--dry-run]"
 
 msgid "git refs verify [--strict] [--verbose]"
 msgstr "git refs verify [--strict] [--verbose]"
@@ -12442,8 +12645,9 @@ msgstr ""
 msgid "git refs rename [--message=<reason>] <old-ref> <new-ref>"
 msgstr "git refs rename [--message=<reason>] <old-ref> <new-ref>"
 
-msgid "specify the reference format to convert to"
-msgstr "especificar o formato de referência para o qual converter"
+msgid "specify the reference storage format to convert to"
+msgstr ""
+"especificar o formato de armazenamento de referências para o qual converter"
 
 msgid "perform a non-destructive dry-run"
 msgstr "realizar um dry-run não destrutivo"
@@ -12451,8 +12655,8 @@ msgstr "realizar um dry-run não destrutivo"
 msgid "drop reflogs entirely during the migration"
 msgstr "descartar reflogs inteiramente durante a migração"
 
-msgid "missing --ref-format=<format>"
-msgstr "faltando --ref-format=<format>"
+msgid "missing --ref-storage-format=<format>"
+msgstr "falta --ref-storage-format=<format>"
 
 #, c-format
 msgid "repository already uses '%s' format"
@@ -12477,7 +12681,7 @@ msgid "failed to look up reference"
 msgstr "falha ao procurar referência"
 
 msgid "reason"
-msgstr "motivo"
+msgstr "reason"
 
 msgid "reason of the update"
 msgstr "motivo da atualização"
@@ -12527,6 +12731,42 @@ msgstr "a referência não existe: '%s'"
 #, c-format
 msgid "reference already exists: '%s'"
 msgstr "a referência já existe: '%s'"
+
+msgid "Reference database"
+msgstr "Banco de dados de referências"
+
+msgid "migrate the reference database to a different format"
+msgstr "migrar o banco de dados de referências para um formato diferente"
+
+msgid "verify the consistency of the reference database"
+msgstr "verificar a consistência do banco de dados de referências"
+
+msgid "optimize the reference database"
+msgstr "otimizar o banco de dados de referências"
+
+msgid "Reading references"
+msgstr "Leitura de referências"
+
+msgid "list references"
+msgstr "listar referências"
+
+msgid "check whether a reference exists"
+msgstr "verificar se uma referência existe"
+
+msgid "Writing references"
+msgstr "Escrita de referências"
+
+msgid "create a new reference"
+msgstr "criar uma nova referência"
+
+msgid "delete a reference"
+msgstr "excluir uma referência"
+
+msgid "update an existing reference"
+msgstr "atualizar uma referência existente"
+
+msgid "rename a reference"
+msgstr "renomear uma referência"
 
 msgid ""
 "git remote add [-t <branch>] [-m <master>] [-f] [--tags | --no-tags] [--"
@@ -12594,7 +12834,7 @@ msgstr "Atualizando %s"
 
 #, c-format
 msgid "Could not fetch %s"
-msgstr "Não foi possível buscar %s"
+msgstr "Não foi possível fazer fetch de %s"
 
 msgid ""
 "--mirror is dangerous and deprecated; please\n"
@@ -12784,7 +13024,7 @@ msgstr "faz rebase sobre o remoto %s"
 
 #, c-format
 msgid " merges with remote %s"
-msgstr " faz merge com o remote %s"
+msgstr " faz merge com o remoto %s"
 
 #, c-format
 msgid "merges with remote %s"
@@ -12792,7 +13032,7 @@ msgstr "faz merge com o remoto %s"
 
 #, c-format
 msgid "%-*s    and with remote %s\n"
-msgstr "%-*s    e com o remote %s\n"
+msgstr "%-*s    e com o remoto %s\n"
 
 msgid "create"
 msgstr "criar"
@@ -12842,7 +13082,7 @@ msgstr "  URL de Fetch: %s"
 #.
 #, c-format
 msgid "  Push  URL: %s"
-msgstr "  URL de Push: %s"
+msgstr "  URL de  Push: %s"
 
 msgid "(no URL)"
 msgstr "(nenhuma URL)"
@@ -12860,7 +13100,8 @@ msgstr "(desconhecido)"
 #, c-format
 msgid ""
 "  HEAD branch (remote HEAD is ambiguous, may be one of the following):\n"
-msgstr "  branch HEAD (HEAD do remote é ambíguo, pode ser um dos seguintes):\n"
+msgstr ""
+"  branch HEAD (o HEAD do remoto é ambíguo, pode ser um dos seguintes):\n"
 
 #, c-format
 msgid "  Remote branch:%s"
@@ -12927,7 +13168,7 @@ msgstr "Não foi possível excluir %s"
 
 #, c-format
 msgid "Not a valid ref: %s"
-msgstr "referência inválida: %s"
+msgstr "ref inválida: %s"
 
 #, c-format
 msgid "Could not set up %s"
@@ -13026,7 +13267,7 @@ msgid "same as -a, pack unreachable cruft objects separately"
 msgstr "o mesmo que -a, empacota objetos cruft inacessíveis separadamente"
 
 msgid "approxidate"
-msgstr "data aproximada"
+msgstr "approxidate"
 
 msgid "with --cruft, expire objects older than this"
 msgstr "com --cruft, expirar objetos mais antigos que este"
@@ -13059,7 +13300,7 @@ msgid "pass --local to git-pack-objects"
 msgstr "passar --local para o git-pack-objects"
 
 msgid "write bitmap index"
-msgstr "escrever índice de bitmap"
+msgstr "gravar índice de bitmap"
 
 msgid "pass --delta-islands to git-pack-objects"
 msgstr "passar --delta-islands para o git-pack-objects"
@@ -13100,7 +13341,7 @@ msgid "find a geometric progression with factor <N>"
 msgstr "encontrar uma progressão geométrica com fator <N>"
 
 msgid "write a multi-pack index of the resulting packs"
-msgstr "escrever um multi-pack index dos packs resultantes"
+msgstr "gravar um multi-pack index dos packs resultantes"
 
 msgid "pack prefix to store a pack containing filtered out objects"
 msgstr "prefixo de pack para armazenar um pack contendo objetos filtrados"
@@ -13317,7 +13558,7 @@ msgid "--format cannot be used when not listing"
 msgstr "--format não pode ser usado quando não se está listando"
 
 msgid "-f only makes sense when writing a replacement"
-msgstr "-f só faz sentido ao escrever uma substituição"
+msgstr "-f só faz sentido ao gravar uma substituição"
 
 msgid "--raw only makes sense with --edit"
 msgstr "--raw só faz sentido com --edit"
@@ -13438,7 +13679,7 @@ msgid "Tags"
 msgstr "Tags"
 
 msgid "Remotes"
-msgstr "Remotes"
+msgstr "Remotos"
 
 msgid "Others"
 msgstr "Outros"
@@ -13489,6 +13730,9 @@ msgstr ""
 
 msgid "register clean resolutions in index"
 msgstr "registrar resoluções limpas no índice"
+
+msgid "skip gc while another process holds the lock"
+msgstr "pular o gc enquanto outro processo detém o bloqueio"
 
 msgid "'git rerere forget' without paths is deprecated"
 msgstr "'git rerere forget' sem caminhos é obsoleto"
@@ -13609,6 +13853,10 @@ msgid "Could not write new index file."
 msgstr "Não foi possível gravar o novo arquivo de índice."
 
 #, c-format
+msgid "unknown --connectivity-check mode '%s'"
+msgstr "modo '%s' desconhecido de --connectivity-check"
+
+#, c-format
 msgid "unable to get disk usage of %s"
 msgstr "não foi possível obter o uso de disco de %s"
 
@@ -13628,6 +13876,9 @@ msgstr "rev-list não suporta a exibição de notas"
 #, c-format
 msgid "marked counting and '%s' cannot be used together"
 msgstr "contagem marcada e '%s' não podem ser usados juntos"
+
+msgid "connectivity check failed"
+msgstr "a verificação de conectividade falhou"
 
 msgid "git rev-parse --parseopt [<options>] -- [<args>...]"
 msgstr "git rev-parse --parseopt [<options>] -- [<args>...]"
@@ -13661,8 +13912,8 @@ msgid ""
 "Run \"git rev-parse --parseopt -h\" for more information on the first usage."
 msgstr ""
 "git rev-parse --parseopt [<options>] -- [<args>...]\n"
-"   ou: git rev-parse --sq-quote [<arg>...]\n"
-"   ou: git rev-parse [<options>] [<arg>...]\n"
+" ou: git rev-parse --sq-quote [<arg>...]\n"
+" ou: git rev-parse [<options>] [<arg>...]\n"
 "\n"
 "Execute \"git rev-parse --parseopt -h\" para mais informações sobre o "
 "primeiro uso."
@@ -13756,9 +14007,6 @@ msgstr "pular o commit atual e continuar"
 
 msgid "don't automatically commit"
 msgstr "não fazer commit automaticamente"
-
-msgid "edit the commit message"
-msgstr "editar a mensagem do commit"
 
 msgid "parent-number"
 msgstr "parent-number"
@@ -13934,7 +14182,7 @@ msgid "linewrap output"
 msgstr "quebrar linhas na saída"
 
 msgid "field"
-msgstr "campo"
+msgstr "field"
 
 msgid "group by field"
 msgstr "agrupar por campo"
@@ -14121,7 +14369,7 @@ msgid "check for reference existence without resolving"
 msgstr "verificar a existência da referência sem resolver"
 
 msgid "stricter reference checking, requires exact ref path"
-msgstr "verificação de referência mais rigorosa, requer caminho de ref exato"
+msgstr "verificação de referência mais rigorosa, requer o caminho exato da ref"
 
 msgid "show the HEAD reference, even if it would be filtered out"
 msgstr "mostrar a referência HEAD, mesmo se for filtrada"
@@ -14403,15 +14651,11 @@ msgstr ""
 msgid "cannot apply a stash in the middle of a merge"
 msgstr "não é possível aplicar um stash no meio de um merge"
 
-#, c-format
-msgid "could not generate diff %s^!."
-msgstr "não foi possível gerar o diff %s^!."
+msgid "index merge failed"
+msgstr "falha no merge do índice"
 
 msgid "conflicts in index. Try without --index."
 msgstr "conflitos no índice. Tente sem --index."
-
-msgid "could not save index tree"
-msgstr "não foi possível salvar a tree do índice"
 
 #, c-format
 msgid "Merging %s with %s"
@@ -14427,7 +14671,7 @@ msgid "attempt to recreate the index"
 msgstr "tentar recriar o índice"
 
 msgid "label"
-msgstr "rótulo"
+msgstr "label"
 
 msgid "label for the upstream side in conflict markers"
 msgstr "rótulo para o lado upstream em marcadores de conflito"
@@ -14513,11 +14757,11 @@ msgstr ""
 msgid "Did you forget to 'git add'?"
 msgstr "Você esqueceu de usar 'git add'?"
 
-msgid "No local changes to save"
-msgstr "Nenhuma alteração local para salvar"
-
 msgid "Cannot initialize stash"
 msgstr "Não é possível inicializar o stash"
+
+msgid "No local changes to save"
+msgstr "Nenhuma alteração local para salvar"
 
 msgid "Cannot save the current status"
 msgstr "Não é possível salvar o status atual"
@@ -14837,8 +15081,8 @@ msgstr "Registro do submódulo '%s' (%s) cancelado para o caminho '%s'\n"
 
 msgid "remove submodule working trees even if they contain local changes"
 msgstr ""
-"remover árvores de trabalho de submódulos mesmo se elas contiverem mudanças "
-"locais"
+"remover árvores de trabalho de submódulos mesmo se elas contiverem "
+"alterações locais"
 
 msgid "unregister all submodules"
 msgstr "cancelar o registro de todos os submódulos"
@@ -15151,7 +15395,8 @@ msgstr "'%s' já existe e não é um repositório git válido"
 
 #, c-format
 msgid "A git directory for '%s' is found locally with remote(s):\n"
-msgstr "Um diretório git para '%s' foi encontrado localmente com remotes:\n"
+msgstr ""
+"Um diretório git para '%s' foi encontrado localmente com o(s) remoto(s):\n"
 
 #, c-format
 msgid ""
@@ -15564,7 +15809,7 @@ msgid "(for porcelains) forget saved unresolved conflicts"
 msgstr "(para comandos porcelain) esquece os conflitos não resolvidos salvos"
 
 msgid "write index in this format"
-msgstr "escrever o índice neste formato"
+msgstr "gravar o índice neste formato"
 
 msgid "report on-disk index format version"
 msgstr "relatar versão do formato do índice em disco"
@@ -15582,7 +15827,7 @@ msgid "enable untracked cache without testing the filesystem"
 msgstr "habilitar o cache de não rastreados sem testar o sistema de arquivos"
 
 msgid "write out the index even if is not flagged as changed"
-msgstr "escrever o índice mesmo se não estiver marcado como modificado"
+msgstr "gravar o índice mesmo se não estiver marcado como modificado"
 
 msgid "enable or disable file system monitor"
 msgstr "habilitar ou desabilitar o monitor do sistema de arquivos"
@@ -15700,10 +15945,19 @@ msgid "git url-parse [-c <component>] [--] <url>..."
 msgstr "git url-parse [-c <component>] [--] <url>..."
 
 msgid "component"
-msgstr "componente"
+msgstr "component"
 
 msgid "which URL component to extract"
 msgstr "qual componente da URL extrair"
+
+msgid "git var [-z] -l"
+msgstr "git var [-z] -l"
+
+msgid "git var [-z] <variable>..."
+msgstr "git var [-z] <variable>..."
+
+msgid "list all variables"
+msgstr "listar todas as variáveis"
 
 msgid "git verify-commit [-v | --verbose] [--raw] <commit>..."
 msgstr "git verify-commit [-v | --verbose] [--raw] <commit>..."
@@ -15895,7 +16149,7 @@ msgstr ""
 
 msgid "checkout <branch> even if already checked out in other worktree"
 msgstr ""
-"fazer checkout do <branch> mesmo se já tiver sido feito checkout em outro "
+"fazer checkout do <branch> mesmo se já tiver sido feito checkout em outra "
 "worktree"
 
 msgid "create a new branch"
@@ -16061,7 +16315,7 @@ msgid "<prefix>/"
 msgstr "<prefix>/"
 
 msgid "write tree object for a subdirectory <prefix>"
-msgstr "escrever objeto tree para um subdiretório <prefix>"
+msgstr "gravar objeto tree para um subdiretório <prefix>"
 
 msgid "only useful for debugging"
 msgstr "útil apenas para depuração"
@@ -16200,7 +16454,7 @@ msgstr "versão de bundle %d não suportada"
 
 #, c-format
 msgid "cannot write bundle version %d with algorithm %s"
-msgstr "não é possível escrever a versão do bundle %d com algoritmo %s"
+msgstr "não é possível gravar um bundle na versão %d com o algoritmo %s"
 
 msgid "Refusing to create empty bundle."
 msgstr "Recusando-se a criar um bundle vazio."
@@ -16259,69 +16513,69 @@ msgid "invalid color value: %.*s"
 msgstr "valor de cor inválido: %.*s"
 
 msgid "Add file contents to the index"
-msgstr "Adicionar conteúdo do arquivo ao índice"
+msgstr "Adicione conteúdo do arquivo ao índice"
 
 msgid "Apply a series of patches from a mailbox"
-msgstr "Aplicar uma série de patches a partir de uma mailbox"
+msgstr "Aplique uma série de patches a partir de uma mailbox"
 
 msgid "Annotate file lines with commit information"
-msgstr "Anotar as linhas do arquivo com informações do commit"
+msgstr "Anote as linhas do arquivo com informações do commit"
 
 msgid "Apply a patch to files and/or to the index"
-msgstr "Aplicar um patch a arquivos e/ou ao índice"
+msgstr "Aplique um patch a arquivos e/ou ao índice"
 
 msgid "Import a GNU Arch repository into Git"
-msgstr "Importar um repositório GNU Arch para o Git"
+msgstr "Importe um repositório GNU Arch para o Git"
 
 msgid "Create an archive of files from a named tree"
-msgstr "Criar um archive de arquivos a partir de uma tree nomeada"
+msgstr "Crie um archive de arquivos a partir de uma tree nomeada"
 
 msgid "Download missing objects in a partial clone"
-msgstr "Baixar objetos ausentes em um clone parcial"
+msgstr "Baixe objetos ausentes em um clone parcial"
 
 msgid "Use binary search to find the commit that introduced a bug"
-msgstr "Usar busca binária para encontrar o commit que introduziu um bug"
+msgstr "Use busca binária para encontrar o commit que introduziu um bug"
 
 msgid "Show what revision and author last modified each line of a file"
 msgstr ""
-"Mostrar qual revisão e autor modificou pela última vez cada linha de um "
+"Mostre qual revisão e qual autor modificaram por último cada linha de um "
 "arquivo"
 
 msgid "List, create, or delete branches"
 msgstr "Listar, criar ou excluir branches"
 
 msgid "Collect information for user to file a bug report"
-msgstr "Coletar informações para o usuário relatar um bug"
+msgstr "Colete informações para o usuário relatar um bug"
 
 msgid "Move objects and refs by archive"
-msgstr "Mover objetos e refs por archive"
+msgstr "Mova objetos e refs por meio de um archive"
 
 msgid "Provide contents or details of repository objects"
-msgstr "Fornecer conteúdo ou detalhes dos objetos do repositório"
+msgstr "Forneça conteúdo ou detalhes dos objetos do repositório"
 
 msgid "Display gitattributes information"
-msgstr "Exibir informações do gitattributes"
+msgstr "Exiba informações do gitattributes"
 
 msgid "Debug gitignore / exclude files"
-msgstr "Depurar arquivos gitignore / exclude"
+msgstr "Depure arquivos gitignore / exclude"
 
 msgid "Show canonical names and email addresses of contacts"
-msgstr "Mostrar nomes e endereços de e-mail canônicos dos contatos"
+msgstr "Mostre nomes e endereços de e-mail canônicos dos contatos"
 
 msgid "Ensures that a reference name is well formed"
-msgstr "Garante que um nome de referência seja bem formado"
+msgstr "Garanta que um nome de referência seja bem formado"
 
 msgid "Switch branches or restore working tree files"
 msgstr "Alterne entre branches ou restaure arquivos da árvore de trabalho"
 
 msgid "Copy files from the index to the working tree"
-msgstr "Copiar arquivos do índice para a árvore de trabalho"
+msgstr "Copie arquivos do índice para a árvore de trabalho"
 
 msgid "Find commits yet to be applied to upstream"
-msgstr "Encontrar commits ainda a serem aplicados no upstream"
+msgstr "Encontre commits ainda a serem aplicados no upstream"
 
 msgid "Apply the changes introduced by some existing commits"
-msgstr "Aplicar as alterações introduzidas por alguns commits existentes"
+msgstr "Aplique as alterações introduzidas por alguns commits existentes"
 
 msgid "Graphical alternative to git-commit"
 msgstr "Alternativa gráfica para o git-commit"
@@ -16330,28 +16584,28 @@ msgid "Remove untracked files from the working tree"
 msgstr "Remova arquivos não rastreados da árvore de trabalho"
 
 msgid "Clone a repository into a new directory"
-msgstr "Clonar um repositório em um novo diretório"
+msgstr "Clone um repositório em um novo diretório"
 
 msgid "Display data in columns"
-msgstr "Exibir dados em colunas"
+msgstr "Exiba dados em colunas"
 
 msgid "Record changes to the repository"
 msgstr "Registre alterações no repositório"
 
 msgid "Write and verify Git commit-graph files"
-msgstr "Escrever e verificar arquivos commit-graph do Git"
+msgstr "Grave e verifique arquivos commit-graph do Git"
 
 msgid "Create a new commit object"
-msgstr "Criar um novo objeto de commit"
+msgstr "Crie um novo objeto de commit"
 
 msgid "Get and set repository or global options"
-msgstr "Obter e definir opções do repositório ou globais"
+msgstr "Obtenha e defina opções do repositório ou globais"
 
 msgid "Count unpacked number of objects and their disk consumption"
-msgstr "Contar número de objetos descompactados e seu consumo de disco"
+msgstr "Conte o número de objetos soltos e seu consumo de disco"
 
 msgid "Retrieve and store user credentials"
-msgstr "Recuperar e armazenar credenciais de usuário"
+msgstr "Recupere e armazene credenciais de usuário"
 
 msgid "Helper to temporarily store passwords in memory"
 msgstr "Auxiliar para armazenar temporariamente senhas na memória"
@@ -16360,10 +16614,10 @@ msgid "Helper to store credentials on disk"
 msgstr "Auxiliar para armazenar credenciais no disco"
 
 msgid "Export a single commit to a CVS checkout"
-msgstr "Exportar um único commit para um checkout do CVS"
+msgstr "Exporte um único commit para um checkout do CVS"
 
 msgid "Salvage your data out of another SCM people love to hate"
-msgstr "Salve seus dados de outro SCM que as pessoas amam odiar"
+msgstr "Resgate seus dados de outro SCM que as pessoas amam odiar"
 
 msgid "A CVS server emulator for Git"
 msgstr "Um emulador de servidor CVS para Git"
@@ -16373,7 +16627,7 @@ msgstr "Um servidor muito simples para repositórios Git"
 
 msgid "Give an object a human readable name based on an available ref"
 msgstr ""
-"Dê a um objeto um nome legível por humanos com base em um ref disponível"
+"Dê a um objeto um nome legível por humanos com base em uma ref disponível"
 
 msgid "Generate a zip archive of diagnostic information"
 msgstr "Gere um arquivo zip de informações de diagnóstico"
@@ -16382,17 +16636,17 @@ msgid "Show changes between commits, commit and working tree, etc"
 msgstr "Mostre alterações entre commits, commit e árvore de trabalho, etc"
 
 msgid "Compares files in the working tree and the index"
-msgstr "Compara arquivos na árvore de trabalho e no índice"
+msgstr "Compare arquivos na árvore de trabalho e no índice"
 
 msgid "Compare a tree to the working tree or index"
-msgstr "Comparar uma árvore com a árvore de trabalho ou o índice"
+msgstr "Compare uma tree com a árvore de trabalho ou o índice"
 
 msgid "Compare the content and mode of provided blob pairs"
 msgstr "Compare o conteúdo e o modo dos pares de blob fornecidos"
 
 msgid "Compares the content and mode of blobs found via two tree objects"
 msgstr ""
-"Compara o conteúdo e o modo de blobs encontrados através de dois objetos tree"
+"Compare o conteúdo e o modo de blobs encontrados através de dois objetos tree"
 
 msgid "Show changes using common diff tools"
 msgstr "Mostre as alterações usando ferramentas comuns de diff"
@@ -16401,7 +16655,7 @@ msgid "Git data exporter"
 msgstr "Exportador de dados do Git"
 
 msgid "Backend for fast Git data importers"
-msgstr "Back-end para importadores rápidos de dados do Git"
+msgstr "Backend para importadores rápidos de dados para o Git"
 
 msgid "Download objects and refs from another repository"
 msgstr "Baixe objetos e refs de outro repositório"
@@ -16410,7 +16664,7 @@ msgid "Receive missing objects from another repository"
 msgstr "Receba objetos ausentes de outro repositório"
 
 msgid "Rewrite branches"
-msgstr "Reescrever branches"
+msgstr "Reescreva branches"
 
 msgid "Produce a merge commit message"
 msgstr "Produza uma mensagem de commit de merge"
@@ -16428,7 +16682,7 @@ msgid "EXPERIMENTAL: Pretty format revisions on demand"
 msgstr "EXPERIMENTAL: Formate as revisões amigavelmente sob demanda"
 
 msgid "Verifies the connectivity and validity of the objects in the database"
-msgstr "Verifica a conectividade e a validade dos objetos no banco de dados"
+msgstr "Verifique a conectividade e a validade dos objetos no banco de dados"
 
 msgid "Cleanup unnecessary files and optimize the local repository"
 msgstr "Limpe arquivos desnecessários e otimize o repositório local"
@@ -16492,7 +16746,7 @@ msgid "Show information about files in the index and the working tree"
 msgstr "Mostre informações sobre os arquivos no índice e na árvore de trabalho"
 
 msgid "List references in a remote repository"
-msgstr "Listar referências em um repositório remoto"
+msgstr "Liste referências em um repositório remoto"
 
 msgid "List the contents of a tree object"
 msgstr "Liste o conteúdo de um objeto tree"
@@ -16530,13 +16784,13 @@ msgstr ""
 "conflitos de merge"
 
 msgid "Creates a tag object with extra validation"
-msgstr "Cria um objeto tag com validação extra"
+msgstr "Crie um objeto tag com validação extra"
 
 msgid "Build a tree-object from ls-tree formatted text"
 msgstr "Construa um objeto tree a partir de texto formatado pelo ls-tree"
 
 msgid "Write and verify multi-pack-indexes"
-msgstr "Escreva e verifique multi-pack-indexes"
+msgstr "Grave e verifique multi-pack-indexes"
 
 msgid "Move or rename a file, a directory, or a symlink"
 msgstr "Mova ou renomeie um arquivo, um diretório ou um link simbólico"
@@ -16554,7 +16808,7 @@ msgid "Create a packed archive of objects"
 msgstr "Crie um arquivo empacotado de objetos"
 
 msgid "Find redundant pack files"
-msgstr "Encontrar arquivos de pack redundantes"
+msgstr "Encontre arquivos de pack redundantes"
 
 msgid "Pack heads and tags for efficient repository access"
 msgstr "Empacote heads e tags para acesso eficiente ao repositório"
@@ -16572,10 +16826,10 @@ msgid "Fetch from and integrate with another repository or a local branch"
 msgstr "Faça fetch e integre com outro repositório ou um branch local"
 
 msgid "Update remote refs along with associated objects"
-msgstr "Atualize os refs remotos junto com os objetos associados"
+msgstr "Atualize as refs remotas junto com os objetos associados"
 
 msgid "Applies a quilt patchset onto the current branch"
-msgstr "Aplica um conjunto de patches quilt no branch atual"
+msgstr "Aplique um conjunto de patches quilt no branch atual"
 
 msgid "Compare two commit ranges (e.g. two versions of a branch)"
 msgstr "Compare dois intervalos de commit (por ex., duas versões de um branch)"
@@ -16593,10 +16847,10 @@ msgid "Manage reflog information"
 msgstr "Gerencie informações do reflog"
 
 msgid "Low-level access to refs"
-msgstr "Acesso de baixo nível aos refs"
+msgstr "Acesso de baixo nível às refs"
 
 msgid "Manage set of tracked repositories"
-msgstr "Gerenciar o conjunto de repositórios rastreados"
+msgstr "Gerencie o conjunto de repositórios rastreados"
 
 msgid "Pack unpacked objects in a repository"
 msgstr "Empacote objetos desempacotados em um repositório"
@@ -16613,7 +16867,7 @@ msgid "Retrieve information about the repository"
 msgstr "Recupere informações sobre o repositório"
 
 msgid "Generates a summary of pending changes"
-msgstr "Gera um resumo das alterações pendentes"
+msgstr "Gere um resumo das alterações pendentes"
 
 msgid "Reuse recorded resolution of conflicted merges"
 msgstr "Reutilize a resolução registrada de merges com conflito"
@@ -16625,7 +16879,7 @@ msgid "Restore working tree files"
 msgstr "Restaure arquivos da árvore de trabalho"
 
 msgid "Lists commit objects in reverse chronological order"
-msgstr "Lista os objetos de commit em ordem cronológica inversa"
+msgstr "Liste os objetos de commit em ordem cronológica inversa"
 
 msgid "Pick out and massage parameters"
 msgstr "Escolha e processe parâmetros"
@@ -16664,7 +16918,7 @@ msgid "Show packed archive index"
 msgstr "Mostre o índice de arquivo empacotado"
 
 msgid "List references in a local repository"
-msgstr "Listar referências em um repositório local"
+msgstr "Liste referências em um repositório local"
 
 msgid "Reduce your working tree to a subset of tracked files"
 msgstr "Reduza sua árvore de trabalho a um subconjunto dos arquivos rastreados"
@@ -16688,7 +16942,7 @@ msgid "Bidirectional operation between a Subversion repository and Git"
 msgstr "Operação bidirecional entre um repositório Subversion e o Git"
 
 msgid "Switch branches"
-msgstr "Alternar entre branches"
+msgstr "Alterne entre branches"
 
 msgid "Read, modify and delete symbolic refs"
 msgstr "Leia, modifique e exclua refs simbólicos"
@@ -16697,7 +16951,7 @@ msgid "Create, list, delete or verify tags"
 msgstr "Crie, liste, exclua ou verifique tags"
 
 msgid "Creates a temporary file with a blob's contents"
-msgstr "Cria um arquivo temporário com o conteúdo de um blob"
+msgstr "Crie um arquivo temporário com o conteúdo de um blob"
 
 msgid "Unpack objects from a packed archive"
 msgstr "Desempacote objetos de um arquivo empacotado"
@@ -16706,7 +16960,7 @@ msgid "Register file contents in the working tree to the index"
 msgstr "Registre o conteúdo do arquivo na árvore de trabalho para o índice"
 
 msgid "Update the object name stored in a ref safely"
-msgstr "Atualize o nome do objeto armazenado em um ref com segurança"
+msgstr "Atualize com segurança o nome do objeto armazenado em uma ref"
 
 msgid "Update auxiliary info file to help dumb servers"
 msgstr ""
@@ -16728,7 +16982,7 @@ msgid "Check the GPG signature of commits"
 msgstr "Verifique a assinatura GPG dos commits"
 
 msgid "Validate packed Git archive files"
-msgstr "Valide arquivos de pacote do Git"
+msgstr "Valide arquivos de pack do Git"
 
 msgid "Check the GPG signature of tags"
 msgstr "Verifique a assinatura GPG das tags"
@@ -16740,7 +16994,7 @@ msgid "Show logs with differences each commit introduces"
 msgstr "Mostre logs com as diferenças que cada commit introduz"
 
 msgid "Manage multiple working trees"
-msgstr "Gerenciar múltiplas árvores de trabalho"
+msgstr "Gerencie múltiplas árvores de trabalho"
 
 msgid "Create a tree object from the current index"
 msgstr "Crie um objeto tree a partir do índice atual"
@@ -16797,13 +17051,16 @@ msgid "Hooks used by Git"
 msgstr "Hooks usados pelo Git"
 
 msgid "Specifies intentionally untracked files to ignore"
-msgstr "Especifica arquivos não rastreados intencionalmente para ignorar"
+msgstr "Especifique arquivos não rastreados intencionalmente para ignorar"
 
 msgid "The Git repository browser"
 msgstr "O navegador de repositório do Git"
 
 msgid "Map author/committer names and/or E-Mail addresses"
 msgstr "Mapeie os nomes de autor/committer e/ou endereços de e-mail"
+
+msgid "Guide to handling merge conflicts"
+msgstr "Guia para lidar com conflitos de merge"
 
 msgid "Defining submodule properties"
 msgstr "Definindo propriedades de submódulos"
@@ -16835,14 +17092,14 @@ msgstr "Layout do Repositório Git"
 msgid "Specifying revisions and ranges for Git"
 msgstr "Especificando revisões e intervalos para o Git"
 
+msgid "Git's security boundary"
+msgstr "A fronteira de segurança do Git"
+
 msgid "Mounting one repository inside another"
 msgstr "Montando um repositório dentro do outro"
 
-msgid "A tutorial introduction to Git"
-msgstr "Uma introdução tutorial ao Git"
-
-msgid "A tutorial introduction to Git: part two"
-msgstr "Uma introdução tutorial ao Git: parte dois"
+msgid "Introduction to Git for beginners"
+msgstr "Introdução ao Git para iniciantes"
 
 msgid "Git web interface (web frontend to Git repositories)"
 msgstr "Interface web do Git (interface web para repositórios Git)"
@@ -16994,7 +17251,7 @@ msgid "Finding extra edges in commit graph"
 msgstr "Encontrando bordas extras no commit graph"
 
 msgid "failed to write correct number of base graph ids"
-msgstr "falha ao escrever o número correto de IDs de base graph"
+msgstr "falha ao gravar o número correto de IDs do grafo base"
 
 msgid "unable to create temporary graph layer"
 msgstr "não foi possível criar a camada de grafo temporária"
@@ -17006,8 +17263,8 @@ msgstr "não foi possível ajustar as permissões compartilhadas de '%s'"
 #, c-format
 msgid "Writing out commit graph in %d pass"
 msgid_plural "Writing out commit graph in %d passes"
-msgstr[0] "Escrevendo o commit graph em %d passagem"
-msgstr[1] "Escrevendo o commit graph em %d passagens"
+msgstr[0] "Gravando o commit graph em %d passagem"
+msgstr[1] "Gravando o commit graph em %d passagens"
 
 msgid "unable to open commit-graph chain file"
 msgstr "não foi possível abrir o arquivo de cadeia do commit-graph"
@@ -17170,7 +17427,8 @@ msgid ""
 "variable i18n.commitEncoding to the encoding your project uses.\n"
 msgstr ""
 "Aviso: a mensagem do commit não estava em conformidade com UTF-8.\n"
-"Você pode querer alterá-la após corrigir a mensagem, ou definir a\n"
+"Você pode querer fazer amend do commit após corrigir a mensagem, ou definir "
+"a\n"
 "variável de configuração i18n.commitEncoding para a codificação que seu "
 "projeto usa.\n"
 
@@ -17643,6 +17901,10 @@ msgid "no multi-line comment allowed: '%s'"
 msgstr "nenhum comentário de múltiplas linhas permitido: '%s'"
 
 #, c-format
+msgid "file %s unwritable"
+msgstr "o arquivo %s não é gravável"
+
+#, c-format
 msgid "could not lock config file %s"
 msgstr "não foi possível bloquear o arquivo de configuração %s"
 
@@ -17684,10 +17946,6 @@ msgstr ""
 "recusando-se a trabalhar com linha excessivamente longa em '%s' na linha "
 "%<PRIuMAX>"
 
-#, c-format
-msgid "missing value for '%s'"
-msgstr "valor ausente para '%s'"
-
 msgid "the remote end hung up upon initial contact"
 msgstr "o remoto encerrou a conexão no contato inicial"
 
@@ -17725,7 +17983,7 @@ msgid "protocol error: expected shallow sha-1, got '%s'"
 msgstr "erro de protocolo: shallow sha-1 esperado, obtido '%s'"
 
 msgid "repository on the other end cannot be shallow"
-msgstr "repositório na outra ponta não pode ser shallow"
+msgstr "o repositório na outra ponta não pode ser raso"
 
 msgid "invalid packet"
 msgstr "pacote inválido"
@@ -17733,6 +17991,14 @@ msgstr "pacote inválido"
 #, c-format
 msgid "protocol error: unexpected '%s'"
 msgstr "erro de protocolo: '%s' inesperado"
+
+#, c-format
+msgid "remote advertised invalid symref-target '%s', ignoring"
+msgstr "o remoto anunciou um symref-target inválido '%s', que será ignorado"
+
+#, c-format
+msgid "remote advertised invalid ref name '%s', ignoring"
+msgstr "o remoto anunciou um nome de ref inválido '%s', que será ignorado"
 
 #, c-format
 msgid "unknown object format '%s' specified by server"
@@ -17842,6 +18108,11 @@ msgstr "nome de caminho estranho '%s' bloqueado"
 
 msgid "unable to fork"
 msgstr "não foi possível fazer fork"
+
+#, c-format
+msgid "unknown transfer.connectivityCheck algorithm '%s', using 'full'"
+msgstr ""
+"algoritmo de transfer.connectivityCheck desconhecido '%s', usando 'full'"
 
 msgid "Could not run 'git rev-list'"
 msgstr "Não foi possível executar 'git rev-list'"
@@ -18066,8 +18337,10 @@ msgstr ""
 "a regex de island da configuração tem muitos grupos de captura (máx=%d)"
 
 #, c-format
-msgid "Marked %d islands, done.\n"
-msgstr "%d islands marcados, concluído.\n"
+msgid "Marked %d island, done.\n"
+msgid_plural "Marked %d islands, done.\n"
+msgstr[0] "%d ilha marcada, concluído.\n"
+msgstr[1] "%d ilhas marcadas, concluído.\n"
 
 #, c-format
 msgid "invalid --%s value '%s'"
@@ -18254,6 +18527,10 @@ msgid "invalid argument to %s"
 msgstr "argumento inválido para %s"
 
 #, c-format
+msgid "invalid argument to --follow: '%s'"
+msgstr "argumento inválido para --follow: '%s'"
+
+#, c-format
 msgid "invalid regex given to -I: '%s'"
 msgstr "regex inválida fornecida a -I: '%s'"
 
@@ -18405,7 +18682,7 @@ msgstr "usar os prefixos padrão a/ e b/"
 
 msgid "show context between diff hunks up to the specified number of lines"
 msgstr ""
-"exibir contexto entre os hunks do diff até o número de linhas especificado"
+"exibir contexto entre os pedaços do diff até o número de linhas especificado"
 
 msgid "<char>"
 msgstr "<char>"
@@ -18446,6 +18723,9 @@ msgstr "desativar detecção de renomeação"
 
 msgid "use empty blobs as rename source"
 msgstr "usar blobs vazios como origem de renomeação"
+
+msgid "merges"
+msgstr "merges"
 
 msgid "continue listing the history of a file beyond renames"
 msgstr "continuar listando o histórico de um arquivo além das renomeações"
@@ -18765,6 +19045,10 @@ msgid "must be one of nothing, matching, simple, upstream or current"
 msgstr "deve ser um de nothing, matching, simple, upstream ou current"
 
 #, c-format
+msgid "value for '%s' exceeds maximum of %d"
+msgstr "o valor de '%s' excede o máximo de %d"
+
+#, c-format
 msgid "too many args to run %s"
 msgstr "argumentos demais para executar %s"
 
@@ -18922,7 +19206,7 @@ msgid "Server supports %s"
 msgstr "O servidor suporta %s"
 
 msgid "Server does not support shallow clients"
-msgstr "O servidor não suporta clientes shallow"
+msgstr "O servidor não suporta clientes rasos"
 
 msgid "Server does not support --shallow-since"
 msgstr "O servidor não suporta --shallow-since"
@@ -18943,7 +19227,7 @@ msgid "git fetch-pack: fetch failed."
 msgstr "git fetch-pack: falha no fetch."
 
 msgid "Server does not support shallow requests"
-msgstr "O servidor não suporta solicitações shallow"
+msgstr "O servidor não suporta solicitações rasas"
 
 #, c-format
 msgid "expected '%s', received '%s'"
@@ -18973,7 +19257,7 @@ msgstr "esperava-se que o packfile fosse enviado após '%s'"
 #.
 #, c-format
 msgid "expected no other sections to be sent after no '%s'"
-msgstr "esperava-se que nenhuma outra seção fosse enviada após nenhum '%s'"
+msgstr "esperava-se que nenhuma outra seção fosse enviada quando não há '%s'"
 
 #, c-format
 msgid "error processing shallow info: %d"
@@ -19548,15 +19832,17 @@ msgstr ""
 "segundos)"
 
 #, c-format
-msgid ""
-"configured http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
-msgstr ""
-"o http.retryAfter configurado excede http.maxRetryTime (%ld > %ld segundos)"
+msgid "http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
+msgstr "http.retryAfter excede http.maxRetryTime (%ld > %ld segundos)"
 
 #, c-format
 msgid "rate limited, waiting %ld seconds before retry"
 msgstr ""
 "limite de taxa excedido, aguardando %ld segundos antes de tentar novamente"
+
+#, c-format
+msgid "HTTP %ld, waiting %ld seconds before retry"
+msgstr "HTTP %ld, aguardando %ld segundos antes de tentar novamente"
 
 #, c-format
 msgid ""
@@ -19760,12 +20046,16 @@ msgid "unable to create temporary object directory"
 msgstr "não foi possível criar o diretório de objetos temporário"
 
 #, c-format
-msgid "could not write loose object index %s"
-msgstr "não foi possível gravar o índice de objetos soltos %s"
-
-#, c-format
 msgid "failed to write loose object index %s"
 msgstr "falha ao gravar o índice de objetos soltos %s"
+
+#, c-format
+msgid "unable to read loose object index %s"
+msgstr "não foi possível ler o índice de objetos soltos %s"
+
+#, c-format
+msgid "unable to lock %s"
+msgstr "não foi possível bloquear %s"
 
 #, c-format
 msgid "unexpected line: '%s'"
@@ -19780,6 +20070,10 @@ msgstr "CRLF entre aspas detectado"
 #, c-format
 msgid "unable to format message: %s"
 msgstr "não foi possível formatar a mensagem: %s"
+
+#, c-format
+msgid "unable to close %s"
+msgstr "não foi possível fechar %s"
 
 #, c-format
 msgid "invalid marker-size '%s', expecting an integer"
@@ -20004,7 +20298,8 @@ msgid ""
 "   or update to an existing commit which has merged those changes\n"
 msgstr ""
 " - vá para o submódulo (%s) e faça merge do commit %s\n"
-"   ou atualize para um commit existente que já fez o merge dessas mudanças\n"
+"   ou atualize para um commit existente que já fez o merge dessas "
+"alterações\n"
 
 #, c-format
 msgid ""
@@ -20124,9 +20419,6 @@ msgstr "o pack preferido '%s' expirou"
 
 msgid "no pack files to index."
 msgstr "nenhum arquivo pack para indexar."
-
-msgid "refusing to write multi-pack .bitmap without any objects"
-msgstr "recusando-se a gravar o .bitmap multi-pack sem nenhum objeto"
 
 msgid "unable to create temporary MIDX layer"
 msgstr "não foi possível criar a camada MIDX temporária"
@@ -20263,6 +20555,10 @@ msgstr ""
 
 msgid "multi-pack-index large offset out of bounds"
 msgstr "deslocamento grande do multi-pack-index fora dos limites"
+
+#, c-format
+msgid "bad pack-int-id: %<PRIu32> (%<PRIu32> total packs)"
+msgstr "pack-int-id inválido: %<PRIu32> (%<PRIu32> packs no total)"
 
 #, c-format
 msgid "failed to clear multi-pack-index chain at %s"
@@ -20455,8 +20751,27 @@ msgstr "não foi possível analisar o tipo do cabeçalho '%s' de %s"
 msgid "unable to unpack contents of %s"
 msgstr "não foi possível desempacotar o conteúdo de %s"
 
+#, c-format
+msgid "unable to create '%s'"
+msgstr "não foi possível criar '%s'"
+
+#, c-format
+msgid "unable to write '%s'"
+msgstr "não foi possível gravar '%s'"
+
+#, c-format
+msgid "unable to close '%s'"
+msgstr "não foi possível fechar '%s'"
+
+msgid "unable to lock packfiles"
+msgstr "não foi possível bloquear os packfiles"
+
 msgid "unable to migrate temporary objects"
 msgstr "não foi possível migrar objetos temporários"
+
+#, c-format
+msgid "unable to create temporary object directory in %s"
+msgstr "não foi possível criar o diretório de objetos temporário em %s"
 
 #. TRANSLATORS: This is a line of ambiguous object
 #. output shown when we cannot look up or parse the
@@ -20541,17 +20856,17 @@ msgid ""
 "examine these refs and maybe delete them. Turn this message off by\n"
 "running \"git config set advice.objectNameWarning false\""
 msgstr ""
-"O Git normalmente nunca cria um ref que termina com 40 caracteres "
+"O Git normalmente nunca cria uma ref que termina com 40 caracteres "
 "hexadecimais\n"
-"porque ele será ignorado quando você simplesmente especificar 40-hex. Esses "
+"porque ela será ignorada quando você simplesmente especificar 40-hex. Essas "
 "refs\n"
-"podem ser criados por engano. Por exemplo,\n"
+"podem ser criadas por engano. Por exemplo,\n"
 "\n"
 "  git switch -c $br $(git rev-parse ...)\n"
 "\n"
-"onde \"$br\" está vazio de alguma forma e um ref de 40-hex é criado. Por "
+"onde \"$br\" está vazio de alguma forma e uma ref de 40-hex é criada. Por "
 "favor\n"
-"examine esses refs e talvez os exclua. Desative esta mensagem\n"
+"examine essas refs e talvez as exclua. Desative esta mensagem\n"
 "executando \"git config set advice.objectNameWarning false\""
 
 #, c-format
@@ -20635,21 +20950,6 @@ msgid "hash mismatch %s"
 msgstr "incompatibilidade de hash %s"
 
 #, c-format
-msgid "object directory %s does not exist; check .git/objects/info/alternates"
-msgstr ""
-"o diretório de objetos %s não existe; verifique .git/objects/info/alternates"
-
-#, c-format
-msgid "unable to normalize alternate object path: %s"
-msgstr "não foi possível normalizar o caminho de objeto alternate: %s"
-
-#, c-format
-msgid "%s: ignoring alternate object stores, nesting too deep"
-msgstr ""
-"%s: ignorando armazenamentos de objetos alternativos, aninhamento muito "
-"profundo"
-
-#, c-format
 msgid "path '%s' does not exist"
 msgstr "o caminho '%s' não existe"
 
@@ -20665,19 +20965,15 @@ msgstr "o repositório de referência '%s' não é um repositório local."
 
 #, c-format
 msgid "reference repository '%s' is shallow"
-msgstr "o repositório de referência '%s' é shallow"
+msgstr "o repositório de referência '%s' é raso"
 
 #, c-format
 msgid "reference repository '%s' is grafted"
 msgstr "o repositório de referência '%s' está com graft"
 
 #, c-format
-msgid "could not find object directory matching %s"
-msgstr "não foi possível encontrar o diretório de objetos correspondente a %s"
-
-#, c-format
 msgid "invalid line while parsing alternate refs: %s"
-msgstr "linha inválida ao analisar refs alternativos: %s"
+msgstr "linha inválida ao analisar refs de alternate: %s"
 
 #, c-format
 msgid "replacement %s not found for %s"
@@ -20708,13 +21004,35 @@ msgstr "não foi possível executar fdopen no lockfile de alternates"
 msgid "unable to read alternates file"
 msgstr "não foi possível ler o arquivo de alternates"
 
-msgid "unable to move new alternates file into place"
-msgstr "não foi possível colocar o novo arquivo de alternates no lugar"
+msgid "unable to write alternates file"
+msgstr "não foi possível gravar o arquivo de alternates"
+
+msgid "unable to commit alternates file"
+msgstr "não foi possível finalizar a gravação do arquivo de alternates"
+
+#, c-format
+msgid "object directory %s does not exist; check .git/objects/info/alternates"
+msgstr ""
+"o diretório de objetos %s não existe; verifique .git/objects/info/alternates"
+
+#, c-format
+msgid "unable to normalize alternate object path: %s"
+msgstr "não foi possível normalizar o caminho de objeto alternate: %s"
+
+#, c-format
+msgid "unable to read alternates file '%s'"
+msgstr "não foi possível ler o arquivo de alternates '%s'"
+
+#, c-format
+msgid "%s: ignoring alternate object stores, nesting too deep"
+msgstr ""
+"%s: ignorando armazenamentos de objetos alternativos, aninhamento muito "
+"profundo"
 
 msgid ""
 "There are too many unreachable loose objects; run 'git prune' to remove them."
 msgstr ""
-"Existem muitos loose objects inacessíveis; execute 'git prune' para removê-"
+"Existem objetos soltos inalcançáveis demais; execute 'git prune' para removê-"
 "los."
 
 #, c-format
@@ -20826,14 +21144,14 @@ msgstr "rev-index inválido para o pack '%s'"
 msgid "object database transaction already pending"
 msgstr "transação do banco de dados de objetos já pendente"
 
-msgid "failed to start ODB transaction"
-msgstr "falha ao iniciar a transação da ODB"
+msgid "failed to start object transaction"
+msgstr "falha ao iniciar a transação de objetos"
 
-msgid "failed to commit ODB transaction"
-msgstr "falha ao efetivar a transação da ODB"
+msgid "failed to commit object transaction"
+msgstr "falha ao efetivar a transação de objetos"
 
-msgid "failed to finalize ODB transaction"
-msgstr "falha ao finalizar a transação da ODB"
+msgid "failed to finalize object transaction"
+msgstr "falha ao finalizar a transação de objetos"
 
 #, c-format
 msgid "duplicate entry when writing bitmap index: %s"
@@ -21211,6 +21529,13 @@ msgstr " <%s>"
 msgid "..."
 msgstr "..."
 
+msgid "-NUM"
+msgstr "-NUM"
+
+#, c-format
+msgid "opposite of --no-%s"
+msgstr "o oposto de --no-%s"
+
 #, c-format
 msgid "usage: %s"
 msgstr "uso: %s"
@@ -21220,7 +21545,7 @@ msgstr "uso: %s"
 #.
 #, c-format
 msgid "   or: %s"
-msgstr "   ou: %s"
+msgstr " ou: %s"
 
 #. TRANSLATORS: You should only need to translate this format
 #. string if your language is a RTL language (e.g. Arabic,
@@ -21249,15 +21574,8 @@ msgstr "%*s%s"
 msgid "    %s"
 msgstr "    %s"
 
-msgid "-NUM"
-msgstr "-NUM"
-
-#, c-format
-msgid "opposite of --no-%s"
-msgstr "o oposto de --no-%s"
-
 msgid "expiry-date"
-msgstr "data-de-expiração"
+msgstr "expiry-date"
 
 msgid "no-op (backward compatibility)"
 msgstr "no-op (compatibilidade com versões anteriores)"
@@ -21453,9 +21771,6 @@ msgstr "não foi possível analisar o formato de --pretty"
 msgid "%s is not supported by this command"
 msgstr "%s não é suportado por este comando"
 
-msgid "lazy fetching disabled; some objects may not be available"
-msgstr "lazy fetching desabilitado; alguns objetos podem não estar disponíveis"
-
 msgid "promisor-remote: unable to fork off fetch subprocess"
 msgstr "promisor-remote: não foi possível fazer o fork do subprocesso de fetch"
 
@@ -21469,6 +21784,17 @@ msgstr ""
 #, c-format
 msgid "promisor remote name cannot begin with '/': %s"
 msgstr "o nome de remoto promisor não pode começar com '/': %s"
+
+msgid "lazy fetching disabled; some objects may not be available"
+msgstr "lazy fetching desabilitado; alguns objetos podem não estar disponíveis"
+
+#, c-format
+msgid ""
+"too many nested lazy fetches (%d); is a promisor remote pointing at the "
+"repository itself?"
+msgstr ""
+"lazy fetches aninhados demais (%d); um remoto promisor está apontando para o "
+"próprio repositório?"
 
 #, c-format
 msgid "could not fetch %s from promisor remote"
@@ -21686,6 +22012,10 @@ msgid "unable to enumerate additional recent objects"
 msgstr "não foi possível enumerar objetos recentes adicionais"
 
 #, c-format
+msgid "index entry path is too long (%<PRIuMAX> bytes)"
+msgstr "o caminho da entrada do índice é longo demais (%<PRIuMAX> bytes)"
+
+#, c-format
 msgid "remove '%s'\n"
 msgstr "remover '%s'\n"
 
@@ -21812,7 +22142,7 @@ msgid "broken index, expect %s in %s, got %s"
 msgstr "índice quebrado, esperava %s em %s, obteve %s"
 
 msgid "cannot write split index for a sparse index"
-msgstr "não é possível escrever o índice dividido para um índice esparso"
+msgstr "não é possível gravar o índice dividido para um índice esparso"
 
 msgid "failed to convert to a sparse-index"
 msgstr "falha ao converter para um sparse-index"
@@ -21854,6 +22184,9 @@ msgstr ""
 "'git rebase --continue'.\n"
 "Ou você pode abortar o rebase com 'git rebase --abort'.\n"
 
+msgid "missing value for option rebase.missingCommitsCheck. Ignoring."
+msgstr "valor ausente para a opção rebase.missingCommitsCheck. Ignorando."
+
 #, c-format
 msgid ""
 "unrecognized setting %s for option rebase.missingCommitsCheck. Ignoring."
@@ -21891,8 +22224,8 @@ msgstr ""
 "Comandos:\n"
 "p, pick <commit> = usar o commit\n"
 "r, reword <commit> = usar o commit, mas editar a mensagem do commit\n"
-"e, edit <commit> = usar o commit, mas parar para alteração (amend)\n"
-"s, squash <commit> = usar o commit, mas mesclar com o commit anterior\n"
+"e, edit <commit> = usar o commit, mas parar para fazer amend\n"
+"s, squash <commit> = usar o commit, mas incorporá-lo ao commit anterior\n"
 "f, fixup [-C | -c] <commit> = como \"squash\", mas manter apenas a mensagem "
 "de log\n"
 "                   do commit anterior, a menos que -C seja usado, caso em "
@@ -21909,7 +22242,7 @@ msgstr ""
 "m, merge [-C <commit> | -c <commit>] <label> [# <oneline>]\n"
 "        criar um merge commit usando a mensagem original do merge commit\n"
 "        (ou o oneline, se nenhum merge commit original tiver sido\n"
-"        especificado); use -c <commit> para alterar a mensagem do commit\n"
+"        especificado); use -c <commit> para editar a mensagem do commit\n"
 "u, update-ref <ref> = rastrear um placeholder para o <ref> a ser atualizado\n"
 "                      para esta posição nos novos commits. O <ref> é\n"
 "                      atualizado no final do rebase\n"
@@ -22177,11 +22510,11 @@ msgstr "objeto malformado em '%s'"
 
 #, c-format
 msgid "ignoring ref with broken name %s"
-msgstr "ignorando o ref com nome quebrado %s"
+msgstr "ignorando a ref com nome quebrado %s"
 
 #, c-format
 msgid "ignoring broken ref %s"
-msgstr "ignorando o ref quebrado %s"
+msgstr "ignorando a ref quebrada %s"
 
 #, c-format
 msgid "format: %%(end) atom missing"
@@ -22196,7 +22529,7 @@ msgid "option `%s' must point to a commit"
 msgstr "a opção `%s' deve apontar para um commit"
 
 msgid "key"
-msgstr "chave"
+msgstr "key"
 
 msgid "field name to sort on"
 msgstr "nome do campo para ordenar"
@@ -22287,11 +22620,11 @@ msgstr "ignorando symref pendente %s"
 
 #, c-format
 msgid "log for ref %s has gap after %s"
-msgstr "o log para o ref %s tem uma lacuna após %s"
+msgstr "o log da ref %s tem uma lacuna após %s"
 
 #, c-format
 msgid "log for ref %s unexpectedly ended on %s"
-msgstr "o log para o ref %s terminou inesperadamente em %s"
+msgstr "o log da ref %s terminou inesperadamente em %s"
 
 #, c-format
 msgid "log for %s is empty"
@@ -22311,26 +22644,26 @@ msgstr "recusando-se a atualizar o reflog com nome inválido '%s'"
 
 #, c-format
 msgid "refusing to update ref with bad name '%s'"
-msgstr "recusando-se a atualizar o ref com nome inválido '%s'"
+msgstr "recusando-se a atualizar a ref com nome inválido '%s'"
 
 msgid "refusing to force and skip creation of reflog"
 msgstr "recusando-se a forçar e pular a criação do reflog"
 
 #, c-format
 msgid "trying to write ref '%s' with nonexistent object %s"
-msgstr "tentando escrever o ref '%s' com objeto inexistente %s"
+msgstr "tentando gravar a ref '%s' com objeto inexistente %s"
 
 #, c-format
 msgid "trying to write non-commit object %s to branch '%s'"
-msgstr "tentando escrever o objeto não-commit %s no branch '%s'"
+msgstr "tentando gravar o objeto não-commit %s no branch '%s'"
 
 #, c-format
 msgid "update_ref failed for ref '%s': %s"
-msgstr "falha no update_ref para o ref '%s': %s"
+msgstr "falha no update_ref para a ref '%s': %s"
 
 #, c-format
 msgid "multiple updates for ref '%s' not allowed"
-msgstr "múltiplas atualizações para o ref '%s' não permitidas"
+msgstr "múltiplas atualizações para a ref '%s' não são permitidas"
 
 msgid "ref updates forbidden inside quarantine environment"
 msgstr "atualizações de ref proibidas dentro do ambiente de quarentena"
@@ -22354,7 +22687,7 @@ msgstr "não foi possível excluir as referências: %s"
 #, c-format
 msgid "Finished dry-run migration of refs, the result can be found at '%s'\n"
 msgstr ""
-"Concluída a migração dry-run dos refs, o resultado pode ser encontrado em "
+"Concluída a migração dry-run das refs, o resultado pode ser encontrado em "
 "'%s'\n"
 
 #, c-format
@@ -22363,7 +22696,7 @@ msgstr "não foi possível remover o diretório temporário de migração '%s'"
 
 #, c-format
 msgid "migrated refs can be found at '%s'"
-msgstr "refs migrados podem ser encontrados em '%s'"
+msgstr "as refs migradas podem ser encontradas em '%s'"
 
 msgid ""
 "'core.preferSymlinkRefs=true' is nominated for removal.\n"
@@ -22390,12 +22723,12 @@ msgstr ""
 msgid ""
 "cannot lock ref '%s': expected symref with target '%s': but is a regular ref"
 msgstr ""
-"não é possível bloquear o ref '%s': esperado symref com alvo '%s': mas é um "
-"ref regular"
+"não é possível bloquear a ref '%s': esperado symref com alvo '%s', mas é uma "
+"ref comum"
 
 #, c-format
 msgid "trying to write reflog for '%s' with incomplete values"
-msgstr "tentando escrever o reflog para '%s' com valores incompletos"
+msgstr "tentando gravar o reflog para '%s' com valores incompletos"
 
 #, c-format
 msgid "cannot read ref file '%s'"
@@ -22424,12 +22757,12 @@ msgstr ""
 #, c-format
 msgid "cannot lock ref '%s': unable to resolve reference '%s'"
 msgstr ""
-"não foi possível bloquear o ref '%s': não é possível resolver a referência "
+"não foi possível bloquear a ref '%s': não é possível resolver a referência "
 "'%s'"
 
 #, c-format
 msgid "cannot lock ref '%s': error reading reference"
-msgstr "não foi possível bloquear o ref '%s': erro ao ler a referência"
+msgstr "não foi possível bloquear a ref '%s': erro ao ler a referência"
 
 #, c-format
 msgid ""
@@ -22440,21 +22773,21 @@ msgstr ""
 
 #, c-format
 msgid "cannot lock ref '%s': dangling symref already exists"
-msgstr "não foi possível bloquear o ref '%s': já existe um symref pendente"
+msgstr "não foi possível bloquear a ref '%s': já existe um symref pendente"
 
 #, c-format
 msgid "cannot lock ref '%s': reference already exists"
-msgstr "não é possível bloquear o ref '%s': a referência já existe"
+msgstr "não é possível bloquear a ref '%s': a referência já existe"
 
 #, c-format
 msgid "cannot lock ref '%s': reference is missing but expected %s"
 msgstr ""
-"não foi possível bloquear o ref '%s': a referência está ausente, mas era "
+"não foi possível bloquear a ref '%s': a referência está ausente, mas era "
 "esperado %s"
 
 #, c-format
 msgid "cannot lock ref '%s': is at %s but expected %s"
-msgstr "não foi possível bloquear o ref '%s': está em %s, mas era esperado %s"
+msgstr "não foi possível bloquear a ref '%s': está em %s, mas era esperado %s"
 
 #, c-format
 msgid "reftable: transaction prepare: %s"
@@ -22474,7 +22807,7 @@ msgstr "nome de ref %s não encontrado"
 
 #, c-format
 msgid "refname %s is a symbolic ref, copying it is not supported"
-msgstr "nome de ref %s é um ref simbólico, não é suportado copiá-lo"
+msgstr "o nome de ref %s é uma ref simbólica; copiá-la não é suportado"
 
 #, c-format
 msgid "reftable stack for worktree '%s' is broken"
@@ -22584,7 +22917,7 @@ msgid "%d bytes of body are still expected"
 msgstr "%d bytes do corpo ainda são esperados"
 
 msgid "dumb http transport does not support shallow capabilities"
-msgstr "o transporte dumb http não suporta capacidades shallow"
+msgstr "o transporte dumb http não suporta as capacidades shallow"
 
 msgid "fetch failed."
 msgstr "fetch falhou."
@@ -22669,7 +23002,7 @@ msgstr "URL '%s' usa credenciais de texto simples"
 
 #, c-format
 msgid "Cannot fetch both %s and %s to %s"
-msgstr "Não foi possível buscar %s e %s para %s"
+msgstr "Não é possível fazer fetch de %s e de %s para %s"
 
 #, c-format
 msgid "%s usually tracks %s, not %s"
@@ -22703,16 +23036,16 @@ msgid ""
 "\n"
 "Neither worked, so we gave up. You must fully qualify the ref."
 msgstr ""
-"O destino fornecido não é um nome de referência completo (ou seja,\n"
+"O destino fornecido não é um nome de ref completo (ou seja,\n"
 "começando com \"refs/\"). Tentamos adivinhar o que você quis dizer:\n"
 "\n"
-"- Procurando por uma referência que corresponda a '%s' no lado remoto.\n"
-"- Verificando se o <src> sendo enviado ('%s')\n"
-"  é uma referência em \"refs/{heads,tags}/\". Se sim, adicionamos o prefixo\n"
+"- Procurando por uma ref que corresponda a '%s' no lado remoto.\n"
+"- Verificando se o <src> de que se está fazendo push ('%s')\n"
+"  é uma ref em \"refs/{heads,tags}/\". Se sim, adicionamos o prefixo\n"
 "  refs/{heads,tags}/ correspondente no lado remoto.\n"
 "\n"
-"Nenhum dos dois funcionou, então desistimos. Você deve qualificar totalmente "
-"a referência."
+"Nenhum dos dois funcionou, então desistimos. Você deve qualificar o nome da "
+"ref por completo."
 
 #, c-format
 msgid ""
@@ -22765,7 +23098,7 @@ msgstr "%s não pode ser resolvido para um branch"
 
 #, c-format
 msgid "unable to delete '%s': remote ref does not exist"
-msgstr "não foi possível excluir '%s': a referência remota não existe"
+msgstr "não foi possível excluir '%s': a ref remota não existe"
 
 #, c-format
 msgid "dst refspec %s matches more than one"
@@ -22795,6 +23128,9 @@ msgid "push destination '%s' on remote '%s' has no local tracking branch"
 msgstr ""
 "o destino de push '%s' no remoto '%s' não tem branch de rastreamento local"
 
+msgid "cannot resolve 'simple' push to a single destination"
+msgstr "não é possível resolver o push 'simple' para um único destino"
+
 #, c-format
 msgid "branch '%s' has no remote for pushing"
 msgstr "o branch '%s' não tem remoto para push"
@@ -22806,12 +23142,9 @@ msgstr "os refspecs de push para '%s' não incluem '%s'"
 msgid "push has no destination (push.default is 'nothing')"
 msgstr "push não tem destino (push.default é 'nothing')"
 
-msgid "cannot resolve 'simple' push to a single destination"
-msgstr "não é possível resolver o push 'simple' para um único destino"
-
 #, c-format
 msgid "couldn't find remote ref %s"
-msgstr "não foi possível encontrar a referência remota %s"
+msgstr "não foi possível encontrar a ref remota %s"
 
 #, c-format
 msgid "* Ignoring funny ref '%s' locally"
@@ -22894,6 +23227,10 @@ msgid "  (use \"git branch --unset-upstream\" to fixup)\n"
 msgstr "  (use \"git branch --unset-upstream\" para consertar)\n"
 
 #, c-format
+msgid "'%s' is not a valid refname"
+msgstr "'%s' não é um nome de ref válido"
+
+#, c-format
 msgid "cannot parse expected object name '%s'"
 msgstr "não é possível analisar o nome do objeto esperado '%s'"
 
@@ -22937,12 +23274,12 @@ msgstr ""
 msgid "unexpected MIDX output: '%s'"
 msgstr "saída MIDX inesperada: '%s'"
 
+msgid "too many objects in MIDX compaction step"
+msgstr "muitos objetos na etapa de compactação do MIDX"
+
 #, c-format
 msgid "could not load pack %<PRIu32> from MIDX"
 msgstr "não foi possível carregar o pack %<PRIu32> do MIDX"
-
-msgid "too many objects in MIDX compaction step"
-msgstr "muitos objetos na etapa de compactação do MIDX"
 
 #, c-format
 msgid "could not find preferred pack for MIDX %s"
@@ -23045,10 +23382,6 @@ msgstr "'--linearize' não pode ser usado com vários branches"
 msgid "'--ref' cannot be used with multiple revision ranges"
 msgstr "'--ref' não pode ser usado com múltiplos intervalos de revisão"
 
-#, c-format
-msgid "'%s' is not a valid refname"
-msgstr "'%s' não é um nome de ref válido"
-
 msgid "compatibility hash algorithm support requires Rust"
 msgstr "o suporte de compatibilidade a algoritmos de hash requer Rust"
 
@@ -23077,6 +23410,10 @@ msgstr "a gravação de '%s' falhou"
 #, c-format
 msgid "Staged '%s' using previous resolution."
 msgstr "'%s' preparado (staged) usando a resolução anterior."
+
+#, c-format
+msgid "could not copy resolution for '%s'"
+msgstr "não foi possível copiar a resolução de '%s'"
 
 #, c-format
 msgid "Recorded resolution for '%s'."
@@ -23138,12 +23475,8 @@ msgstr "registros de resolve-undo indicam `%s`, que está ausente"
 msgid "%s exists but is a symbolic ref"
 msgstr "%s existe, mas é uma ref simbólica"
 
-msgid ""
-"--merge requires one of the pseudorefs MERGE_HEAD, CHERRY_PICK_HEAD, "
-"REVERT_HEAD or REBASE_HEAD"
-msgstr ""
-"--merge requer um dos pseudorefs MERGE_HEAD, CHERRY_PICK_HEAD, REVERT_HEAD "
-"ou REBASE_HEAD"
+msgid "--merge requires an ongoing merge, cherry-pick, revert or rebase"
+msgstr "--merge requer um merge, cherry-pick, revert ou rebase em andamento"
 
 #, c-format
 msgid "could not get commit for --ancestry-path argument %s"
@@ -23377,7 +23710,7 @@ msgid "scalar verbose [-v | --verbose] [--build-options]"
 msgstr "scalar verbose [-v | --verbose] [--build-options]"
 
 msgid "-C requires a <directory>"
-msgstr "-C requer um <diretório>"
+msgstr "-C requer um <directory>"
 
 #, c-format
 msgid "could not change to '%s'"
@@ -23530,7 +23863,7 @@ msgstr "faça commit de suas alterações ou faça um stash delas para prossegui
 #.
 #, c-format
 msgid "%s: Unable to write new index file"
-msgstr "%s: não foi possível escrever o novo arquivo de índice"
+msgstr "%s: não foi possível gravar o novo arquivo de índice"
 
 msgid "unable to update cache tree"
 msgstr "não foi possível atualizar a cache tree"
@@ -23886,7 +24219,7 @@ msgstr "squash-onto inutilizável"
 
 #, c-format
 msgid "malformed options sheet: '%s'"
-msgstr "planilha de opções malformada: '%s'"
+msgstr "folha de opções malformada: '%s'"
 
 msgid "empty commit set passed"
 msgstr "conjunto de commits vazio passado"
@@ -23916,7 +24249,7 @@ msgid "cannot resolve HEAD"
 msgstr "não é possível resolver o HEAD"
 
 msgid "cannot abort from a branch yet to be born"
-msgstr "não é possível abortar a partir de um branch ainda não criado"
+msgstr "não é possível abortar a partir de um branch ainda não nascido"
 
 #, c-format
 msgid "cannot read '%s': %s"
@@ -23968,7 +24301,7 @@ msgid ""
 "\n"
 "  git rebase --continue\n"
 msgstr ""
-"Você pode alterar o commit agora, com\n"
+"Você pode fazer amend do commit agora, com\n"
 "\n"
 "  git commit --amend %s\n"
 "\n"
@@ -24026,10 +24359,10 @@ msgid "illegal label name: '%.*s'"
 msgstr "nome de rótulo ilegal: '%.*s'"
 
 msgid "writing fake root commit"
-msgstr "escrevendo commit raiz falso"
+msgstr "gravando commit raiz falso"
 
 msgid "writing squash-onto"
-msgstr "escrevendo squash-onto"
+msgstr "gravando squash-onto"
 
 msgid "cannot merge without a current revision"
 msgstr "não é possível fazer merge sem uma revisão atual"
@@ -24054,7 +24387,7 @@ msgid "could not even attempt to merge '%.*s'"
 msgstr "não foi possível sequer tentar fazer merge de '%.*s'"
 
 msgid "merge: Unable to write new index file"
-msgstr "merge: não foi possível escrever o novo arquivo de índice"
+msgstr "merge: não foi possível gravar o novo arquivo de índice"
 
 #, c-format
 msgid ""
@@ -24368,8 +24701,8 @@ msgid "failed to stat '%*s%s%s'"
 msgstr "falha ao executar stat em '%*s%s%s'"
 
 #, c-format
-msgid "safe.directory '%s' not absolute"
-msgstr "safe.directory '%s' não é absoluto"
+msgid "%s '%s' not absolute"
+msgstr "%s '%s' não é absoluto"
 
 #, c-format
 msgid ""
@@ -24418,7 +24751,11 @@ msgstr ""
 
 #, c-format
 msgid "unknown ref storage format: '%s'"
-msgstr "formato de armazenamento de referência desconhecido '%s'"
+msgstr "formato de armazenamento de refs desconhecido: '%s'"
+
+#, c-format
+msgid "unknown object storage format: '%s'"
+msgstr "formato de armazenamento de objetos desconhecido: '%s'"
 
 #, c-format
 msgid ""
@@ -24482,6 +24819,28 @@ msgstr "não foi possível lidar com o tipo de arquivo %d"
 msgid "unable to move %s to %s"
 msgstr "não foi possível mover %s para %s"
 
+#, c-format
+msgid "unknown ref storage format specified via command line: '%s'"
+msgstr ""
+"formato de armazenamento de refs desconhecido especificado pela linha de "
+"comando: '%s'"
+
+#, c-format
+msgid "unknown ref storage format specified via %s: '%s'"
+msgstr ""
+"formato de armazenamento de refs desconhecido especificado via %s: '%s'"
+
+#, c-format
+msgid "unknown object storage format specified via command line: '%s'"
+msgstr ""
+"formato de armazenamento de objetos desconhecido especificado pela linha de "
+"comando: '%s'"
+
+#, c-format
+msgid "unknown object storage format specified via %s: '%s'"
+msgstr ""
+"formato de armazenamento de objetos desconhecido especificado via %s: '%s'"
+
 msgid "attempt to reinitialize repository with different hash"
 msgstr "tentativa de reinicializar repositório com hash diferente"
 
@@ -24491,29 +24850,30 @@ msgstr ""
 "tentativa de reinicializar repositório com formato de armazenamento de "
 "referências diferente"
 
+msgid ""
+"attempt to reinitialize repository with different reference storage payload"
+msgstr ""
+"tentativa de reinicializar o repositório com um payload de armazenamento de "
+"referências diferente"
+
+msgid "attempt to reinitialize repository with different object storage format"
+msgstr ""
+"tentativa de reinicializar o repositório com um formato de armazenamento de "
+"objetos diferente"
+
+msgid ""
+"attempt to reinitialize repository with different object storage payload"
+msgstr ""
+"tentativa de reinicializar o repositório com um payload de armazenamento de "
+"objetos diferente"
+
 #, c-format
 msgid "%s already exists"
 msgstr "%s já existe"
 
 #, c-format
-msgid "Reinitialized existing shared Git repository in %s%s\n"
-msgstr "Repositório Git compartilhado existente reinicializado em %s%s\n"
-
-#, c-format
-msgid "Reinitialized existing Git repository in %s%s\n"
-msgstr "Repositório Git existente reinicializado em %s%s\n"
-
-#, c-format
-msgid "Initialized empty shared Git repository in %s%s\n"
-msgstr "Repositório Git compartilhado vazio inicializado em %s%s\n"
-
-#, c-format
-msgid "Initialized empty Git repository in %s%s\n"
-msgstr "Repositório Git vazio inicializado em %s%s\n"
-
-#, c-format
-msgid "unrecognized value for '%s': '%s'"
-msgstr "valor não reconhecido para '%s': '%s'"
+msgid "unrecognized value for '%s': '%.*s'"
+msgstr "valor não reconhecido para '%s': '%.*s'"
 
 #, c-format
 msgid "index entry is a directory, but not sparse (%08x)"
@@ -24775,8 +25135,9 @@ msgstr ""
 "'%s' para\n"
 "'%s'\n"
 
-msgid "could not start ls-files in .."
-msgstr "não foi possível iniciar ls-files em .."
+#, c-format
+msgid "could not start ls-files in %s"
+msgstr "não foi possível iniciar ls-files em %s"
 
 #, c-format
 msgid "ls-tree returned unexpected return code %d"
@@ -24825,7 +25186,7 @@ msgid "number of entries in the cache tree to invalidate (default 0)"
 msgstr "número de entradas na cache tree para invalidar (padrão 0)"
 
 msgid "the number of objects to write"
-msgstr "o número de objetos para escrever"
+msgstr "o número de objetos para gravar"
 
 msgid "test-tool path-walk <options> -- <revision-options>"
 msgstr "test-tool path-walk <options> -- <revision-options>"
@@ -24864,6 +25225,9 @@ msgstr "muitos commits marcados como alcançáveis"
 #, c-format
 msgid "could not find MIDX with checksum %s"
 msgstr "não foi possível encontrar o MIDX com checksum %s"
+
+msgid "failed to load pack entry"
+msgstr "falha ao carregar a entrada de pack"
 
 msgid "could not determine MIDX preferred pack"
 msgstr "não foi possível determinar o pack preferido do MIDX"
@@ -24927,7 +25291,7 @@ msgid "command token to send to the server"
 msgstr "token de comando para enviar ao servidor"
 
 msgid "write a pack with a single reachable large blob"
-msgstr "escrever um pack com um único blob grande alcançável"
+msgstr "gravar um pack com um único blob grande alcançável"
 
 #, c-format
 msgid "'%s' is not a valid blob size"
@@ -24940,14 +25304,14 @@ msgid "immediately exit upon the first failed test"
 msgstr "sair imediatamente no primeiro teste que falhar"
 
 msgid "suite[::test]"
-msgstr "suíte[::teste]"
+msgstr "suite[::test]"
 
 msgid "run only test suite or individual test <suite[::test]>"
 msgstr ""
 "executar apenas a suíte de testes ou o teste individual <suite[::test]>"
 
 msgid "suite"
-msgstr "suíte"
+msgstr "suite"
 
 msgid "exclude test suite <suite>"
 msgstr "excluir a suíte de testes <suite>"
@@ -25026,7 +25390,7 @@ msgstr "erro ao executar o fast-import"
 
 #, c-format
 msgid "could not read ref %s"
-msgstr "não foi possível ler o ref %s"
+msgstr "não foi possível ler a ref %s"
 
 #, c-format
 msgid "unknown response to connect: %s"
@@ -25235,6 +25599,20 @@ msgstr ""
 
 msgid "operation not supported by protocol"
 msgstr "operação não suportada pelo protocolo"
+
+#, c-format
+msgid "missing %s object %s"
+msgstr "objeto %s ausente: %s"
+
+#, c-format
+msgid "unable to read %s object %s"
+msgstr "não foi possível ler o objeto %s %s"
+
+msgid "exceeded maximum allowed tree depth"
+msgstr "a profundidade máxima permitida de tree foi excedida"
+
+msgid "cycle detected in incoming commit graph"
+msgstr "ciclo detectado no grafo de commits recebido"
 
 msgid "too-short tree object"
 msgstr "objeto de tree muito curto"
@@ -25647,10 +26025,6 @@ msgstr "o arquivo gitdir não existe"
 msgid "unable to read gitdir file (%s)"
 msgstr "não foi possível ler o arquivo gitdir (%s)"
 
-#, c-format
-msgid "short read (expected %<PRIuMAX> bytes, read %<PRIuMAX>)"
-msgstr "leitura curta (esperado %<PRIuMAX> bytes, lido %<PRIuMAX>)"
-
 msgid "invalid gitdir file"
 msgstr "arquivo gitdir inválido"
 
@@ -25679,10 +26053,6 @@ msgstr "não foi possível definir a configuração extensions.relativeWorktrees
 #, c-format
 msgid "could not setenv '%s'"
 msgstr "não foi possível executar setenv '%s'"
-
-#, c-format
-msgid "unable to create '%s'"
-msgstr "não foi possível criar '%s'"
 
 #, c-format
 msgid "could not open '%s' for reading and writing"
@@ -25731,10 +26101,10 @@ msgid "  (use \"git rm <file>...\" to mark resolution)"
 msgstr "  (use \"git rm <file>...\" para marcar a resolução)"
 
 msgid "Changes to be committed:"
-msgstr "Mudanças a serem commitadas:"
+msgstr "Alterações a serem commitadas:"
 
 msgid "Changes not staged for commit:"
-msgstr "Mudanças não preparadas para commit:"
+msgstr "Alterações não preparadas para commit:"
 
 msgid "  (use \"git add <file>...\" to update what will be committed)"
 msgstr "  (use \"git add <file>...\" para atualizar o que será commitado)"
@@ -25794,7 +26164,7 @@ msgid "renamed:"
 msgstr "renomeado:"
 
 msgid "typechange:"
-msgstr "mudança de tipo:"
+msgstr "alteração de tipo:"
 
 msgid "unknown:"
 msgstr "desconhecido:"
@@ -25821,7 +26191,7 @@ msgid "Submodules changed but not updated:"
 msgstr "Submódulos alterados, mas não atualizados:"
 
 msgid "Submodule changes to be committed:"
-msgstr "Mudanças no submódulo a serem commitadas:"
+msgstr "Alterações de submódulo a serem commitadas:"
 
 msgid ""
 "Do not modify or remove the line above.\n"
@@ -25843,8 +26213,8 @@ msgstr ""
 msgid "You have unmerged paths."
 msgstr "Você tem caminhos não mesclados."
 
-msgid "  (fix conflicts and run \"git commit\")"
-msgstr "  (corrija conflitos e execute \"git commit\")"
+msgid "  (fix conflicts and run \"git merge --continue\")"
+msgstr "  (corrija os conflitos e execute \"git merge --continue\")"
 
 msgid "  (use \"git merge --abort\" to abort the merge)"
 msgstr "  (use \"git merge --abort\" para abortar o merge)"
@@ -25852,8 +26222,8 @@ msgstr "  (use \"git merge --abort\" para abortar o merge)"
 msgid "All conflicts fixed but you are still merging."
 msgstr "Todos os conflitos foram corrigidos, mas você ainda está em um merge."
 
-msgid "  (use \"git commit\" to conclude merge)"
-msgstr "  (use \"git commit\" para concluir o merge)"
+msgid "  (use \"git merge --continue\" to conclude the merge)"
+msgstr "  (use \"git merge --continue\" para concluir o merge)"
 
 msgid "You are in the middle of an am session."
 msgstr "Você está no meio de uma sessão de am."
@@ -25948,7 +26318,7 @@ msgid "You are currently editing a commit during a rebase."
 msgstr "Você está editando um commit durante um rebase."
 
 msgid "  (use \"git commit --amend\" to amend the current commit)"
-msgstr "  (use \"git commit --amend\" para alterar o commit atual)"
+msgstr "  (use \"git commit --amend\" para fazer amend do commit atual)"
 
 msgid ""
 "  (use \"git rebase --continue\" once you are satisfied with your changes)"
@@ -26400,7 +26770,7 @@ msgstr "erro: não foi possível extrair um endereço válido de: %s\n"
 #. translation. The program will only accept English input
 #. at this point.
 msgid "What to do with this address? ([q]uit|[d]rop|[e]dit): "
-msgstr "O que fazer com este endereço? ([q]uit|[d]rop|[e]dit): "
+msgstr "O que fazer com este endereço? ([q]sair|[d]descartar|[e]ditar): "
 
 #, perl-format
 msgid "CA path \"%s\" does not exist"
@@ -26437,7 +26807,7 @@ msgstr ""
 #. translation. The program will only accept English input
 #. at this point.
 msgid "Send this email? ([y]es|[n]o|[e]dit|[q]uit|[a]ll): "
-msgstr "Enviar este e-mail? ([y]es|[n]o|[e]dit|[q]uit|[a]ll): "
+msgstr "Enviar este e-mail? ([y]sim|[n]ão|[e]ditar|[q]sair|[a]todos): "
 
 msgid "Send this email reply required"
 msgstr "Enviar este e-mail (resposta exigida)"
@@ -26569,25 +26939,3 @@ msgstr "Ignorando %s com sufixo de backup '%s'.\n"
 #, perl-format
 msgid "Do you really want to send %s? [y|N]: "
 msgstr "Você realmente deseja enviar %s? [y|N]: "
-
-#~ msgid "The now-empty commit has been dropped -- cannot amend."
-#~ msgstr ""
-#~ "O commit, agora vazio, foi descartado -- não é possível fazer amend."
-
-#~ msgid "You are in the middle of an am session -- cannot amend."
-#~ msgstr ""
-#~ "Você está no meio de uma sessão de am -- não é possível fazer amend."
-
-#~ msgid "You are resolving conflicts during a rebase -- cannot amend."
-#~ msgstr ""
-#~ "Você está resolvendo conflitos durante um rebase -- não é possível fazer "
-#~ "amend."
-
-#~ msgid "cannot do a partial commit during an am session."
-#~ msgstr "não é possível fazer um commit parcial durante uma sessão de am."
-
-#~ msgid ""
-#~ "cannot do a partial commit while resolving conflicts during a rebase."
-#~ msgstr ""
-#~ "não é possível fazer um commit parcial ao resolver conflitos durante um "
-#~ "rebase."
