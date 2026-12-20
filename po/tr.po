@@ -75,21 +75,21 @@
 # stage                       | hazırla(mak)                #
 # staging area                | (işleme) hazırlama alanı    #
 # stash                       | zula(lamak)                 #
-# string                      | dizi                        #
-# subdirectory                | altdizin                    #
-# submodule                   | altmodül                    #
+# string                      | dizge                       #
+# subdirectory                | alt dizin                   #
+# submodule                   | alt modül                   #
 # superproject                | üst proje                   #
 # symlink                     | sembolik bağ                #
 # symref                      | sembolik başvuru            #
 # tag                         | etiket                      #
 # template                    | şablon                      #
 # topic branch                | kişisel dal                 #
-# trailer                     | artbilgi                    #
+# trailer                     | art bilgi                   #
 # tree                        | ağaç                        #
 # treeish                     | ağacımsı                    #
 # unborn                      | henüz doğmamış (dal)        #
 # unstage                     | hazırlıktan çıkar(mak)      #
-# upstream                    | üstkaynak                   #
+# upstream                    | üst kaynak                  #
 # worktree/working tree       | çalışma ağacı               #
 # ######################################################### #
 #
@@ -97,8 +97,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Git Turkish Localization Project\n"
 "Report-Msgid-Bugs-To: Git Mailing List <git@vger.kernel.org>\n"
-"POT-Creation-Date: 2026-09-27 15:58+0800\n"
-"PO-Revision-Date: 2026-09-16 10:00+0300\n"
+"POT-Creation-Date: 2026-12-15 22:18+0300\n"
+"PO-Revision-Date: 2026-12-15 22:20+0300\n"
 "Last-Translator: Emir SARI <emir_sari@icloud.com>\n"
 "Language-Team: Turkish <kde-i18n-doc@kde.org>\n"
 "Language: tr\n"
@@ -222,7 +222,7 @@ msgid "select multiple ranges"
 msgstr "birden çok erim seç"
 
 msgid "select item based on unique prefix"
-msgstr "benzersiz öneke dayanarak öge seç"
+msgstr "benzersiz ön eke dayanarak öge seç"
 
 msgid "unselect specified items"
 msgstr "belirtilen ögelerin seçimini kaldır"
@@ -536,7 +536,7 @@ msgstr "%s negatif olamaz"
 
 #, c-format
 msgid "could not parse hunk header '%.*s'"
-msgstr "parça üstbilgisi '%.*s' ayrıştırılamadı"
+msgstr "parça üst bilgisi \"%.*s\" ayrıştırılamadı"
 
 msgid "could not parse diff"
 msgstr "diff ayrıştırılamadı"
@@ -546,7 +546,7 @@ msgstr "renklendirilmiş diff ayrıştırılamadı"
 
 #, c-format
 msgid "failed to run '%s'"
-msgstr "'%s' çalıştırılamadı"
+msgstr "\"%s\" çalıştırılamadı"
 
 msgid "mismatched output from interactive.diffFilter"
 msgstr "interactive.diffFilter ögesinden eşleşmeyen çıktı"
@@ -603,7 +603,7 @@ msgstr ""
 "ve parça değiştirilmeden bırakılır.\n"
 
 msgid "could not parse hunk header"
-msgstr "parça üstbilgisi ayrıştırılamadı"
+msgstr "parça üst bilgisi ayrıştırılamadı"
 
 msgid "'git apply --cached' failed"
 msgstr "'git apply --cached' başarısız oldu"
@@ -659,7 +659,7 @@ msgstr ""
 "> - sonraki dosyaya git, en alttan başa dön\n"
 "< - önceki dosyaya git, en üstten başa dön\n"
 "? - yardımı yazdır\n"
-"PARÇALAR ÖZETİ - Parçalar: %d, KULLAN: %d, ATLA: %d\n"
+"HUNKS SUMMARY - Parçalar: %d, KULLAN: %d, ATLA: %d\n"
 
 msgid "'git apply' failed"
 msgstr "\"git apply\" başarısız oldu"
@@ -697,7 +697,7 @@ msgstr "hangi parçaya gidilsin? "
 
 #, c-format
 msgid "Invalid number: '%s'"
-msgstr "Geçersiz sayı: '%s'"
+msgstr "Geçersiz sayı: \"%s\""
 
 #, c-format
 msgid "Sorry, only %d hunk available."
@@ -730,7 +730,7 @@ msgstr "Üzgünüm, bu parça düzenlenemiyor"
 
 #, c-format
 msgid "Unknown command '%s' (use '?' for help)"
-msgstr "Bilinmeyen komut '%s' (yardım için '?')"
+msgstr "Bilinmeyen komut \"%s\" (yardım için \"?\")"
 
 msgid "No changes."
 msgstr "Değişiklik yok."
@@ -760,10 +760,10 @@ msgstr "Revizyon, bir işlemeye başvurmuyor"
 #, c-format
 msgid ""
 "\n"
-"Disable this message with \"git config set advice.%s false\""
+"Disable this message with \"git config set --global advice.%s false\""
 msgstr ""
 "\n"
-"Bu iletiyi \"git config set advice.%s false\" ile devre dışı bırakın"
+"Bu iletiyi \"git config set --global advice.%s false\" ile devre dışı bırakın"
 
 #, c-format
 msgid "%shint:%s%.*s%s\n"
@@ -869,10 +869,10 @@ msgid ""
 "false\n"
 "\n"
 msgstr ""
-"Not: Şuraya geçiliyor: '%s'.\n"
+"Not: Şuraya geçiliyor: \"%s\".\n"
 "\n"
 "Şu anda 'ayrık HEAD' durumundasınız. Oraya buraya bakabilir, deneysel\n"
-"değişiklikler yapıp gönderebilir veya başka bir dala geçerek yaptığınız\n"
+"değişiklikler yapıp işleyebilir veya başka bir dala geçerek yaptığınız\n"
 "tüm işlemeleri başka hiçbir dala etki etmeden geri alabilirsiniz.\n"
 "\n"
 "Yaptığınız işlemeleri korumak için yeni bir dal oluşturmak isterseniz bunu\n"
@@ -919,19 +919,19 @@ msgstr "pek fazla argüman"
 
 #, c-format
 msgid "unrecognized whitespace option '%s'"
-msgstr "tanımlanamayan boşluk seçeneği '%s'"
+msgstr "tanımlanamayan boşluk seçeneği \"%s\""
 
 #, c-format
 msgid "unrecognized whitespace ignore option '%s'"
-msgstr "tanımlanamayan boşluk yok sayma seçeneği '%s'"
+msgstr "tanımlanamayan boşluk yok sayma seçeneği \"%s\""
 
 #, c-format
 msgid "options '%s' and '%s' cannot be used together"
-msgstr "'%s' ve '%s' seçenekleri birlikte kullanılamaz"
+msgstr "\"%s\" ve \"%s\" seçenekleri birlikte kullanılamaz"
 
 #, c-format
 msgid "'%s' outside a repository"
-msgstr "'%s' bir depo dışında"
+msgstr "\"%s\" bir depo dışında"
 
 msgid "failed to read patch"
 msgstr "yama okunamadı"
@@ -995,7 +995,7 @@ msgstr "%d. satırda geçersiz kip: %s"
 
 #, c-format
 msgid "inconsistent header lines %d and %d"
-msgstr "tutarsız üstbilgi satırları %d ve %d"
+msgstr "tutarsız üst bilgi satırları %d ve %d"
 
 #, c-format
 msgid ""
@@ -1005,10 +1005,10 @@ msgid_plural ""
 "git diff header lacks filename information when removing %d leading pathname "
 "components at %s:%d"
 msgstr[0] ""
-"%d öncü yol adı bileşeni kaldırılırken git diff üstbilgisi dosya adı "
+"%d öncü yol adı bileşeni kaldırılırken git diff üst bilgisi dosya adı "
 "bilgisine iye değil (konum: %s:%d)"
 msgstr[1] ""
-"%d öncü yol adı bileşeni kaldırılırken git diff üstbilgisi dosya adı "
+"%d öncü yol adı bileşeni kaldırılırken git diff üst bilgisi dosya adı "
 "bilgisine iye değil (konum: %s:%d)"
 
 #, c-format
@@ -1019,19 +1019,40 @@ msgid_plural ""
 "git diff header lacks filename information when removing %d leading pathname "
 "components (line %d)"
 msgstr[0] ""
-"%d öncü yol adı bileşeni kaldırılırken git diff üstbilgisi dosya adı "
+"%d öncü yol adı bileşeni kaldırılırken git diff üst bilgisi dosya adı "
 "bilgisine iye değil (%d. satır)"
 msgstr[1] ""
-"%d öncü yol adı bileşeni kaldırılırken git diff üstbilgisi dosya adı "
+"%d öncü yol adı bileşeni kaldırılırken git diff üst bilgisi dosya adı "
 "bilgisine iye değil (%d. satır)"
 
 #, c-format
 msgid "git diff header lacks filename information at %s:%d"
-msgstr "git diff üstbilgisi dosya adı bilgisine iye değil (konum: %s:%d)"
+msgstr "git diff üst bilgisi, %s:%d konumunda dosya adı bilgisine iye değil"
 
 #, c-format
 msgid "git diff header lacks filename information (line %d)"
-msgstr "git diff üstbilgisi dosya adı bilgisine iye değil (%d. satır)"
+msgstr "git diff üst bilgisi, dosya adı bilgisine iye değil (%d. satır)"
+
+#, c-format
+msgid "git diff header has \"---\" before \"new file mode\" at %s:%d"
+msgstr ""
+"git diff üst bilgisinde, %s:%d konumunda \"new file mode\" öncesi \"---\" var"
+
+#, c-format
+msgid "git diff header has \"---\" before \"new file mode\" (line %d)"
+msgstr ""
+"git diff üst bilgisinde, \"new file mode\" öncesi \"---\" var (%d. satır)"
+
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" at %s:%d"
+msgstr ""
+"git diff üst bilgisinde, %s:%d konumunda \"delete file mode\" öncesi \"+++\" "
+"var"
+
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" (line %d)"
+msgstr ""
+"git diff üst bilgisinde, \"delete file mode\" öncesi \"+++\" var (%d. satır)"
 
 #, c-format
 msgid "recount: unexpected line: %.*s"
@@ -1039,7 +1060,11 @@ msgstr "recount: beklenmedik satır: %.*s"
 
 #, c-format
 msgid "patch fragment without header at %s:%d: %.*s"
-msgstr "%s:%d konumunda üstbilgisi olmayan yama parçacığı: %.*s"
+msgstr "%s:%d konumunda üst bilgisi olmayan yama parçacığı: %.*s"
+
+#, c-format
+msgid "corrupt patch: empty \"diff --git\" header at %s:%d"
+msgstr "hasarlı yama: %s:%d konumunda boş \"diff --git\" üst bilgisi"
 
 msgid "new file depends on old contents"
 msgstr "yeni dosyanın eski içeriğe bağımlılığı var"
@@ -1108,37 +1133,37 @@ msgstr ""
 
 #, c-format
 msgid "missing binary patch data for '%s'"
-msgstr "'%s' için ikili yama verisi eksik"
+msgstr "\"%s\" için ikili yama verisi eksik"
 
 #, c-format
 msgid "cannot reverse-apply a binary patch without the reverse hunk to '%s'"
-msgstr "'%s' parçası geri alınmadan bir ikili yama reverse-apply yapılamıyor"
+msgstr "\"%s\" parçası geri alınmadan bir ikili yama reverse-apply yapılamıyor"
 
 #, c-format
 msgid "cannot apply binary patch to '%s' without full index line"
-msgstr "tam indeks satırı olmadan '%s' üzerine bir ikili yama uygulanamıyor"
+msgstr "tam indeks satırı olmadan \"%s\" üzerine bir ikili yama uygulanamıyor"
 
 #, c-format
 msgid ""
 "the patch applies to '%s' (%s), which does not match the current contents."
-msgstr "Bu yama geçerli içerik ile eşleşmeyen '%s' üzerine uygulanır (%s)."
+msgstr "Bu yama geçerli içerik ile eşleşmeyen \"%s\" üzerine uygulanır (%s)."
 
 #, c-format
 msgid "the patch applies to an empty '%s' but it is not empty"
-msgstr "yama boş bir '%s' üzerine uygulanır; ancak o boş değil"
+msgstr "yama boş bir \"%s\" üzerine uygulanır; ancak o boş değil"
 
 #, c-format
 msgid "the necessary postimage %s for '%s' cannot be read"
-msgstr "gereken songörüntü %s ('%s' için) okunamıyor"
+msgstr "gereken son görüntü %s (\"%s\" için) okunamıyor"
 
 #, c-format
 msgid "binary patch does not apply to '%s'"
-msgstr "ikili yama '%s' üzerine uygulanamıyor"
+msgstr "ikili yama \"%s\" üzerine uygulanamıyor"
 
 #, c-format
 msgid "binary patch to '%s' creates incorrect result (expecting %s, got %s)"
 msgstr ""
-"'%s' üzerine ikili yama yanlış sonuç doğuruyor (%s bekleniyordu, %s alındı)"
+"\"%s\" üzerine ikili yama yanlış sonuç doğuruyor (%s bekleniyordu, %s alındı)"
 
 #, c-format
 msgid "patch failed: %s:%ld"
@@ -1154,7 +1179,7 @@ msgstr "%s okunamadı"
 
 #, c-format
 msgid "reading from '%s' beyond a symbolic link"
-msgstr "'%s' bir sembolik bağın ötesinden okunuyor"
+msgstr "\"%s\" bir sembolik bağın ötesinden okunuyor"
 
 #, c-format
 msgid "path %s has been renamed/deleted"
@@ -1177,7 +1202,7 @@ msgstr "3 yönlü birleştirme gerçekleştiriliyor...\n"
 
 #, c-format
 msgid "cannot read the current contents of '%s'"
-msgstr "'%s' ögesinin geçerli içeriği okunamıyor"
+msgstr "\"%s\" ögesinin geçerli içeriği okunamıyor"
 
 #, c-format
 msgid "Failed to perform three-way merge...\n"
@@ -1185,11 +1210,11 @@ msgstr "3 yönlü birleştirme gerçekleştirilemedi...\n"
 
 #, c-format
 msgid "Applied patch to '%s' with conflicts.\n"
-msgstr "'%s' üzerine yama çakışmalarla birlikte uygulandı.\n"
+msgstr "\"%s\" üzerine yama çakışmalarla birlikte uygulandı.\n"
 
 #, c-format
 msgid "Applied patch to '%s' cleanly.\n"
-msgstr "'%s' üzerine yama sorunsuzca uygulandı.\n"
+msgstr "\"%s\" üzerine yama sorunsuzca uygulandı.\n"
 
 #, c-format
 msgid "Falling back to direct application...\n"
@@ -1208,7 +1233,7 @@ msgstr "%s, %o türüne iye, %o bekleniyordu"
 
 #, c-format
 msgid "invalid path '%s'"
-msgstr "geçersiz yol '%s'"
+msgstr "geçersiz yol \"%s\""
 
 #, c-format
 msgid "%s: already exists in index"
@@ -1228,7 +1253,7 @@ msgstr "şunun yeni kipi (%o): %s, şunun eski kipi (%o): %s, ile eşleşmiyor"
 
 #, c-format
 msgid "affected file '%s' is beyond a symbolic link"
-msgstr "etkilenen dosya '%s' bir sembolik bağın ötesinde"
+msgstr "etkilenen dosya \"%s\" bir sembolik bağın ötesinde"
 
 #, c-format
 msgid "%s: patch does not apply"
@@ -1240,7 +1265,7 @@ msgstr "%s yaması denetleniyor..."
 
 #, c-format
 msgid "sha1 information is lacking or useless for submodule %s"
-msgstr "%s altmodülü için sha1 bilgisi eksik veya yararsız"
+msgstr "%s alt modülü için sha1 bilgisi eksik veya yararsız"
 
 #, c-format
 msgid "mode change for %s, which is not in current HEAD"
@@ -1264,11 +1289,11 @@ msgstr "%s indeksten kaldırılamıyor"
 
 #, c-format
 msgid "corrupt patch for submodule %s"
-msgstr "%s altmodülü için hasarlı yama"
+msgstr "%s alt modülü için hasarlı yama"
 
 #, c-format
 msgid "unable to stat newly created file '%s'"
-msgstr "yeni oluşturulan '%s' dosyasının bilgileri alınamıyor"
+msgstr "yeni oluşturulan \"%s\" dosyasının bilgileri alınamıyor"
 
 #, c-format
 msgid "unable to create backing store for newly created file %s"
@@ -1276,19 +1301,19 @@ msgstr "yeni oluşturulan %s dosyası için yardımcı bellek oluşturulamıyor"
 
 #, c-format
 msgid "unable to add cache entry for %s"
-msgstr "%s için önbellek girdisi eklenemiyor"
+msgstr "%s için ön bellek girdisi eklenemiyor"
 
 #, c-format
 msgid "failed to write to '%s'"
-msgstr "şuraya yazılamadı: '%s'"
+msgstr "şuraya yazılamadı: \"%s\""
 
 #, c-format
 msgid "closing file '%s'"
-msgstr "'%s' dosyası kapatılıyor"
+msgstr "\"%s\" dosyası kapatılıyor"
 
 #, c-format
 msgid "unable to write file '%s' mode %o"
-msgstr "'%s' dosyası yazılamıyor, %o kipi"
+msgstr "\"%s\" dosyası yazılamıyor, %o kipi"
 
 #, c-format
 msgid "Applied patch %s cleanly."
@@ -1331,7 +1356,7 @@ msgstr "indeks dosyası okunamıyor"
 
 #, c-format
 msgid "option -p expects a non-negative integer, got '%s'"
-msgstr "-p seçeneği negatif olmayan bir tamsayı bekliyordu, \"%s\" alındı"
+msgstr "-p seçeneği negatif olmayan bir tam sayı bekliyordu, \"%s\" alındı"
 
 #, c-format
 msgid "unable to normalize directory: '%s'"
@@ -1450,7 +1475,7 @@ msgid "tolerate incorrectly detected missing new-line at the end of file"
 msgstr "dosya sonunda yanlışlıkla algılanan eksik yenisatırı hoş gör"
 
 msgid "do not trust the line counts in the hunk headers"
-msgstr "parça üstbilgisindeki satır sayımına güvenme"
+msgstr "parça üst bilgisindeki satır sayımına güvenme"
 
 msgid "root"
 msgstr "kök"
@@ -1478,22 +1503,24 @@ msgstr "söndürme hatası (%d)"
 
 #, c-format
 msgid "unable to start '%s' filter"
-msgstr "'%s' süzgeci başlatılamıyor"
+msgstr "\"%s\" süzgeci başlatılamıyor"
 
 msgid "unable to redirect descriptor"
 msgstr "açıklayıcı yeniden yönlendirilemiyor"
 
 #, c-format
 msgid "'%s' filter reported error"
-msgstr "'%s' süzgeci hata bildirdi"
+msgstr "\"%s\" süzgeci hata bildirdi"
 
 #, c-format
 msgid "path is not valid UTF-8: %s"
 msgstr "yol geçerli UTF-8 değil: %s"
 
 #, c-format
-msgid "path too long (%d chars, SHA1: %s): %s"
-msgstr "yol çok uzun (%d karakter, SHA1: %s): %s"
+msgid "path too long (%d char, SHA1: %s): %s"
+msgid_plural "path too long (%d chars, SHA1: %s): %s"
+msgstr[0] "yol pek uzun (%d karakter, SHA1: %s): %s"
+msgstr[1] "yol pek uzun (%d karakter, SHA1: %s): %s"
 
 #, c-format
 msgid "timestamp too large for this system: %<PRIuMAX>"
@@ -1512,15 +1539,15 @@ msgstr "git archive --remote <depo> [--exec <komut>] --list"
 
 #, c-format
 msgid "cannot read '%s'"
-msgstr "'%s' okunamıyor"
+msgstr "\"%s\" okunamıyor"
 
 #, c-format
 msgid "pathspec '%s' matches files outside the current directory"
-msgstr "yol belirteci '%s', geçerli dizinin dışındaki dosyalarla eşleşiyor"
+msgstr "yol belirteci \"%s\", geçerli dizinin dışındaki dosyalarla eşleşiyor"
 
 #, c-format
 msgid "pathspec '%s' did not match any files"
-msgstr "yol belirteci '%s', hiçbir dosya ile eşleşmedi"
+msgstr "yol belirteci \"%s\", hiçbir dosya ile eşleşmedi"
 
 #, c-format
 msgid "no such ref: %.*s"
@@ -1539,24 +1566,16 @@ msgid "failed to unpack tree object %s"
 msgstr "%s ağaç nesnesi açılamadı"
 
 #, c-format
-msgid "File not found: %s"
-msgstr "Dosya bulunamadı: %s"
-
-#, c-format
-msgid "Not a regular file: %s"
-msgstr "Normal bir dosya değil: %s"
-
-#, c-format
 msgid "unclosed quote: '%s'"
-msgstr "kapatılmamış tırnak: '%s'"
+msgstr "kapatılmamış tırnak: \"%s\""
 
 #, c-format
 msgid "missing colon: '%s'"
-msgstr "eksik iki nokta: '%s'"
+msgstr "eksik iki nokta: \"%s\""
 
 #, c-format
 msgid "empty file name: '%s'"
-msgstr "boş dosya adı: '%s'"
+msgstr "boş dosya adı: \"%s\""
 
 msgid "fmt"
 msgstr "biçim"
@@ -1565,10 +1584,10 @@ msgid "archive format"
 msgstr "arşiv biçimi"
 
 msgid "prefix"
-msgstr "önek"
+msgstr "ön ek"
 
 msgid "prepend prefix to each pathname in the archive"
-msgstr "öneki arşivdeki tüm yol adlarının başına ekle"
+msgstr "ön eki arşivdeki tüm yol adlarının başına ekle"
 
 msgid "file"
 msgstr "dosya"
@@ -1617,22 +1636,30 @@ msgstr "Beklenmedik seçenek --remote"
 
 #, c-format
 msgid "the option '%s' requires '%s'"
-msgstr "'%s' seçeneği '%s' gerektiriyor"
+msgstr "\"%s\" seçeneği \"%s\" gerektiriyor"
 
 msgid "Unexpected option --output"
 msgstr "Beklenmedik seçenek --output"
 
 #, c-format
+msgid "File not found: %s"
+msgstr "Dosya bulunamadı: %s"
+
+#, c-format
+msgid "Not a regular file: %s"
+msgstr "Normal bir dosya değil: %s"
+
+#, c-format
 msgid "extra command line parameter '%s'"
-msgstr "fazladan komut satırı parametresi '%s'"
+msgstr "fazladan komut satırı parametresi \"%s\""
 
 #, c-format
 msgid "Unknown archive format '%s'"
-msgstr "Bilinmeyen arşiv biçimi '%s'"
+msgstr "Bilinmeyen arşiv biçimi \"%s\""
 
 #, c-format
 msgid "Argument not supported for format '%s': -%d"
-msgstr "'%s' biçimi için desteklenmeyen argüman: -%d"
+msgstr "\"%s\" biçimi için desteklenmeyen argüman: -%d"
 
 #, c-format
 msgid "%.*s is not a valid attribute name"
@@ -1658,15 +1685,15 @@ msgstr ""
 
 #, c-format
 msgid "cannot fstat gitattributes file '%s'"
-msgstr "fstat gitattributes dosyası '%s' bulunamıyor"
+msgstr "fstat gitattributes dosyası \"%s\" bulunamıyor"
 
 #, c-format
 msgid "ignoring overly large gitattributes file '%s'"
-msgstr "pek büyük gitattributes dosyası '%s' dosyası yok sayılıyor"
+msgstr "pek büyük gitattributes dosyası \"%s\" yok sayılıyor"
 
 #, c-format
 msgid "ignoring overly large gitattributes blob '%s'"
-msgstr "pek büyük gitattributes ikili nesnesi '%s' yok sayılıyor"
+msgstr "pek büyük gitattributes ikili nesnesi \"%s\" yok sayılıyor"
 
 msgid "cannot use --attr-source or GIT_ATTR_SOURCE without repo"
 msgstr "depo olmadan --attr-source veya GIT_ATTR_SOURCE kullanılamaz"
@@ -1676,7 +1703,7 @@ msgstr "hatalı --attr-source veya GIT_ATTR_SOURCE"
 
 #, c-format
 msgid "unable to stat '%s'"
-msgstr "'%s' dosyasının bilgileri alınamıyor"
+msgstr "\"%s\" dosyasının bilgileri alınamıyor"
 
 #, c-format
 msgid "unable to read %s"
@@ -1684,7 +1711,7 @@ msgstr "%s okunamıyor"
 
 #, c-format
 msgid "Badly quoted content in file '%s': %s"
-msgstr "'%s' dosyasında hatalı tırnağa alınmış içerik: %s"
+msgstr "\"%s\" dosyasında hatalı tırnağa alınmış içerik: %s"
 
 #, c-format
 msgid "We cannot bisect more!\n"
@@ -1825,28 +1852,29 @@ msgid ""
 "cannot inherit upstream tracking configuration of multiple refs when "
 "rebasing is requested"
 msgstr ""
-"yeniden temellendirme istendiğinde birden çok başvurunun üstkaynak izleme "
+"yeniden temellendirme istendiğinde birden çok başvurunun üst kaynak izleme "
 "yapılandırması miras alınamıyor"
 
 #, c-format
 msgid "not setting branch '%s' as its own upstream"
-msgstr "'%s' dalı kendi üst kaynağı olarak ayarlanamaz"
+msgstr "\"%s\" dalı, kendi üst kaynağı olarak ayarlanmıyor"
 
 #, c-format
 msgid "branch '%s' set up to track '%s' by rebasing."
 msgstr ""
-"'%s' dalı '%s' ögesini yeniden temellendirme ile izlemek üzere ayarlandı."
+"\"%s\" dalı, \"%s\" ögesini yeniden temellendirme ile izlemek üzere "
+"ayarlandı."
 
 #, c-format
 msgid "branch '%s' set up to track '%s'."
-msgstr "'%s' dalı '%s' ögesini izlemek üzere ayarlandı."
+msgstr "\"%s\" dalı, \"%s\" ögesini izlemek üzere ayarlandı."
 
 #, c-format
 msgid "branch '%s' set up to track:"
-msgstr "'%s' dalı şunu izlemek üzere ayarlandı:"
+msgstr "\"%s\" dalı, şunu izlemek üzere ayarlandı:"
 
 msgid "unable to write upstream branch configuration"
-msgstr "üstkaynak dal yapılandırması yazılamıyor"
+msgstr "üst kaynak dal yapılandırması yazılamıyor"
 
 msgid ""
 "\n"
@@ -1860,17 +1888,17 @@ msgstr ""
 #, c-format
 msgid "asked to inherit tracking from '%s', but no remote is set"
 msgstr ""
-"'%s' konumundan izleme miras istendi; ancak bir uzak konum ayarlanmamış"
+"\"%s\" konumundan izleme miras istendi; ancak bir uzak konum ayarlanmamış"
 
 #, c-format
 msgid "asked to inherit tracking from '%s', but no merge configuration is set"
 msgstr ""
-"'%s' konumundan izleme miras istendi; ancak bir birleştirme yapılandırması "
+"\"%s\" konumundan izleme miras istendi; ancak bir birleştirme yapılandırması "
 "ayarlanmamış"
 
 #, c-format
 msgid "not tracking: ambiguous information for ref '%s'"
-msgstr "izlenmiyor: '%s' başvurusu için belirsiz bilgi"
+msgstr "izlenmiyor: \"%s\" başvurusu için belirsiz bilgi"
 
 #. #-#-#-#-#  branch.c.po  #-#-#-#-#
 #. TRANSLATORS: This is a line listing a remote with duplicate
@@ -1901,7 +1929,7 @@ msgid ""
 "different remotes' fetch refspecs map into different\n"
 "tracking namespaces."
 msgstr ""
-"Getirme başvuru belirteçleri, '%s' uzak izleyen başvurusuna\n"
+"Getirme başvuru belirteçleri, \"%s\" uzak izleyen başvurusuna\n"
 "eşlemlenen birden çok uzak konum var:\n"
 "%s\n"
 "Bu, genelde bir yapılandırma hatasıdır.\n"
@@ -1912,7 +1940,7 @@ msgstr ""
 
 #, c-format
 msgid "'%s' is not a valid branch name"
-msgstr "'%s' geçerli bir dal adı değil"
+msgstr "\"%s\" geçerli bir dal adı değil"
 
 msgid "See 'git help check-ref-format'"
 msgstr "\"git help check-ref-format\" bölümüne bakın"
@@ -1933,7 +1961,7 @@ msgstr "izleme bilgisi ayarlanamıyor; başlangıç noktası \"%s\" bir dal değ
 
 #, c-format
 msgid "the requested upstream branch '%s' does not exist"
-msgstr "istenen üstkaynak dalı \"%s\" yok"
+msgstr "istenen üst kaynak dalı \"%s\" yok"
 
 msgid ""
 "\n"
@@ -1951,24 +1979,24 @@ msgstr ""
 "çalıştırarak onu getirmeniz gerekebilir.\n"
 "\n"
 "Eğer uzak konumdaki eşini izleyecek yerel bir dal itmeyi\n"
-"tasarlıyorsanız itme sırasında üstkaynak yapılandırmasını\n"
+"tasarlıyorsanız itme sırasında üst kaynak yapılandırmasını\n"
 "da ayarlamak için \"git push -u\" kullanmak isteyebilirsiniz."
 
 #, c-format
 msgid "not a valid object name: '%s'"
-msgstr "geçerli bir nesne adı değil: '%s'"
+msgstr "geçerli bir nesne adı değil: \"%s\""
 
 #, c-format
 msgid "ambiguous object name: '%s'"
-msgstr "belirsiz nesne adı: '%s'"
+msgstr "belirsiz nesne adı: \"%s\""
 
 #, c-format
 msgid "not a valid branch point: '%s'"
-msgstr "geçerli bir dal noktası değil: '%s'"
+msgstr "geçerli bir dal noktası değil: \"%s\""
 
 #, c-format
 msgid "submodule '%s': unable to find submodule"
-msgstr "'%s' altmodülü: altmodül bulunamıyor"
+msgstr "\"%s\" alt modülü: alt modül bulunamıyor"
 
 #, c-format
 msgid ""
@@ -1976,22 +2004,23 @@ msgid ""
 "submodules %s && git submodule update --init'"
 msgstr ""
 "'git checkout --no-recurse-submodules %s && git submodule update --init' "
-"kullanarak altmodülleri güncellemeyi deneyebilirsiniz"
+"kullanarak alt modülleri güncellemeyi deneyebilirsiniz"
 
 #, c-format
 msgid "submodule '%s': cannot create branch '%s'"
-msgstr "'%s' altmodülü: '%s' dalı oluşturulamıyor"
+msgstr "\"%s\" alt modülü: \"%s\" dalı oluşturulamıyor"
 
 #, c-format
 msgid "'%s' is already used by worktree at '%s'"
-msgstr "'%s', '%s' konumunda halihazırda çalışma ağacı tarafından kullanılıyor"
+msgstr ""
+"\"%s\", \"%s\" konumunda halihazırda çalışma ağacı tarafından kullanılıyor"
 
 msgid "git add [<options>] [--] <pathspec>..."
-msgstr "git add [<seçenekler>] [--] <yol-blrtç>..."
+msgstr "git add [<seçenekler>] [--] <yol-belirteci>..."
 
 #, c-format
 msgid "cannot chmod %cx '%s'"
-msgstr "%cx '%s' chmod yapılamıyor"
+msgstr "%cx \"%s\" chmod yapılamıyor"
 
 msgid "Unstaged changes after refreshing the index:"
 msgstr "İndeksi yeniledikten sonra hazırlanmamış değişiklikler:"
@@ -2004,7 +2033,7 @@ msgstr "yamayı düzenleme başarısız"
 
 #, c-format
 msgid "could not stat '%s'"
-msgstr "'%s' bilgileri alınamadı"
+msgstr "\"%s\" bilgileri alınamadı"
 
 msgid "empty patch. aborted"
 msgstr "boş yama. iptal edildi."
@@ -2017,7 +2046,7 @@ msgstr "uygulama durumu denetlenemedi"
 
 #, c-format
 msgid "could not apply '%s'"
-msgstr "'%s' uygulanamadı"
+msgstr "\"%s\" uygulanamadı"
 
 msgid "The following paths are ignored by one of your .gitignore files:\n"
 msgstr ""
@@ -2102,7 +2131,7 @@ msgid ""
 msgstr ""
 "Mevcut deponuzun içine başka bir git deposu eklediniz.\n"
 "Dış deponun klonları gömülen deponun içeriğini içermez ve onları\n"
-"nasıl alabileceğini bilemez. Eğer bir altmodül eklemek istediyseniz\n"
+"nasıl alabileceğini bilemez. Eğer bir alt modül eklemek istediyseniz\n"
 "şunu kullanın:\n"
 "\n"
 "\tgit submodule add <url> %s\n"
@@ -2142,15 +2171,15 @@ msgstr "lstat yapılamıyor: \"%s\""
 
 #, c-format
 msgid "'%s' cannot be negative"
-msgstr "'%s' negatif olamaz"
+msgstr "\"%s\" negatif olamaz"
 
 #, c-format
 msgid "--chmod param '%s' must be either -x or +x"
-msgstr "--chmod param '%s' ya -x ya da +x olmalıdır"
+msgstr "--chmod param \"%s\" ya -x ya da +x olmalıdır"
 
 #, c-format
 msgid "'%s' and pathspec arguments cannot be used together"
-msgstr "'%s' ve yol belirteci argümanları birlikte kullanılamaz"
+msgstr "\"%s\" ve yol belirteci argümanları birlikte kullanılamaz"
 
 #, c-format
 msgid "Nothing specified, nothing added.\n"
@@ -2167,7 +2196,7 @@ msgstr "yeni indeks dosyası yazılamıyor"
 
 #, c-format
 msgid "bad action '%s' for '%s'"
-msgstr "hatalı eylem '%s', '%s' için"
+msgstr "\"%2$s\" için hatalı eylem \"%1$s\""
 
 #, c-format
 msgid "invalid value for '%s': '%s'"
@@ -2417,7 +2446,7 @@ msgid "add a Signed-off-by trailer to the commit message"
 msgstr "işleme iletisine bir Signed-off-by satırı ekle"
 
 msgid "recode into utf8 (default)"
-msgstr "utf8 olarak yeniden kodla (öntanımlı)"
+msgstr "utf8 olarak yeniden kodla (varsayılan)"
 
 msgid "pass -k flag to git-mailinfo"
 msgstr "'git-mailinfo'ya -k bayrağını geçir"
@@ -2486,7 +2515,7 @@ msgid "key-id"
 msgstr "key-id"
 
 msgid "GPG-sign commits"
-msgstr "GPG imzalı işlemeler"
+msgstr "Yeniden yazılan işlemeleri GPG ile imzala"
 
 msgid "how to handle empty patches"
 msgstr "boş yamaların nasıl ele alınacağı"
@@ -2859,7 +2888,7 @@ msgstr "bir komut gerekli"
 
 #, c-format
 msgid "unknown command: '%s'"
-msgstr "bilinmeyen komut: '%s'"
+msgstr "bilinmeyen komut: \"%s\""
 
 msgid "git blame [<options>] [<rev-opts>] [<rev>] [--] <file>"
 msgstr "git blame [<seçenekler>] [<rev-sçnk>] [<rev>] [--] <dosya>"
@@ -2878,8 +2907,12 @@ msgid "must end with a color"
 msgstr "bir renk ile bitmeli"
 
 #, c-format
+msgid "missing value for '%s'"
+msgstr "\"%s\" için değer eksik"
+
+#, c-format
 msgid "unknown value for config '%s': %s"
-msgstr "'%s' yapılandırması için bilinmeyen değer: %s"
+msgstr "\"%s\" yapılandırması için bilinmeyen değer: %s"
 
 msgid ""
 "option diff-algorithm accepts \"myers\", \"minimal\", \"patience\" and "
@@ -2889,6 +2922,14 @@ msgstr ""
 "\"patience\" ve \"histogram\""
 
 #, c-format
+msgid "ignoring overly large ignore-revs blob '%s'"
+msgstr "pek büyük ignore-revs ikili nesnesi \"%s\" yok sayılıyor"
+
+#, c-format
+msgid "ignoring overly large ignore-revs file '%s'"
+msgstr "pek büyük ignore-revs dosyası \"%s\" yok sayılıyor"
+
+#, c-format
 msgid "cannot find revision %s to ignore"
 msgstr "yok saymak için %s revizyonu bulunamıyor"
 
@@ -2896,10 +2937,10 @@ msgid "show blame entries as we find them, incrementally"
 msgstr "genel bakış girdilerini biz buldukça artan biçimde göster"
 
 msgid "do not show object names of boundary commits (Default: off)"
-msgstr "sınır işlemeleri için nesne adlarını gösterme (Öntanımlı: Kapalı)"
+msgstr "sınır işlemeleri için nesne adlarını gösterme (varsayılan: kapalı)"
 
 msgid "do not treat root commits as boundaries (Default: off)"
-msgstr "kök işlemelerini sınır olarak değerlendirme (Öntanımlı: Kapalı)"
+msgstr "kök işlemelerini sınır olarak değerlendirme (varsayılan: kapalı)"
 
 msgid "show work cost statistics"
 msgstr "iş maliyet istatistiklerini göster"
@@ -2911,10 +2952,10 @@ msgid "show output score for blame entries"
 msgstr "genel bakış girdileri için çıktı skorunu göster"
 
 msgid "show original filename (Default: auto)"
-msgstr "orijinal dosya adını göster (Öntanımlı: Otomatik)"
+msgstr "orijinal dosya adını göster (varsayılan: otomatik)"
 
 msgid "show original linenumber (Default: off)"
-msgstr "orijinal satır numarasını göster (Öntanımlı: Kapalı)"
+msgstr "orijinal satır numarasını göster (varsayılan: kapalı)"
 
 msgid "show in a format designed for machine consumption"
 msgstr "makine işlemesi için tasarlanmış bir biçimde göster"
@@ -2923,19 +2964,19 @@ msgid "show porcelain format with per-line commit information"
 msgstr "okunabilir biçimde her satır için işleme bilgisi ile göster"
 
 msgid "use the same output mode as git-annotate (Default: off)"
-msgstr "git-annotate ile aynı çıktı kipini kullan (Öntanımlı: Kapalı)"
+msgstr "git-annotate ile aynı çıktı kipini kullan (varsayılan: kapalı)"
 
 msgid "show raw timestamp (Default: off)"
-msgstr "ham zaman damgasını göster (Öntanımlı: Kapalı)"
+msgstr "ham zaman damgasını göster (varsayılan: kapalı)"
 
 msgid "show long commit SHA1 (Default: off)"
-msgstr "uzun işleme SHA1'ini göster (Öntanımlı: Kapalı)"
+msgstr "uzun işleme SHA1'ini göster (varsayılan: kapalı)"
 
 msgid "suppress author name and timestamp (Default: off)"
-msgstr "yazar adını ve zaman damgasını gizle (Öntanımlı: Kapalı)"
+msgstr "yazar adını ve zaman damgasını gizle (varsayılan: kapalı)"
 
 msgid "show author email instead of name (Default: off)"
-msgstr "yazar adı yerine e-postasını göster (Öntanımlı: Kapalı)"
+msgstr "yazar adı yerine e-postasını göster (varsayılan: kapalı)"
 
 msgid "ignore whitespace differences"
 msgstr "boşluk ayrımlarını yok say"
@@ -3124,7 +3165,7 @@ msgid "Deleted branch %s (was %s).\n"
 msgstr "%s dalı silindi (%s idi).\n"
 
 msgid "unable to parse format string"
-msgstr "biçim dizisi ayrıştırılamıyor"
+msgstr "biçim dizgesi ayrıştırılamıyor"
 
 msgid "could not resolve HEAD"
 msgstr "HEAD çözülemedi"
@@ -3210,7 +3251,7 @@ msgid "Generic options"
 msgstr "Genel seçenekler"
 
 msgid "show hash and subject, give twice for upstream branch"
-msgstr "sağlamayı ve konuyu göster, üstkaynak dalı için iki kez ver"
+msgstr "sağlamayı ve konuyu göster, üst kaynak dalı için iki kez ver"
 
 msgid "suppress informational messages"
 msgstr "bilgi iletilerini gizle"
@@ -3222,13 +3263,13 @@ msgid "do not use"
 msgstr "kullanma"
 
 msgid "upstream"
-msgstr "üstkaynak"
+msgstr "üst kaynak"
 
 msgid "change the upstream info"
-msgstr "üstkaynak bilgisini değiştir"
+msgstr "üst kaynak bilgisini değiştir"
 
 msgid "unset the upstream info"
-msgstr "üstkaynak bilgisini kaldır"
+msgstr "üst kaynak bilgisini kaldır"
 
 msgid "use colored output"
 msgstr "renklendirilmiş çıktı kullan"
@@ -3286,7 +3327,7 @@ msgstr "dizgi"
 
 msgid "delete merged branches whose upstream matches <pattern> (repeatable)"
 msgstr ""
-"yalnızca üstkaynağı <dizgi> ile eşleşen birleştirilmiş dalları sil "
+"yalnızca üst kaynağı <dizgi> ile eşleşen birleştirilmiş dalları sil "
 "(yinelenebilir)"
 
 msgid "with --delete-merged, only print which branches would be deleted"
@@ -3305,7 +3346,7 @@ msgid "branch"
 msgstr "dal"
 
 msgid "print only branches whose upstream matches <branch> (repeatable)"
-msgstr "yalnızca üstkaynağı <dal> ile eşleşen dalları yazdır (yinelenebilir)"
+msgstr "yalnızca üst kaynağı <dal> ile eşleşen dalları yazdır (yinelenebilir)"
 
 msgid "list branches in columns"
 msgstr "dalları sütunlarla listele"
@@ -3320,7 +3361,7 @@ msgid "sorting and filtering are case insensitive"
 msgstr "sıralama ve süzme BÜYÜK/küçük harf duyarlı değildir"
 
 msgid "recurse through submodules"
-msgstr "altmodüller içinden özyinele"
+msgstr "alt modüller içinden özyinele"
 
 msgid "format to use for the output"
 msgstr "çıktı için kullanılacak biçim"
@@ -3366,7 +3407,7 @@ msgid "too many arguments for a rename operation"
 msgstr "bir yeniden adlandırma işlemi için pek fazla argüman"
 
 msgid "too many arguments to set new upstream"
-msgstr "yeni üstkaynak ayarlamak için pek fazla argüman"
+msgstr "yeni üst kaynak ayarlamak için pek fazla argüman"
 
 #, c-format
 msgid ""
@@ -3392,7 +3433,7 @@ msgstr ""
 
 #, c-format
 msgid "branch '%s' has no upstream information"
-msgstr "'%s' dalının üstkaynak bilgisi yok"
+msgstr "'%s' dalının üst kaynak bilgisi yok"
 
 msgid ""
 "the -a, and -r, options to 'git branch' do not take a branch name.\n"
@@ -3468,21 +3509,22 @@ msgstr "kip"
 
 msgid ""
 "create an additional zip archive of detailed diagnostics (default 'stats')"
-msgstr "ayrıntılı tanıların ek bir zip arşivini oluştur (öntanımlı: 'stats')"
+msgstr ""
+"ayrıntılı tanıların ek bir zip arşivini oluştur (varsayılan: \"stats\")"
 
 msgid "specify a destination for the bugreport file(s)"
 msgstr "hata raporu dosyaları için bir hedef konum belirtin"
 
 msgid "specify a strftime format suffix for the filename(s)"
-msgstr "dosya adları için bir strftime biçim soneki belirtin"
+msgstr "dosya adları için bir strftime biçim son eki belirtin"
 
 #, c-format
 msgid "unknown argument `%s'"
-msgstr "bilinmeyen argüman '%s'"
+msgstr "bilinmeyen argüman \"%s\""
 
 #, c-format
 msgid "could not create leading directories for '%s'"
-msgstr "'%s' için öncü dizinler oluşturulamadı"
+msgstr "\"%s\" için öncü dizinler oluşturulamadı"
 
 #, c-format
 msgid "unable to create diagnostics archive %s"
@@ -3500,7 +3542,7 @@ msgstr "%s dosyasına yazılamıyor"
 
 #, c-format
 msgid "Created new report at '%s'.\n"
-msgstr "Hata raporu '%s' dosyasına yazıldı.\n"
+msgstr "Hata raporu, \"%s\" dosyasına yazıldı.\n"
 
 msgid ""
 "git bundle create [-q | --quiet | --progress]\n"
@@ -3825,10 +3867,10 @@ msgid "git checkout--worker [<options>]"
 msgstr "git checkout--worker [<seçenekler>]"
 
 msgid "string"
-msgstr "dizi"
+msgstr "dizge"
 
 msgid "when creating files, prepend <string>"
-msgstr "dosyalar oluştururken başına <dizi> ekle"
+msgstr "dosyalar oluştururken başına <dizge> ekle"
 
 msgid "git checkout-index [<options>] [--] [<file>...]"
 msgstr "git checkout-index [<seçenekler>] [--] [<dosya>...]"
@@ -3972,7 +4014,9 @@ msgstr "'%s' dalına geçildi.\n"
 
 #, c-format
 msgid " ... and %d more.\n"
-msgstr " ... ve %d daha.\n"
+msgid_plural " ... and %d more.\n"
+msgstr[0] " ... ve %d daha.\n"
+msgstr[1] " ... ve %d daha.\n"
 
 #, c-format
 msgid ""
@@ -4080,7 +4124,9 @@ msgstr "yalnızca bir başvuru bekleniyordu"
 
 #, c-format
 msgid "only one reference expected, %d given."
-msgstr "Yalnızca bir başvuru bekleniyordu, %d verildi."
+msgid_plural "only one reference expected, %d given."
+msgstr[0] "Yalnızca bir başvuru bekleniyordu, %d verildi."
+msgstr[1] "Yalnızca bir başvuru bekleniyordu, %d verildi."
 
 #, c-format
 msgid "invalid reference: %s"
@@ -4201,7 +4247,7 @@ msgid "new unborn branch"
 msgstr "yeni henüz doğmamış dal"
 
 msgid "update ignored files (default)"
-msgstr "yok sayılan dosyaları güncelle (öntanımlı)"
+msgstr "yok sayılan dosyaları güncelle (varsayılan)"
 
 msgid "do not check if another worktree is using this branch"
 msgstr "bu dalı başka bir çalışma ağacının kullanıp kullanmadığını denetleme"
@@ -4273,10 +4319,10 @@ msgid "create reflog for new branch"
 msgstr "yeni dal için başvuru günlüğü oluştur"
 
 msgid "second guess 'git checkout <no-such-branch>' (default)"
-msgstr "'git checkout <böyle-bir-dal-yok>'a temkinli yaklaş (öntanımlı)"
+msgstr "'git checkout <böyle-bir-dal-yok>'a temkinli yaklaş (varsayılan)"
 
 msgid "use overlay mode (default)"
-msgstr "yerpaylaşım kipini kullan (öntanımlı)"
+msgstr "yerpaylaşım kipini kullan (varsayılan)"
 
 msgid "create and switch to a new branch"
 msgstr "yeni bir dal oluştur ve ona geç"
@@ -4322,11 +4368,11 @@ msgstr "%s kaldırılacak\n"
 
 #, c-format
 msgid "Skipping repository %s\n"
-msgstr "%s dizini atlanıyor\n"
+msgstr "%s deposu atlanıyor\n"
 
 #, c-format
 msgid "Would skip repository %s\n"
-msgstr "%s dizini atlanacak\n"
+msgstr "%s deposu atlanacak\n"
 
 #, c-format
 msgid "failed to remove %s"
@@ -4351,7 +4397,7 @@ msgid ""
 msgstr ""
 "İstem yardımı:\n"
 "1          - numaralandırılmış bir öge seç\n"
-"foo        - benzersiz öneke dayanarak bir öge seç\n"
+"foo        - benzersiz ön eke dayanarak bir öge seç\n"
 "           - (boş) hiçbir şey seçme\n"
 
 #, c-format
@@ -4367,9 +4413,9 @@ msgid ""
 msgstr ""
 "İstem yardımı:\n"
 "1          - tek bir öge seç\n"
-"3-5        - bir öge aralığı seç\n"
+"3-5        - bir öge erimi seç\n"
 "2-3,6-9    - birden çok erim seç\n"
-"foo        - benzersiz öneke dayanarak bir öge seç\n"
+"foo        - benzersiz ön eke dayanarak bir öge seç\n"
 "-...       - belirtilen ögelerin seçimini kaldır\n"
 "*          - tüm ögeleri seç\n"
 "           - (boş) seçimi bitir\n"
@@ -4429,7 +4475,7 @@ msgid "interactive cleaning"
 msgstr "etkileşimli temizlik"
 
 msgid "remove whole directories"
-msgstr "dizinleri tümüyle kaldır"
+msgstr "dizinlerin tümünü kaldır"
 
 msgid "add <pattern> to ignore rules"
 msgstr "yok sayma kurallarına <dizgi> ekle"
@@ -4442,16 +4488,16 @@ msgstr "yalnızca yok sayılan dosyaları kaldır"
 
 msgid "clean.requireForce is true and -f not given: refusing to clean"
 msgstr ""
-"clean.requireForce 'true' olarak ayarlı ve -f verilmedi; temizlik "
+"clean.requireForce \"true\" olarak ayarlı ve -f verilmedi; temizlik "
 "reddediliyor"
 
 #, c-format
 msgid "info: Could not add alternate for '%s': %s\n"
-msgstr "info: '%s' için alternatif eklenemedi: %s\n"
+msgstr "info: \"%s\" için alternatif eklenemedi: %s\n"
 
 #, c-format
 msgid "failed to stat '%s'"
-msgstr "'%s' dosyasının bilgileri alınamadı"
+msgstr "\"%s\" dosyasının bilgileri alınamadı"
 
 #, c-format
 msgid "%s exists and is not a directory"
@@ -4459,39 +4505,39 @@ msgstr "%s var ve bir dizin değil"
 
 #, c-format
 msgid "'%s' is a symlink, refusing to clone with --local"
-msgstr "'%s' bir sembolik bağ; --local ile klonlama reddediliyor"
+msgstr "\"%s\" bir sembolik bağ; --local ile klonlama reddediliyor"
 
 #, c-format
 msgid "failed to start iterator over '%s'"
-msgstr "yineleyici '%s' üzerinden çalıştırılamadı"
+msgstr "yineleyici \"%s\" üzerinden çalıştırılamadı"
 
 #, c-format
 msgid "symlink '%s' exists, refusing to clone with --local"
-msgstr "'%s' sembolik bağı var, --local ile klonlama reddediliyor"
+msgstr "\"%s\" sembolik bağı var, --local ile klonlama reddediliyor"
 
 #, c-format
 msgid "failed to unlink '%s'"
-msgstr "'%s' bağlantısı kesilemedi"
+msgstr "\"%s\" bağlantısı kaldırılamadı"
 
 #, c-format
 msgid "hardlink cannot be checked at '%s'"
-msgstr "sabit bağlantı, '%s' konumunda denetlenemiyor"
+msgstr "sabit bağlantı, \"%s\" konumunda denetlenemiyor"
 
 #, c-format
 msgid "hardlink different from source at '%s'"
-msgstr "sabit bağlantı, '%s' konumundaki kaynaktan farklı"
+msgstr "sabit bağlantı, \"%s\" konumundaki kaynaktan farklı"
 
 #, c-format
 msgid "failed to create link '%s'"
-msgstr "'%s' bağı oluşturulamadı"
+msgstr "\"%s\" bağı oluşturulamadı"
 
 #, c-format
 msgid "failed to copy file to '%s'"
-msgstr "dosya şuraya kopyalanamadı: '%s'"
+msgstr "dosya \"%s\" konumuna kopyalanamadı"
 
 #, c-format
 msgid "failed to iterate over '%s'"
-msgstr "'%s' üzerinde yinelenemedi"
+msgstr "\"%s\" üzerinde yinelenemedi"
 
 #, c-format
 msgid "done.\n"
@@ -4503,8 +4549,8 @@ msgid ""
 "and retry with 'git restore --source=HEAD :/'\n"
 msgstr ""
 "Klonlama başarılı oldu; ancak çıkış yapılamadı.\n"
-"Neyin çıkış yapılıp yapılmadığını 'git status' ile inceleyebilir\n"
-"ve 'git restore --source=HEAD' ile yeniden deneyebilirsiniz.\n"
+"Neyin çıkış yapılıp yapılmadığını \"git status\" ile inceleyebilir\n"
+"ve \"git restore --source=HEAD :/\" ile yeniden deneyebilirsiniz.\n"
 
 msgid "remote did not send all necessary objects"
 msgstr "uzak konum gereken tüm nesneleri göndermedi"
@@ -4535,7 +4581,7 @@ msgid "don't clone shallow repository"
 msgstr "sığ depoyu klonlama"
 
 msgid "don't create a checkout"
-msgstr "çıkış yapma!"
+msgstr "bir çıkış oluşturma"
 
 msgid "create a bare repository"
 msgstr "çıplak bir depo oluştur"
@@ -4556,10 +4602,10 @@ msgid "pathspec"
 msgstr "yol belirteci"
 
 msgid "initialize submodules in the clone"
-msgstr "klon içerisindeki altmodülleri ilklendir"
+msgstr "klon içerisindeki alt modülleri ilklendir"
 
 msgid "number of submodules cloned in parallel"
-msgstr "paralelde klonlanan altmodüllerin sayısı"
+msgstr "paralelde klonlanan alt modüllerin sayısı"
 
 msgid "template-directory"
 msgstr "şablon dizini"
@@ -4577,7 +4623,7 @@ msgid "name"
 msgstr "ad"
 
 msgid "use <name> instead of 'origin' to track upstream"
-msgstr "üstkaynağı izlemek için 'origin' yerine <ad> kullan"
+msgstr "üst kaynağı izlemek için \"origin\" yerine <ad> kullan"
 
 msgid "checkout <branch> instead of the remote's HEAD"
 msgstr "uzak konumun HEAD'i yerine <dal>'ı çıkış yap"
@@ -4610,7 +4656,7 @@ msgid "clone tags, and make later fetches not to follow them"
 msgstr "etiketleri klonla ve sonraki getirmelerin onları izlememesini sağla"
 
 msgid "any cloned submodules will be shallow"
-msgstr "klonlanan altmodüller sığ olacak"
+msgstr "klonlanan alt modüller sığ olacak"
 
 msgid "gitdir"
 msgstr "git dizini"
@@ -4618,8 +4664,11 @@ msgstr "git dizini"
 msgid "separate git dir from working tree"
 msgstr "git dizinini çalışma ağacından ayır"
 
-msgid "specify the reference format to use"
-msgstr "kullanılacak başvuru biçimini belirt"
+msgid "specify the reference storage format to use"
+msgstr "kullanılacak başvuru depolama biçimini belirt"
+
+msgid "specify the object storage format to use"
+msgstr "kullanılacak nesne depolama biçimini belirt"
 
 msgid "key=value"
 msgstr "anahtar=değer"
@@ -4634,10 +4683,11 @@ msgid "option to transmit"
 msgstr "iletme seçeneği"
 
 msgid "apply partial clone filters to submodules"
-msgstr "altmodüllere kısımsal klon süzgeçlerini uygula"
+msgstr "alt modüllere kısımsal klon süzgeçlerini uygula"
 
 msgid "any cloned submodules will use their remote-tracking branch"
-msgstr "klonlanan herhangi bir altmodül kendi uzak izleme dallarını kullanacak"
+msgstr ""
+"klonlanan herhangi bir alt modül kendi uzak izleme dallarını kullanacak"
 
 msgid "initialize sparse-checkout file to include only files at root"
 msgstr ""
@@ -4661,11 +4711,15 @@ msgstr "Klonlamak için bir depo belirtmelisiniz."
 
 #, c-format
 msgid "unknown ref storage format '%s'"
-msgstr "bilinmeyen başvuru depolama biçimi '%s'"
+msgstr "bilinmeyen başvuru depolama biçimi \"%s\""
+
+#, c-format
+msgid "unknown object storage format '%s'"
+msgstr "bilinmeyen nesne depolama biçimi \"%s\""
 
 #, c-format
 msgid "repository '%s' does not exist"
-msgstr "'%s' deposu yok"
+msgstr "\"%s\" deposu yok"
 
 #, c-format
 msgid "depth %s is not a positive number"
@@ -4728,6 +4782,15 @@ msgstr "kaynak depo sığ, klonlama için reddet."
 msgid "source repository is shallow, ignoring --local"
 msgstr "kaynak depo sığ, --local yok sayılıyor"
 
+msgid "cannot perform local clone with non-default object storage format"
+msgstr "varsayılan olmayan nesne depolama biçimiyle yerel klonlama yapılamıyor"
+
+msgid ""
+"falling back to non-local clone because of non-default object storage format"
+msgstr ""
+"varsayılan olmayan nesne depolama biçimi nedeniyle yerel olmayan klona geri "
+"dönülüyor"
+
 msgid "--local is ignored"
 msgstr "--local yok sayıldı"
 
@@ -4742,18 +4805,18 @@ msgid "failed to fetch objects from bundle URI '%s'"
 msgstr "'%s' demet URI'sinden nesneler getirilemedi"
 
 msgid "failed to fetch advertised bundles"
-msgstr "tanıtılan demetler alınamadı"
+msgstr "öne sürülen demetler alınamadı"
 
 msgid "remote transport reported error"
 msgstr "uzak konum taşıması hata bildirdi"
 
 #, c-format
 msgid "Remote branch %s not found in upstream %s"
-msgstr "%s uzak dalı %s üstkaynağında bulunamadı"
+msgstr "%s uzak dalı, %s üst kaynağında bulunamadı"
 
 #, c-format
 msgid "Remote revision %s not found in upstream %s"
-msgstr "%s uzak revizyonu, %s üstkaynağında bulunamadı"
+msgstr "%s uzak revizyonu, %s üst kaynağında bulunamadı"
 
 msgid "You appear to have cloned an empty repository."
 msgstr "Boş bir depoyu klonlamış görünüyorsunuz."
@@ -4814,6 +4877,10 @@ msgstr "Grafiğin depolanacağı nesne dizini"
 
 msgid "if the commit-graph is split, only verify the tip file"
 msgstr "commit-graph parçalara bölünmüşse yalnızca uç dosyayı doğrula"
+
+#, c-format
+msgid "could not find object directory matching %s"
+msgstr "'%s' ile eşleşen nesne dizini bulunamadı"
 
 #, c-format
 msgid "Could not open commit-graph '%s'"
@@ -5022,7 +5089,7 @@ msgid "unable to update temporary index"
 msgstr "geçici indeks güncellenemiyor"
 
 msgid "Failed to update main cache tree"
-msgstr "Ana önbellek ağacı güncellenemedi"
+msgstr "Ana ön bellek ağacı güncellenemedi"
 
 msgid "cannot do a partial commit during a merge."
 msgstr "Birleştirme sırasında kısmi işleme yapılamaz."
@@ -5041,7 +5108,7 @@ msgstr "geçici indeks dosyası yazılamıyor"
 
 #, c-format
 msgid "commit '%s' lacks author header"
-msgstr "\"%s\" işlemesinde yazar üstbilgisi yok"
+msgstr "\"%s\" işlemesinde yazar üst bilgisi yok"
 
 #, c-format
 msgid "commit '%s' has malformed author line"
@@ -5063,7 +5130,7 @@ msgstr ""
 
 #, c-format
 msgid "could not lookup commit '%s'"
-msgstr "'%s' işlemesi aranamadı"
+msgstr "\"%s\" işlemesi aranamadı"
 
 #, c-format
 msgid "(reading log message from standard input)\n"
@@ -5169,7 +5236,7 @@ msgid "Cannot read index"
 msgstr "İndeks okunamıyor"
 
 msgid "unable to pass trailers to --trailers"
-msgstr "--trailers'a artbilgiler geçirilemiyor"
+msgstr "--trailers'a art bilgiler geçirilemiyor"
 
 msgid "Error building trees"
 msgstr "Ağaçlar yapılırken hata"
@@ -5251,7 +5318,7 @@ msgid "machine-readable output"
 msgstr "makine tarafından okunabilir çıktı"
 
 msgid "show status in long format (default)"
-msgstr "durumu uzun biçimde göster (öntanımlı)"
+msgstr "durumu uzun biçimde göster (varsayılan)"
 
 msgid "terminate entries with NUL"
 msgstr "girdileri NUL ile sonlandır"
@@ -5266,7 +5333,7 @@ msgid ""
 "traditional)"
 msgstr ""
 "yok sayılan dosyaları göster, isteğe bağlı kipler: traditional (geleneksel) "
-"matching (eşleşen), no (hayır) (Öntanımlı: traditional)"
+"matching (eşleşen), no (hayır) (varsayılan: traditional)"
 
 msgid "when"
 msgstr "ne zaman"
@@ -5275,8 +5342,8 @@ msgid ""
 "ignore changes to submodules, optional when: all, dirty, untracked. "
 "(Default: all)"
 msgstr ""
-"altmodüllere olan değişiklikleri yok say, isteğe bağlı ne zaman: all "
-"(hepsi), dirty (kirli), untracked (izlenmeyen) (Öntanımlı: all)"
+"alt modüllere olan değişiklikleri yok say, şu durumlarda isteğe bağlı: all "
+"(hepsi), dirty (kirli), untracked (izlenmeyen) (varsayılan: all)"
 
 msgid "list untracked files in columns"
 msgstr "izlenmeyen dosyaları sütunlarla göster"
@@ -5348,13 +5415,13 @@ msgstr ""
 "işlemenin yazarı şu andan itibaren benim (-C/-c/--amend ile kullanıldı)"
 
 msgid "trailer"
-msgstr "artbilgi"
+msgstr "art bilgi"
 
 msgid "add custom trailer(s)"
-msgstr "özel artbilgiler ekle"
+msgstr "özel art bilgiler ekle"
 
 msgid "add a Signed-off-by trailer"
-msgstr "bir Signed-off-by artbilgisi ekle"
+msgstr "bir Signed-off-by art bilgisi ekle"
 
 msgid "use specified template file"
 msgstr "belirtilen şablon dosyasını kullan"
@@ -5445,23 +5512,23 @@ msgid ""
 "regexp] [--value=<pattern>] [--fixed-value] [--default=<default>] [--"
 "url=<url>] <name>"
 msgstr ""
-"git config get [<dosya-seçeneği>] [<display-option>] [--includes] [--all] [--"
-"regexp] [--value=<dizgi>] [--fixed-value] [--default=<öntanımlı>] [--"
-"url=<url>] <ad>"
+"git config get [<dosya-seçeneği>] [<görüntü-seçeneği>] [--includes] [--all]\n"
+"               [--regexp] [--value=<dizgi>] [--fixed-value]\n"
+"               [--default=<varsayılan>] [--url=<url>] <ad>"
 
 msgid ""
 "git config set [<file-option>] [--type=<type>] [--all] [--value=<pattern>] "
 "[--fixed-value] <name> <value>"
 msgstr ""
-"git config set [<dosya-seçeneği>] [--type=<tür>] [--all] [--value=<dizgi>] "
-"[--fixed-value] <ad> <değer>"
+"git config set [<dosya-seçeneği>] [--type=<tür>] [--all] [--value=<dizgi>]\n"
+"               [--fixed-value] <ad> <değer>"
 
 msgid ""
 "git config unset [<file-option>] [--all] [--value=<pattern>] [--fixed-value] "
 "<name>"
 msgstr ""
-"git config unset [<dosya-seçeneği>] [--all] [--value=<dizgi>] [--fixed-"
-"value] <ad>"
+"git config unset [<dosya-seçeneği>] [--all] [--value=<dizgi>]\n"
+"                 [--fixed-value] <ad>"
 
 msgid "git config rename-section [<file-option>] <old-name> <new-name>"
 msgstr "git config rename-section [<dosya-seçeneği>] <eski-ad> <yeni-ad>"
@@ -5480,16 +5547,17 @@ msgid ""
 "regexp=<regexp>] [--value=<pattern>] [--fixed-value] [--default=<default>] "
 "<name>"
 msgstr ""
-"git config get [<dosya-seçeneği>] [<görüntü-seçeneği>] [--includes] [--all] "
-"[--regexp=<düzenli-ifade>] [--value=<dizgi>] [--fixed-value] [--"
-"default=<öntanımlı>] <ad>"
+"git config get [<dosya-seçeneği>] [<görüntü-seçeneği>] [--includes] [--all]\n"
+"               [--regexp=<düzenli-ifade>] [--value=<dizgi>] [--fixed-value]\n"
+"               [--default=<varsayılan>] <ad>"
 
 msgid ""
 "git config set [<file-option>] [--type=<type>] [--comment=<message>] [--all] "
 "[--value=<pattern>] [--fixed-value] <name> <value>"
 msgstr ""
-"git config set [<dosya-seçeneği>] [--type=<tür>] [--comment=<ileti>] [--all] "
-"[--value=<dizgi>] [--fixed-value] <ad> <değer>"
+"git config set [<dosya-seçeneği>] [--type=<tür>] [--comment=<ileti>] [--"
+"all]\n"
+"               [--value=<dizgi>] [--fixed-value] <ad> <değer>"
 
 msgid "Config file location"
 msgstr "Yapılandırma dosyası konumu"
@@ -5534,7 +5602,7 @@ msgid "value is --bool or --int"
 msgstr "değer --bool veya --int"
 
 msgid "value is --bool or string"
-msgstr "değer --bool veya dizi"
+msgstr "değer --bool veya dizge"
 
 msgid "value is a path (file or directory name)"
 msgstr "değer bir yol (dosya veya dizin adı)"
@@ -5583,8 +5651,14 @@ msgid "missing value to set to the variable '%s'"
 msgstr "\"%s\" değişkeni için eksik değer"
 
 #, c-format
-msgid "did you mean \"git config set %s %s\"?"
-msgstr "\"git config set %s %s\" mi demek istediniz?"
+msgid ""
+"did you mean:\n"
+"\n"
+"\tgit config set %s"
+msgstr ""
+"şunu mu demek istediniz:\n"
+"\n"
+"\tgit config set %s"
 
 #, c-format
 msgid "missing value to set to a variable with an invalid name '%s'"
@@ -5600,14 +5674,14 @@ msgstr "geçersiz dizgi: %s"
 
 #, c-format
 msgid "failed to format default config value: %s"
-msgstr "öntanımlı yapılandırma değeri biçimlendirilemedi: %s"
+msgstr "varsayılan yapılandırma değeri biçimlendirilemedi: %s"
 
 #, c-format
 msgid "cannot parse color '%s'"
 msgstr "renk ayrıştırılamıyor: '%s'"
 
 msgid "unable to parse default color value"
-msgstr "öntanımlı renk değeri ayrıştırılamıyor"
+msgstr "varsayılan renk değeri ayrıştırılamıyor"
 
 msgid "not in a git directory"
 msgstr "bir git dizininde değil"
@@ -5682,7 +5756,7 @@ msgid "show config with values matching the pattern"
 msgstr "dizgiyle eşleşen değerleri olan yapılandırmayı göster"
 
 msgid "use string equality when comparing values to value pattern"
-msgstr "değerleri değer dizgisiyle karşılaştırırken dizi eşitliğini kullan"
+msgstr "değerleri değer dizgisiyle karşılaştırırken dizge eşitliğini kullan"
 
 msgid "URL"
 msgstr "URL"
@@ -5694,7 +5768,7 @@ msgid "value"
 msgstr "değer"
 
 msgid "use default value when missing entry"
-msgstr "girdi eksikse öntanımlı değeri kullan"
+msgstr "girdi eksikse varsayılan değeri kullan"
 
 msgid "--fixed-value only applies with 'value-pattern'"
 msgstr "--fixed-value yalnızca 'değer-dizgisi' ile uygulanır"
@@ -5712,7 +5786,7 @@ msgid "replace multi-valued config option with new value"
 msgstr "birden çok değerli yapılandırma seçeneğini yeni değerle değiştir"
 
 msgid "human-readable comment string (# will be prepended as needed)"
-msgstr "kişi tarafından okunabilir yorum satırı (gerekirse önüne # koyulur)"
+msgstr "kişi tarafından okunabilir yorum dizgesi (gerekirse önüne # koyulur)"
 
 msgid "add a new line without altering any existing values"
 msgstr "var olan herhangi değeri değiştirmeden yeni satır ekle"
@@ -5791,13 +5865,13 @@ msgid "open an editor"
 msgstr "bir düzenleyici aç"
 
 msgid "find the color configured: slot [<default>]"
-msgstr "yapılandırılan rengi bul: yuva [<öntanımlı>]"
+msgstr "yapılandırılan rengi bul: yuva [<varsayılan>]"
 
 msgid "find the color setting: slot [<stdout-is-tty>]"
 msgstr "renk ayarını bul: yuva [<stdout-tty>]"
 
 msgid "with --get, use default value when missing entry"
-msgstr "--get ile girdi verilmemişse öntanımlı değeri kullan"
+msgstr "--get ile girdi verilmemişse varsayılan değeri kullan"
 
 msgid "--get-color and variable type are incoherent"
 msgstr "--get-color ve değişken türü tutarsız"
@@ -5840,8 +5914,9 @@ msgid ""
 "\n"
 "\tchmod 0700 %s"
 msgstr ""
-"Yuva dizininizdeki izinler çok gevşek; diğer kullanıcılar sizin\n"
-"önbelleğe alınmış yetkilerinizi okuyabilirler. Şunu çalıştırmayı düşünün:\n"
+"Yuva dizininizdeki izinler çok gevşek; diğer kullanıcılar\n"
+"sizin ön belleğe alınmış yetkilerinizi okuyabilirler.\n"
+"Şunu çalıştırmayı düşünün:\n"
 "\n"
 "\tchmod 0700 %s"
 
@@ -5967,7 +6042,7 @@ msgid "only output exact matches"
 msgstr "yalnızca kesin eşleşmeleri çıktı ver"
 
 msgid "consider <n> most recent tags (default: 10)"
-msgstr "<n> en son etiketi dikkate al (öntanımlı: 10)"
+msgstr "<n> en son etiketi dikkate al (varsayılan: 10)"
 
 msgid "only consider tags matching <pattern>"
 msgstr "yalnızca <dizgi> ile eşleşen etiketleri dikkate al"
@@ -5982,10 +6057,10 @@ msgid "mark"
 msgstr "im"
 
 msgid "append <mark> on dirty working tree (default: \"-dirty\")"
-msgstr "<im>'i kirli çalışma ağacına iliştir (öntanımlı: \"-dirty\")"
+msgstr "<im>'i kirli çalışma ağacına iliştir (varsayılan: \"-dirty\")"
 
 msgid "append <mark> on broken working tree (default: \"-broken\")"
-msgstr "<im>'i bozuk çalışma ağacına iliştir (öntanımlı: \"-broken\")"
+msgstr "<im>'i bozuk çalışma ağacına iliştir (varsayılan: \"-broken\")"
 
 msgid "No names found, cannot describe anything."
 msgstr "Hiçbir ad bulunamadı, hiçbir şey betimlenemiyor."
@@ -6504,19 +6579,19 @@ msgstr "veride dosya sonu (%lu bayt kalan)"
 
 #, c-format
 msgid "missing < in ident string: %s"
-msgstr "kimlik dizisinde < eksik: %s"
+msgstr "kimlik dizgesinde < eksik: %s"
 
 #, c-format
 msgid "missing space before < in ident string: %s"
-msgstr "kimlik dizisinde < öncesi boşluk eksik: %s"
+msgstr "kimlik dizgesinde < öncesi boşluk eksik: %s"
 
 #, c-format
 msgid "missing > in ident string: %s"
-msgstr "kimlik dizisinde > eksik: %s"
+msgstr "kimlik dizgesinde > eksik: %s"
 
 #, c-format
 msgid "missing space after > in ident string: %s"
-msgstr "kimlik dizisinde > öncesi boşluk eksik: %s"
+msgstr "kimlik dizgesinde > sonrası boşluk eksik: %s"
 
 #, c-format
 msgid "invalid raw date \"%s\" in ident: %s"
@@ -6802,11 +6877,11 @@ msgstr "işlemede geçersiz SHA1: %s"
 
 #, c-format
 msgid "missing from marks for submodule '%s'"
-msgstr "\"%s\" altmodülü için \"from\" imleri eksik"
+msgstr "\"%s\" alt modülü için \"from\" imleri eksik"
 
 #, c-format
 msgid "missing to marks for submodule '%s'"
-msgstr "\"%s\" altmodülü için \"to\" imleri eksik"
+msgstr "\"%s\" alt modülü için \"to\" imleri eksik"
 
 #, c-format
 msgid "missing space after tree-ish: %s"
@@ -6833,7 +6908,7 @@ msgstr "bilinmeyen --date-format argümanı %s"
 
 #, c-format
 msgid "%s: argument must be a non-negative integer"
-msgstr "%s: argüman, negatif olmayan bir tamsayı olmalı"
+msgstr "%s: argüman, negatif olmayan bir tam sayı olmalı"
 
 #, c-format
 msgid "--depth cannot exceed %u"
@@ -6844,10 +6919,10 @@ msgid "--cat-blob-fd cannot exceed %d"
 msgstr "--cat-blob-fd, %d değerini aşamaz"
 
 msgid "expected format name:filename for submodule rewrite option"
-msgstr "altmodül yeniden yazım seçeneği için ad:dosya-adı biçimi bekleniyordu"
+msgstr "alt modül yeniden yazım seçeneği için ad:dosya-adı biçimi bekleniyordu"
 
 msgid "--max-pack-size: argument must be a non-negative integer"
-msgstr "--max-pack-size: argüman, negatif olmayan bir tamsayı olmalı"
+msgstr "--max-pack-size: argüman, negatif olmayan bir tam sayı olmalı"
 
 #, c-format
 msgid "max-pack-size is now in bytes, assuming --max-pack-size=%lum"
@@ -6857,7 +6932,7 @@ msgid "minimum max-pack-size is 1 MiB"
 msgstr "olabilecek en küçük max-pack-size 1 MiB'dır"
 
 msgid "--big-file-threshold: argument must be a non-negative integer"
-msgstr "--big-file-threshold: argüman, negatif olmayan bir tamsayı olmalı"
+msgstr "--big-file-threshold: argüman, negatif olmayan bir tam sayı olmalı"
 
 #, c-format
 msgid "unknown --signed-commits mode '%s'"
@@ -6868,8 +6943,12 @@ msgid "unknown --signed-tags mode '%s'"
 msgstr "bilinmeyen --signed-tags kipi \"%s\""
 
 #, c-format
+msgid "option '%s' forbidden in input without --allow-unsafe-features"
+msgstr "\"%s\" seçeneği, --allow-unsafe-features olmadan girdide yasaklı"
+
+#, c-format
 msgid "feature '%s' forbidden in input without --allow-unsafe-features"
-msgstr "\"%s\" özelliği --allow-unsafe-features olmadan girdide yasaklı"
+msgstr "\"%s\" özelliği, --allow-unsafe-features olmadan girdide yasaklı"
 
 #, c-format
 msgid "got feature command '%s' after data command"
@@ -6939,16 +7018,16 @@ msgstr ""
 "mi?"
 
 msgid "Submodule rewrite"
-msgstr "Altmodül yeniden yazımı"
+msgstr "Alt modül yeniden yazımı"
 
 msgid "name:filename"
 msgstr "ad:dosya-adı"
 
 msgid "rewrite object IDs for submodule <name> from <filename>"
-msgstr "<ad> altmodülü için nesne kimliklerini <dosya-adı>'ndan yeniden yaz"
+msgstr "<ad> alt modülü için nesne kimliklerini <dosya-adı>'ndan yeniden yaz"
 
 msgid "rewrite object IDs for submodule <name> to <filename>"
-msgstr "<ad> altmodülü için nesne kimliklerini <dosya-adı>'na yeniden yaz"
+msgstr "<ad> alt modülü için nesne kimliklerini <dosya-adı>'na yeniden yaz"
 
 msgid "Signing"
 msgstr "İmzalama"
@@ -6999,6 +7078,9 @@ msgstr "git fetch --all [<seçenekler>]"
 
 msgid "fetch.parallel cannot be negative"
 msgstr "fetch.parallel negatif olamaz"
+
+msgid "missing value for 'fetch.followRemoteHEAD'"
+msgstr "\"fetch.followRemoteHEAD\" için değer eksik"
 
 #, c-format
 msgid "unrecognized fetch.followRemoteHEAD value '%s' ignored"
@@ -7142,7 +7224,7 @@ msgid ""
 "migrate your repository to use the 'reftable' backend with the\n"
 "following command:\n"
 "\n"
-"    git refs migrate --ref-format=reftable\n"
+"    git refs migrate --ref-storage-format=reftable\n"
 "\n"
 "Please keep in mind that not all implementations of Git support this\n"
 "new format yet. So if you use tools other than Git to access this\n"
@@ -7150,18 +7232,18 @@ msgid ""
 msgstr ""
 "BÜYÜK/küçük harf duyarsız bir dosya sistemindesiniz ve getirmeye\n"
 "çalıştığınız uzak konumda harf biçiminden dolayı farklar içeren\n"
-"başvurular var. Bu tür başvuruları 'files' arka ucuyla depolamak\n"
+"başvurular var. Bu tür başvuruları \"files\" arka ucuyla depolamak\n"
 "olanaklı değildir. Bunu ya olduğu gibi kabul edebilir (bu durumda\n"
 "tüm uzak başvuruları diskte depolayamazsınız) ya da alternatif\n"
-"olarak deponuzu aşağıdaki komutla 'reftable' arka ucuna geçirerek\n"
+"olarak deponuzu aşağıdaki komutla \"reftable\" arka ucuna geçirerek\n"
 "bunu çözebilirsiniz:\n"
 "\n"
-"\tgit refs migrate --ref-format=reftable\n"
+"\tgit refs migrate --ref-storage-format=reftable\n"
 "\n"
 "Lütfen Git'in tüm gerçeklemelerinin bu yeni biçimi henüz\n"
-"desteklemediğini not edin. Bu depoya erişmek için Git'ten farklı bir\n"
-"araçlar kullanıyorsanız başvuru tablolarına göç uygun bir seçenek\n"
-"değildir.\n"
+"desteklemediğini not edin. Bu depoya erişmek için Git\n"
+"dışında araçlar kullanıyorsanız başvuru tablolarına göç\n"
+"uygun bir seçenek olmayabilir.\n"
 
 #, c-format
 msgid ""
@@ -7187,10 +7269,10 @@ msgstr ""
 "bir dala işaret etmiyor."
 
 msgid "not setting upstream for a remote remote-tracking branch"
-msgstr "bir uzak konum uzak izleme dalı için üstkaynak ayarlanmıyor"
+msgstr "bir uzak konum uzak izleme dalı için üst kaynak ayarlanmıyor"
 
 msgid "not setting upstream for a remote tag"
-msgstr "bir uzak konum etiketi için üstkaynak ayarlanmıyor"
+msgstr "bir uzak konum etiketi için üst kaynak ayarlanmıyor"
 
 msgid "unknown branch type"
 msgstr "bilinmeyen dal türü"
@@ -7228,7 +7310,7 @@ msgid "fetch from all remotes"
 msgstr "tüm uzak konumlardan getir"
 
 msgid "set upstream for git pull/fetch"
-msgstr "git pull/fetch için üstkaynak ayarla"
+msgstr "git pull/fetch için üst kaynak ayarla"
 
 msgid "append to .git/FETCH_HEAD instead of overwriting"
 msgstr ".git/FETCH_HEAD'in üzerine yazmak yerine ona iliştir"
@@ -7252,7 +7334,7 @@ msgid "do not fetch all tags (--no-tags)"
 msgstr "tüm etiketleri getirme (--no-tags)"
 
 msgid "number of submodules fetched in parallel"
-msgstr "paralelde getirilen altmodüllerin sayısı"
+msgstr "paralelde getirilen alt modüllerin sayısı"
 
 msgid "modify the refspec to place all refs within refs/prefetch/"
 msgstr ""
@@ -7271,7 +7353,7 @@ msgid "on-demand"
 msgstr "istek üzerine"
 
 msgid "control recursive fetching of submodules"
-msgstr "altmodüllerin özyineli getirilmesini denetle"
+msgstr "alt modüllerin özyineli getirilmesini denetle"
 
 msgid "write fetched references to the FETCH_HEAD file"
 msgstr "getirilen başvuruları FETCH_HEAD dosyasına yaz"
@@ -7295,13 +7377,13 @@ msgid "re-fetch without negotiating common commits"
 msgstr "ortak işlemeleri pazarlık etmeden yeniden getir"
 
 msgid "prepend this to submodule path output"
-msgstr "bunu altmodül yol çıktısının başına ekle"
+msgstr "bunu alt modül yol çıktısının başına ekle"
 
 msgid ""
 "default for recursive fetching of submodules (lower priority than config "
 "files)"
 msgstr ""
-"altmodüllerin özyineli getirilmesi için öntanımlı (yapılandırma "
+"alt modüllerin özyineli getirilmesi için varsayılan (yapılandırma "
 "dosyalarından daha az önceliğe iye)"
 
 msgid "accept refs that update .git/shallow"
@@ -7452,8 +7534,8 @@ msgstr "yalnızca işlemeyi içermeyen başvuruları yazdır"
 msgid "read reference patterns from stdin"
 msgstr "başvuru dizgilerini stdin'den oku"
 
-msgid "also include HEAD ref and pseudorefs"
-msgstr "ayrıca HEAD ve yalancı başvuruları içer"
+msgid "also include root refs"
+msgstr "ayrıca kök başvuruları da içer"
 
 msgid "cannot use --start-after with custom sort options"
 msgstr "özel sıralama seçenekleriyle --start-after kullanılamıyor"
@@ -7542,8 +7624,10 @@ msgid "Checking %s"
 msgstr "%s denetleniyor"
 
 #, c-format
-msgid "Checking connectivity (%d objects)"
-msgstr "Bağlanabilirlik denetleniyor (%d nesne)"
+msgid "Checking connectivity (%d object)"
+msgid_plural "Checking connectivity (%d objects)"
+msgstr[0] "Bağlanabilirlik denetleniyor (%d nesne)"
+msgstr[1] "Bağlanabilirlik denetleniyor (%d nesne)"
 
 #, c-format
 msgid "%s: object corrupt or missing"
@@ -7585,11 +7669,11 @@ msgid "invalid parameter: expected sha1, got '%s'"
 msgstr "geçersiz parametre: sha1 bekleniyordu, '%s' alındı"
 
 msgid "notice: No default references"
-msgstr "Uyarı: Öntanımlı başvurular yok"
+msgstr "Bilgi: Varsayılan başvuru yok"
 
 #, c-format
 msgid "Checking cache tree of %s"
-msgstr "%s ögesinin önbellek ağacı denetleniyor"
+msgstr "%s ögesinin ön bellek ağacı denetleniyor"
 
 #, c-format
 msgid "%s: invalid sha1 pointer in cache-tree of %s"
@@ -7632,7 +7716,7 @@ msgid "make index objects head nodes"
 msgstr "indeks nesnelerini dal ucu düğümü yap"
 
 msgid "make reflogs head nodes (default)"
-msgstr "başvuru günlüklerini dal ucu düğümü yap (öntanımlı)"
+msgstr "başvuru günlüklerini dal ucu düğümü yap (varsayılan)"
 
 msgid "also consider packs and alternate objects"
 msgstr "ek olarak paketleri ve alternatif nesneleri de dikkate al"
@@ -7663,35 +7747,35 @@ msgstr "git fsmonitor--daemon run [<seçenekler>]"
 
 #, c-format
 msgid "value of '%s' out of range: %d"
-msgstr "'%s' değeri erim dışında: %d"
+msgstr "\"%s\" değeri erim dışında: %d"
 
 #, c-format
 msgid "value of '%s' not bool or int: %d"
-msgstr "'%s' değeri Boole veya tamsayı değil: %d"
+msgstr "\"%s\" değeri Boole veya tam sayı değil: %d"
 
 #, c-format
 msgid "daemon did not stop within %d seconds"
-msgstr "ardalan süreci, %d saniye içinde durmadı"
+msgstr "art alan süreci, %d saniye içinde durmadı"
 
 #, c-format
 msgid "fsmonitor-daemon is watching '%s'\n"
-msgstr "fsmonitor-daemon, '%s' ögesini izliyor\n"
+msgstr "fsmonitor-daemon, \"%s\" ögesini izliyor\n"
 
 #, c-format
 msgid "fsmonitor-daemon is not watching '%s'\n"
-msgstr "fsmonitor-daemon, '%s' ögesini izlemiyor\n"
+msgstr "fsmonitor-daemon, \"%s\" ögesini izlemiyor\n"
 
 #, c-format
 msgid "could not create fsmonitor cookie '%s'"
-msgstr "fsmonitor çerezi '%s' oluşturulamadı"
+msgstr "fsmonitor çerezi \"%s\" oluşturulamadı"
 
 #, c-format
 msgid "fsmonitor: cookie_result '%d' != SEEN"
-msgstr "fsmonitor: cookie_result '%d' != SEEN"
+msgstr "fsmonitor: cookie_result \"%d\" != SEEN"
 
 #, c-format
 msgid "could not start IPC thread pool on '%s'"
-msgstr "'%s' üzerinde IPC iş parçacığı havuzu başlatılamadı"
+msgstr "\"%s\" üzerinde IPC iş parçacığı havuzu başlatılamadı"
 
 msgid "could not start fsmonitor listener thread"
 msgstr "fsmonitor dinleyici iş parçacığı başlatılamadı"
@@ -7725,13 +7809,13 @@ msgid "starting fsmonitor-daemon in '%s'\n"
 msgstr "'%s' içinde fsmonitor-daemon başlatılıyor\n"
 
 msgid "daemon failed to start"
-msgstr "ardalan süreci başlatılamadı"
+msgstr "art alan süreci başlatılamadı"
 
 msgid "daemon not online yet"
-msgstr "ardalan süreci henüz çalışmaya başlamadı"
+msgstr "art alan süreci henüz çalışmaya başlamadı"
 
 msgid "daemon terminated"
-msgstr "ardalan süreci sonlandırıldı"
+msgstr "art alan süreci sonlandırıldı"
 
 msgid "detach from console"
 msgstr "konsoldan ayrıl"
@@ -7740,7 +7824,7 @@ msgid "use <n> ipc worker threads"
 msgstr "<n> ipc işçisi iş parçacığı kullan"
 
 msgid "max seconds to wait for background daemon startup"
-msgstr "ardalan sürecinin başlaması için beklenecek en çok saniye"
+msgstr "art alan sürecinin başlaması için beklenecek en çok saniye"
 
 #, c-format
 msgid "invalid 'ipc-threads' value (%d)"
@@ -7807,7 +7891,7 @@ msgid "repack all other packs except the largest pack"
 msgstr "en büyük paket dışındaki diğer tüm paketleri yeniden paketle"
 
 msgid "pack prefix to store a pack containing pruned objects"
-msgstr "budanan nesneler içeren paketi depolamak için paket öneki"
+msgstr "budanan nesneler içeren paketi depolamak için paket ön eki"
 
 msgid "skip maintenance tasks typically done in the foreground"
 msgstr "genelde ön planda yapılan bakım görevlerini atla"
@@ -8082,7 +8166,7 @@ msgid "ignore files specified via '.gitignore'"
 msgstr "'.gitignore'da belirtilen dosyaları yok say"
 
 msgid "recursively search in each submodule"
-msgstr "her altmodülde özyineli olarak ara"
+msgstr "her alt modülde özyineli olarak ara"
 
 msgid "show non-matching lines"
 msgstr "eşleşmeyen satırları göster"
@@ -8103,7 +8187,7 @@ msgid "process binary files with textconv filters"
 msgstr "ikili dosyaları textconv süzgeçleri ile işle"
 
 msgid "search in subdirectories (default)"
-msgstr "altdizinlerde ara (öntanımlı)"
+msgstr "alt dizinlerde ara (varsayılan)"
 
 msgid "descend at most <n> levels"
 msgstr "en çok <n> düzey aşağı in"
@@ -8112,10 +8196,10 @@ msgid "use extended POSIX regular expressions"
 msgstr "genişletilmiş POSIX düzenli ifadelerini kullan"
 
 msgid "use basic POSIX regular expressions (default)"
-msgstr "temel POSIX düzenli ifadelerini kullan (öntanımlı)"
+msgstr "temel POSIX düzenli ifadelerini kullan (varsayılan)"
 
 msgid "interpret patterns as fixed strings"
-msgstr "dizgileri sabit diziler olarak yorumla"
+msgstr "dizgileri sabit dizgeler olarak yorumla"
 
 msgid "use Perl-compatible regular expressions"
 msgstr "Perl uyumlu düzenli ifadeler kullan"
@@ -8367,7 +8451,7 @@ msgstr "'%s', '%s' olarak armalanmış"
 
 #, c-format
 msgid "bad alias.%s string: %s"
-msgstr "hatalı alias.%s dizisi: %s"
+msgstr "hatalı alias.%s dizgesi: %s"
 
 #, c-format
 msgid "the '%s' option doesn't take any non-option arguments"
@@ -8387,28 +8471,41 @@ msgstr "ek bilgi için: 'git help config'"
 
 msgid ""
 "git history drop <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"empty=(drop|keep|abort)]"
+"empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
-"git history drop <işleme> [--dry-run] [--update-refs=(branches|head)] [--"
-"empty=(drop|keep|abort)]"
+"git history drop <işleme> [--dry-run] [--update-refs=(branches|head)]\n"
+"  [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<anahtar-kimliği>]]"
 
 msgid ""
 "git history fixup <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"reedit-message] [--empty=(drop|keep|abort)]"
+"reedit-message] [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
-"git history fixup <işleme> [--dry-run] [--update-refs=(branches|head)] [--"
-"reedit-message] [--empty=(drop|keep|abort)]"
-
-msgid "git history reword <commit> [--dry-run] [--update-refs=(branches|head)]"
-msgstr ""
-"git history reword <işleme> [--dry-run] [--update-refs=(branches|head)]"
+"git history fixup <işleme> [--dry-run] [--update-refs=(branches|head)]\n"
+"  [--reedit-message] [--empty=(drop|keep|abort)]\n"
+"  [--[no-]gpg-sign[=<anahtar-kimliği>]]"
 
 msgid ""
-"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--] "
-"[<pathspec>...]"
+"git history reword <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]]"
 msgstr ""
-"git history split <işleme> [--dry-run] [--update-refs=(branches|head)] [--]\n"
-"[<yol-belirteci>...]"
+"git history reword <commit> [--dry-run] [--update-refs=(branches|head)]\n"
+"  [--[no-]gpg-sign[=<anahtar-kimliği>]]"
+
+msgid ""
+"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]] [--] [<pathspec>...]"
+msgstr ""
+"git history split <işleme> [--dry-run] [--update-refs=(branches|head)]\n"
+"                           [--[no-]gpg-sign[=<anahtar-kimliği>]] [--]\n"
+"                           [<yol-belirteci>...]"
+
+msgid ""
+"git history squash [--dry-run] [--update-refs=(branches|head)] [--[no-]edit] "
+"[--[no-]gpg-sign[=<key-id>]] <revision-range>"
+msgstr ""
+"git history squash [--dry-run] [--update-refs=(branches|head)]\n"
+"                   [--[no-]edit] [--[no-]gpg-sign[=<anahtar-kimliği>]]\n"
+"                   <revizyon-erimi>"
 
 #, c-format
 msgid ""
@@ -8420,11 +8517,14 @@ msgstr ""
 
 #, c-format
 msgid "could not write to '%s'"
-msgstr "şuraya yazılamadı: '%s'"
+msgstr "şuraya yazılamadı: \"%s\""
 
 #, c-format
 msgid "Aborting commit as launching the editor failed.\n"
 msgstr "Düzenleyici başlatılamadığından işleme iptal edildi.\n"
+
+msgid "GPG-sign rewritten commits"
+msgstr "GPG-sign tarafından yeniden yazılan işlemeler"
 
 #, c-format
 msgid "unable to parse parent commit %s"
@@ -8462,10 +8562,6 @@ msgstr "\"%s\" başvurusu güncellenemedi: %s"
 #, c-format
 msgid "failed to commit ref transaction: %s"
 msgstr "başvuru işlemi işlenemedi: %s"
-
-#, c-format
-msgid "unable to parse parent of %s"
-msgstr "%s ögesinin üst ögesi ayrıştırılamıyor"
 
 #, c-format
 msgid ""
@@ -8573,6 +8669,91 @@ msgstr "komut, bir işlememsi bekler"
 msgid "cannot split up merge commit"
 msgstr "birleştirme işlemesi bölünemez"
 
+#, c-format
+msgid "ignoring %s (%s): message body is empty"
+msgstr "%s (%s) yok sayılıyor: ileti gövdesi boş"
+
+#, c-format
+msgid ""
+"squashing %s (%s) would overwrite 'squash!' message, please combine them "
+"using '--edit'"
+msgstr ""
+"%s (%s) tıkıştırması, \"squash!\" iletisinin üzerine yazar; lütfen onları "
+"\"--edit\" kullanarak kombine edin"
+
+#, c-format
+msgid "cannot squash %s (%s) that does not target base commit without '--edit'"
+msgstr ""
+"\"--edit\" olmadan taban işlemeyi hedef almayan %s (%s) tıkıştırılamıyor"
+
+#, c-format
+msgid ""
+"squashing %s (%s) would discard its message, please combine them using '--"
+"edit'"
+msgstr ""
+"%s (%s) tıkıştırması, kendi iletisini atacaktır; lütfen onları \"--edit\" "
+"kullanarak kombine edin"
+
+#, c-format
+msgid "cannot squash %s (%s): its target is not being squashed"
+msgstr "%s (%s) tıkıştırılamıyor: onun hedefi tıkıştırılmıyor"
+
+msgid "ignoring rev-list options that would change how the range is walked"
+msgstr ""
+"erimin nasıl yürüneceğini değiştiren rev-list seçenekleri yok sayılıyor"
+
+msgid "not a '<base>..<tip>' revision range"
+msgstr "bir \"<taban>..<uç>\" türü revizyon erimi değil"
+
+msgid "cannot squash down to root commit"
+msgstr "kök işlemeye kadar tıkıştırılamıyor"
+
+msgid "cannot parse commit"
+msgstr "işleme ayrıştırılamıyor"
+
+#, c-format
+msgid "parent %s of commit %s is outside the revision range"
+msgstr "%2$s işlemesinin %1$s işlemesi, revizyon eriminin dışında"
+
+msgid "the revision range is empty"
+msgstr "revizyon erimi boş"
+
+msgid "the revision range contains more than one tip commit"
+msgstr "revizyon erimi, birden çok uç işleme içeriyor"
+
+msgid "the revision range holds a single commit; nothing to squash"
+msgstr "revizyon eriminde tek bir işleme var, tıkıştırılacak bir şey yok"
+
+msgid "could not filter refs"
+msgstr "başvurular süzülemedi"
+
+#, c-format
+msgid ""
+"the following branches cannot be rewritten as descendants of the squashed "
+"commit:%s"
+msgstr ""
+"aşağıdaki dallar, tıkıştırılan işlemelerin alt soyları olarak yeniden "
+"yazılamadı: %s"
+
+msgid ""
+"Use --update-refs=head to rewrite only the current branch and leave such "
+"branches untouched."
+msgstr ""
+"Yalnızca geçerli dalı yeniden yazmak ve bu tür dalları olduğu gibi bırakmak "
+"için --update-refs=head kullanın."
+
+msgid "could not prepare the squash message"
+msgstr "tıkıştırma iletisi hazırlanamadı"
+
+msgid "edit the commit message"
+msgstr "işleme iletisini düzenle"
+
+msgid "command expects a revision range"
+msgstr "komut, bir revizyon erimi bekler"
+
+msgid "failed writing squashed commit"
+msgstr "tıkıştırılan işleme yazılamadı"
+
 msgid "cannot resolve HEAD commit"
 msgstr "HEAD işlemesi çözülemiyor"
 
@@ -8650,7 +8831,7 @@ msgstr "en çok <n> kancaya kadar çalıştır (CPU sayısı için -1)"
 
 #, c-format
 msgid "invalid value for -j: %d (use -1 for CPU count or a positive integer)"
-msgstr "-j için geçersiz değer: %d (CPU sayısı için -1 veya pozitif tamsayı)"
+msgstr "-j için geçersiz değer: %d (CPU sayısı için -1 veya pozitif tam sayı)"
 
 #, c-format
 msgid "object type mismatch at %s"
@@ -8901,15 +9082,15 @@ msgstr "paket nesnelerinde fsck hatası"
 msgid ""
 "git init [-q | --quiet] [--bare] [--template=<template-directory>]\n"
 "         [--separate-git-dir <git-dir>] [--object-format=<format>]\n"
-"         [--ref-format=<format>]\n"
+"         [--ref-storage-format=<format>] [--object-storage-format=<format>]\n"
 "         [-b <branch-name> | --initial-branch=<branch-name>]\n"
 "         [--shared[=<permissions>]] [<directory>]"
 msgstr ""
 "git init [-q | --quiet] [--bare] [--template=<şablon-dizini>]\n"
 "         [--separate-git-dir <git-dizini>] [--object-format=<biçim>]\n"
-"         [--ref-format=<biçim>]\n"
+"         [--ref-storage-format=<biçim>] [--object-storage-format=<biçim>]\n"
 "         [-b <dal-adı> | --initial-branch=<dal-adı>]\n"
-"         [--shared[=<izin>]] [<dizin>]"
+"         [--shared[=<izinler>]] [<dizin>]"
 
 msgid "permissions"
 msgstr "izinler"
@@ -8949,6 +9130,22 @@ msgstr "'%s' çalışma ağacı erişilemiyor"
 msgid "--separate-git-dir incompatible with bare repository"
 msgstr "--separate-git-dir, çıplak depo ile uyumsuz"
 
+#, c-format
+msgid "Reinitialized existing shared Git repository in %s%s\n"
+msgstr "%s%s içindeki var olan paylaşılan Git deposu yeniden ilklendirildi\n"
+
+#, c-format
+msgid "Reinitialized existing Git repository in %s%s\n"
+msgstr "%s%s içindeki var olan Git deposu yeniden ilklendirildi\n"
+
+#, c-format
+msgid "Initialized empty shared Git repository in %s%s\n"
+msgstr "%s%s içinde paylaşılan boş Git deposu ilklendirildi\n"
+
+#, c-format
+msgid "Initialized empty Git repository in %s%s\n"
+msgstr "%s%s içinde boş Git deposu ilklendirildi\n"
+
 msgid ""
 "git interpret-trailers [--in-place] [--trim-empty]\n"
 "                       [(--trailer (<key>|<key-alias>)[(=|:)<value>])...]\n"
@@ -8977,28 +9174,28 @@ msgid "edit files in place"
 msgstr "dosyaları yerinde düzenle"
 
 msgid "trim empty trailers"
-msgstr "boş artbilgileri kırp"
+msgstr "boş art bilgileri kırp"
 
 msgid "placement"
 msgstr "yerleştirme"
 
 msgid "where to place the new trailer"
-msgstr "yeni artbilgiler nereye yerleştirilecek"
+msgstr "yeni art bilgiler nereye yerleştirilecek"
 
 msgid "action if trailer already exists"
-msgstr "artbilgi halihazırda varsa yapılacak eylem"
+msgstr "art bilgi halihazırda varsa yapılacak eylem"
 
 msgid "action if trailer is missing"
-msgstr "artbilgi eksikse yapılacak eylem"
+msgstr "art bilgi eksikse yapılacak eylem"
 
 msgid "output only the trailers"
-msgstr "yalnızca artbilgileri çıktı ver"
+msgstr "yalnızca art bilgileri çıktı ver"
 
 msgid "do not apply trailer.<key-alias> configuration variables"
 msgstr "trailer.<anahtar-arması> yapılandırma değişkenlerini uygulama"
 
 msgid "reformat multiline trailer values as single-line values"
-msgstr "çok satırlı artbilgileri tek satırlı değerler olarak biçimlendir"
+msgstr "çok satırlı art bilgileri tek satırlı değerler olarak biçimlendir"
 
 msgid "alias for --only-trailers --only-input --unfold"
 msgstr "--only-trailers --only-input --unfold için arma"
@@ -9007,7 +9204,7 @@ msgid "do not treat \"---\" as the end of input"
 msgstr "\"---\" dizgisine satır sonu olarak davranma"
 
 msgid "trailer(s) to add"
-msgstr "eklenecek artbilgi(ler)"
+msgstr "eklenecek art bilgi(ler)"
 
 msgid "--trailer with --only-input does not make sense"
 msgstr "--trailer ile --only-input bir anlam ifade etmiyor"
@@ -9153,7 +9350,7 @@ msgstr "cover-letter dosyası oluşturulamadı"
 
 #, c-format
 msgid "'%s' is not a valid format string"
-msgstr "\"%s\" geçerli bir biçim dizisi değil"
+msgstr "\"%s\" geçerli bir biçim dizgesi değil"
 
 #, c-format
 msgid "insane in-reply-to: %s"
@@ -9181,7 +9378,7 @@ msgid ""
 "please use git branch --set-upstream-to to track a remote branch.\n"
 "Or you could specify base commit by --base=<base-commit-id> manually"
 msgstr ""
-"Üstkaynak alınamadı; taban işlemesinin kaydını kendiliğinden yazmak\n"
+"Üst kaynak alınamadı; taban işlemesinin kaydını kendiliğinden yazmak\n"
 "istiyorsanız lütfen git branch --set-upstream-to kullanarak bir uzak dalı\n"
 "izleyin. Bunun dışında taban işlemesini kendiniz --base=<taban-işlemesi-no>\n"
 "kullanarak el ile belirtebilirsiniz"
@@ -9227,10 +9424,10 @@ msgid "use simple number sequence for output file names"
 msgstr "çıktı dosya adları için yalın sayı dizisi oluştur"
 
 msgid "sfx"
-msgstr "sonek"
+msgstr "son ek"
 
 msgid "use <sfx> instead of '.patch'"
-msgstr "\".patch\" yerine <sonek> kullan"
+msgstr "\".patch\" yerine <son-ek> kullan"
 
 msgid "start numbering patches at <n> instead of 1"
 msgstr "yamaları 1 yerine <n>'de numaralandırmaya başla"
@@ -9248,7 +9445,7 @@ msgid "rfc"
 msgstr "rfc"
 
 msgid "add <rfc> (default 'RFC') before 'PATCH'"
-msgstr "'PATCH' öncesi <rfc> ekle (öntanımlı 'RFC')"
+msgstr "\"PATCH\" öncesi <rfc> ekle (varsayılan \"RFC\")"
 
 msgid "cover-from-description-mode"
 msgstr "açıklama kipinden kapak sayfası kipi"
@@ -9260,7 +9457,7 @@ msgid "use branch description from file"
 msgstr "dal açıklamasını dosyadan oku"
 
 msgid "use [<prefix>] instead of [PATCH]"
-msgstr "[PATCH] yerine [<önek>] kullan"
+msgstr "[PATCH] yerine [<ön-ek>] kullan"
 
 msgid "store resulting files in <dir>"
 msgstr "ortaya çıkan dosyaları <dizin>'de depola"
@@ -9275,28 +9472,28 @@ msgid "output all-zero hash in From header"
 msgstr "From başlığında tümü sıfırdan oluşan sağlama çıktısı ver"
 
 msgid "don't include a patch matching a commit upstream"
-msgstr "üstkaynaktaki bir işleme ile eşleşen bir yamayı içerme"
+msgstr "üst kaynaktaki bir işleme ile eşleşen bir yamayı içerme"
 
 msgid "show patch format instead of default (patch + stat)"
-msgstr "öntanımlı yerine yama biçimini göster (patch + stat)"
+msgstr "varsayılan yerine yama biçimini göster (patch + stat)"
 
 msgid "Messaging"
 msgstr "İletileşme"
 
 msgid "header"
-msgstr "üstbilgi"
+msgstr "üst bilgi"
 
 msgid "add email header"
-msgstr "e-posta üstbilgisi ekle"
+msgstr "e-posta üst bilgisi ekle"
 
 msgid "email"
 msgstr "e-posta"
 
 msgid "add To: header"
-msgstr "To: üstbilgisi ekle"
+msgstr "To: üst bilgisi ekle"
 
 msgid "add Cc: header"
-msgstr "Cc: üstbilgisi ekle"
+msgstr "Cc: üst bilgisi ekle"
 
 msgid "ident"
 msgstr "tanımlayıcı"
@@ -9351,11 +9548,17 @@ msgid "show changes against <refspec> in cover letter or single patch"
 msgstr ""
 "<bşvr-blrtç> karşısındaki değişiklikleri ön yazıda veya tek bir yamada göster"
 
+msgid "note"
+msgstr "not"
+
+msgid "override notes behavior for the range diff"
+msgstr "erim diff'i için notlar davranışını geçersiz kıl"
+
 msgid "percentage by which creation is weighted"
 msgstr "oluşumun tartıldığı yüzde"
 
 msgid "show in-body From: even if identical to the e-mail header"
-msgstr "e-posta üstbilgisinin aynısı dahi olsa gövde için From:'u göster"
+msgstr "e-posta üst bilgisinin aynısı dahi olsa gövde için From:'u göster"
 
 #, c-format
 msgid "invalid ident line: %s"
@@ -9408,12 +9611,13 @@ msgid "failed to create output files"
 msgstr "çıktı dosyaları oluşturulamadı"
 
 msgid "git cherry [-v] [<upstream> [<head> [<limit>]]]"
-msgstr "git cherry [-v] [<üstkaynak> [<dal-ucu> [<sınır>]]]"
+msgstr "git cherry [-v] [<üst-kaynak> [<dal-ucu> [<sınır>]]]"
 
 #, c-format
 msgid ""
 "Could not find a tracked remote branch, please specify <upstream> manually.\n"
-msgstr "İzlenen bir uzak dal bulunamadı, lütfen el ile <üstkaynak> belirtin.\n"
+msgstr ""
+"İzlenen bir uzak dal bulunamadı, lütfen el ile <üst-kaynak> belirtin.\n"
 
 #, c-format
 msgid "could not get object info about '%s'"
@@ -9435,7 +9639,7 @@ msgid "use lowercase letters for 'fsmonitor clean' files"
 msgstr "'fsmonitor clean' dosyalarını küçük harflerle göster"
 
 msgid "show cached files in the output (default)"
-msgstr "önbelleğe alınan dosyaları çıktıda göster (öntanımlı)"
+msgstr "ön belleğe alınan dosyaları çıktıda göster (varsayılan)"
 
 msgid "show deleted files in the output"
 msgstr "silinen dosyaları çıktıda göster"
@@ -9485,8 +9689,8 @@ msgstr "standart git hariç tutmalarını ekle"
 msgid "make the output relative to the project top directory"
 msgstr "çıktıyı en üst proje dizinine göreceli olarak yap"
 
-msgid "if any <file> is not in the index, treat this as an error"
-msgstr "eğer bir <dosya> indekste değilse bunu bir hata olarak gör"
+msgid "report an error if any <file> matches no selected path"
+msgstr "bir <dosya> seçili bir yolla eşleşmezse hata bildir"
 
 msgid "tree-ish"
 msgstr "ağacımsı"
@@ -9513,18 +9717,19 @@ msgstr ""
 msgid ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<key>]\n"
-"              [--symref] [<repository> [<patterns>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<repository> [<patterns>...]]"
 msgstr ""
-"git ls-remote [--branches] [--tags] [--refs] [--upload-"
-"pack=<yürütülebilir>]\n"
+"git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<yürütülen>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<anahtar>]\n"
-"              [--symref] [<depo> [<dizgiler>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<depo> [<dizgiler>...]]"
 
 msgid "do not print remote URL"
 msgstr "uzak konum URL'sini yazdırma"
 
 msgid "exec"
-msgstr "çalıştır"
+msgstr "yürütülen"
 
 msgid "path of git-upload-pack on the remote host"
 msgstr "uzak konum makinesindeki git-upload-pack yolu"
@@ -9549,6 +9754,9 @@ msgstr "eşleşen başvuru bulunamazsa 2 numaralı çıkış koduyla çık"
 
 msgid "show underlying ref in addition to the object pointed by it"
 msgstr "işaret ettiği nesneye ek olarak altında yatan başvuruyu göster"
+
+msgid "show the object format used by the remote repository"
+msgstr "uzak depo tarafından kullanılan nesne biçimini göster"
 
 msgid "git ls-tree [<options>] <tree-ish> [<path>...]"
 msgstr "git ls-tree [<seçenekler>] <ağacımsı> [<yol>...]"
@@ -9615,7 +9823,7 @@ msgid "action when quoted CR is found"
 msgstr "alıntılanmış CR bulunduğu zaman yapılacak eylem"
 
 msgid "use headers in message's body"
-msgstr "ileti gövdesinde üstbilgi kullan"
+msgstr "ileti gövdesinde üst bilgi kullan"
 
 msgid "reading patches from stdin/tty..."
 msgstr "yamalar stdin/tty'den okunuyor..."
@@ -9816,13 +10024,13 @@ msgid "create a single commit instead of doing a merge"
 msgstr "birleştirme yerine tek bir işleme oluştur"
 
 msgid "perform a commit if the merge succeeds (default)"
-msgstr "birleştirme başarılı olursa bir işleme gerçekleştir (öntanımlı)"
+msgstr "birleştirme başarılı olursa bir işleme gerçekleştir (varsayılan)"
 
 msgid "edit message before committing"
 msgstr "göndermeden önce iletiyi düzenle"
 
 msgid "allow fast-forward (default)"
-msgstr "ileri sarıma izin ver (öntanımlı)"
+msgstr "ileri sarıma izin ver (varsayılan)"
 
 msgid "abort if fast-forward is not possible"
 msgstr "ileri sarım olanaklı değilse iptal et"
@@ -9884,7 +10092,7 @@ msgstr "'%s' bir işlemeye işaret etmiyor"
 
 #, c-format
 msgid "Bad branch.%s.mergeoptions string: %s"
-msgstr "Hatalı branch.%s.mergeoptions dizisi: %s"
+msgstr "Hatalı branch.%s.mergeoptions dizgesi: %s"
 
 msgid "Unable to write index."
 msgstr "İndeks yazılamıyor."
@@ -9910,7 +10118,7 @@ msgid ""
 "\n"
 msgstr ""
 "Bu birleştirmenin neden gerekli olduğunu açıklamak için bir işleme iletisi\n"
-"girin, özellikle güncellenmiş bir üstkaynağı kişisel dala birleştiriyorsa.\n"
+"girin, özellikle güncellenmiş bir üst kaynağı kişisel dala birleştiriyorsa.\n"
 "\n"
 
 msgid "An empty message aborts the commit.\n"
@@ -9942,7 +10150,7 @@ msgid "No remote for the current branch."
 msgstr "Geçerli dal için uzak konum yok."
 
 msgid "No default upstream defined for the current branch."
-msgstr "Geçerli dal için öntanımlı üstkaynak tanımlanmamış."
+msgstr "Geçerli dal için varsayılan üst kaynak tanımlanmamış."
 
 #, c-format
 msgid "No remote-tracking branch for %s from %s"
@@ -10191,7 +10399,7 @@ msgstr "git mv [-v] [-f] [-n] [-k] <kaynak>... <hedef-dizin>"
 
 #, c-format
 msgid "Directory %s is in index and no submodule?"
-msgstr "%s dizini indekste ve altmodül değil mi?"
+msgstr "%s dizini indekste ve alt modül değil mi?"
 
 msgid "Please stage your changes to .gitmodules or stash them to proceed"
 msgstr ""
@@ -10306,7 +10514,7 @@ msgid "annotate text from stdin"
 msgstr "metne stdin'den açıklama ekle"
 
 msgid "allow to print `undefined` names (default)"
-msgstr "'tanımlanmayan' adların yazdırılmasına izin ver (öntanımlı)"
+msgstr "\"undefined\" adların yazdırılmasına izin ver (varsayılan)"
 
 msgid "dereference tags in the input (internal use)"
 msgstr "girdide etiketlerin başvurularını kaldır (iç kullanım)"
@@ -10485,7 +10693,7 @@ msgid "no note found for object %s."
 msgstr "%s nesnesi için not bulunamadı."
 
 msgid "note contents as a string"
-msgstr "not içeriği dizi olarak"
+msgstr "not içeriği dizge olarak"
 
 msgid "note contents in a file"
 msgstr "not içeriği bir dosyada"
@@ -10566,7 +10774,7 @@ msgid "failed to delete ref NOTES_MERGE_REF"
 msgstr "NOTES_MERGE_REF başvurusu silinemedi"
 
 msgid "failed to remove 'git notes merge' worktree"
-msgstr "'git remove merge' çalışma ağacı kaldırılamadı"
+msgstr "\"git notes merge\" çalışma ağacı kaldırılamadı"
 
 msgid "failed to read ref NOTES_MERGE_PARTIAL"
 msgstr "NOTES_MERGE_PARTIAL başvurusu okunamadı"
@@ -10700,7 +10908,7 @@ msgstr "şu anda --write-bitmap-index, --name-hash-version=1 gerektiriyor"
 
 #, c-format
 msgid "write_reuse_object: unable to parse object header of %s"
-msgstr "write_reuse_object: %s nesne üstbilgisi ayrıştırılamıyor"
+msgstr "write_reuse_object: %s nesne üst bilgisi ayrıştırılamıyor"
 
 #, c-format
 msgid ""
@@ -10773,7 +10981,7 @@ msgstr "%s boyutu alınamıyor"
 
 #, c-format
 msgid "unable to parse object header of %s"
-msgstr "%s nesne üstbilgisi ayrıştırılamıyor"
+msgstr "%s nesne üst bilgisi ayrıştırılamıyor"
 
 #, c-format
 msgid "object %s cannot be read"
@@ -11155,7 +11363,8 @@ msgid ""
 "for your current branch, you must specify a branch on the command line."
 msgstr ""
 "'%s' uzak konumundan çekme yapmak istediniz; ancak bir dal belirtmediniz.\n"
-"Bu, geçerli dalınız için öntanımlı yapılandırılmış uzak konum olmadığından,\n"
+"Bu, geçerli dalınız için varsayılan yapılandırılmış uzak konum "
+"olmadığından,\n"
 "komut satırında bir dal belirtmeniz gerekir."
 
 msgid "You are not currently on a branch."
@@ -11228,12 +11437,12 @@ msgstr ""
 "\tgit config pull.ff only       # yalnızca ileri sar\n"
 "\n"
 "Tüm depolar için global bir tercih ayarlamak için \"git config\"i\n"
-"\"git config --global\" ile değiştirebilirsiniz. Öntanımlı\n"
+"\"git config --global\" ile değiştirebilirsiniz. Varsayılan\n"
 "yapılandırmayı yürütme sırasında --rebase, --no-rebase veya\n"
 "--ff-only ile bir kerelik geçersiz kılabilirsiniz.\n"
 
 msgid "control for recursive fetching of submodules"
-msgstr "altmodüllerin özyineli getirilmesi için denetleme"
+msgstr "alt modüllerin özyineli getirilmesi için denetleme"
 
 msgid "Options related to merging"
 msgstr "Birleştirme ile ilgili seçenekler"
@@ -11257,7 +11466,7 @@ msgid "force overwrite of local branch"
 msgstr "zorla yerel dalın üzerine yaz"
 
 msgid "number of submodules pulled in parallel"
-msgstr "paralelde çekilen altmodüllerin sayısı"
+msgstr "paralelde çekilen alt modüllerin sayısı"
 
 msgid "use IPv4 addresses only"
 msgstr "yalnızca IPv4 adresleri kullan"
@@ -11314,7 +11523,7 @@ msgstr "Iraksak dalların nasıl uzlaştırılacağının belirtilmesi gerekiyor
 
 msgid "cannot rebase with locally recorded submodule modifications"
 msgstr ""
-"yerelde kaydı yazılmış altmodül değişiklikleriyle yeniden temellendirme "
+"yerelde kaydı yazılmış alt modül değişiklikleriyle yeniden temellendirme "
 "yapılamaz"
 
 msgid "git push [<options>] [<repository> [<refspec>...]]"
@@ -11357,8 +11566,8 @@ msgid ""
 "    git push %s HEAD\n"
 "%s%s"
 msgstr ""
-"Geçerli dalınızın üstkaynak dalı, geçerli dalınızın adıyla\n"
-"eşleşmiyor. Uzak konumdaki üstkaynağa itmek için şunu kullanın:\n"
+"Geçerli dalınızın üst kaynak dalı, geçerli dalınızın adıyla\n"
+"eşleşmiyor. Uzak konumdaki üst kaynağa itmek için şunu kullanın:\n"
 "\n"
 "    git push %s HEAD:%s\n"
 "\n"
@@ -11387,8 +11596,8 @@ msgid ""
 "upstream, see 'push.autoSetupRemote' in 'git help config'.\n"
 msgstr ""
 "\n"
-"Bunun, izleyen bir üstkaynağı olmayan dallarda kendiliğinden\n"
-"olması için, 'git help config' içinde 'push.autoSetupRemote'a bakın.\n"
+"Bunun, izleyen bir üst kaynağı olmayan dallarda kendiliğinden\n"
+"olması için \"git help config\" içinde \"push.autoSetupRemote\"a bakın.\n"
 
 #, c-format
 msgid ""
@@ -11398,8 +11607,8 @@ msgid ""
 "    git push --set-upstream %s %s\n"
 "%s"
 msgstr ""
-"Geçerli %s dalının bir üstkaynak dalı yok.\n"
-"Geçerli dalı itmek ve uzak konumu üstkaynak olarak ayarlamak\n"
+"Geçerli %s dalının bir üst kaynak dalı yok.\n"
+"Geçerli dalı itmek ve uzak konumu üst kaynak olarak ayarlamak\n"
 "için şunu kullanın:\n"
 "\n"
 "    git push --set-upstream %s %s\n"
@@ -11407,7 +11616,7 @@ msgstr ""
 
 #, c-format
 msgid "The current branch %s has multiple upstream branches, refusing to push."
-msgstr "Geçerli %s dalının birden çok üstkaynağı var, itme reddediliyor."
+msgstr "Geçerli %s dalının birden çok üst kaynağı var, itme reddediliyor."
 
 msgid ""
 "You didn't specify any refspecs to push, and push.default is \"nothing\"."
@@ -11420,9 +11629,9 @@ msgid ""
 "your current branch '%s', without telling me what to push\n"
 "to update which remote branch."
 msgstr ""
-"'%s' uzak konumuna hangi uzak dalı güncellemek için neyin\n"
-"itileceğini belirtmeden itiyorsunuz; ancak o geçerli '%s'\n"
-"dalınızın üstkaynağı değil."
+"\"%s\" uzak konumuna hangi uzak dalı güncellemek için neyin\n"
+"itileceğini belirtmeden itiyorsunuz; ancak o geçerli \"%s\"\n"
+"dalınızın üst kaynağı değil."
 
 msgid ""
 "Updates were rejected because the tip of your current branch is behind\n"
@@ -11498,7 +11707,7 @@ msgid ""
 "recursing into submodule with push.recurseSubmodules=only; using on-demand "
 "instead"
 msgstr ""
-"altmodül içine push.recurseSubmodules=only ile özyineleniyor; yerine talep "
+"alt modül içine push.recurseSubmodules=only ile özyineleniyor; yerine talep "
 "başına kullanılıyor"
 
 #, c-format
@@ -11545,7 +11754,7 @@ msgid "require remote updates to be integrated locally"
 msgstr "uzak güncellemelerin yerele tümleştirilmesini gerektir"
 
 msgid "control recursive pushing of submodules"
-msgstr "altmodüllerin özyineli itilmesini denetle"
+msgstr "alt modüllerin özyineli itilmesini denetle"
 
 msgid "use thin pack"
 msgstr "ince paket kullan"
@@ -11554,7 +11763,7 @@ msgid "receive pack program"
 msgstr "paket programını al"
 
 msgid "set upstream for git pull/status"
-msgstr "git pull/status için üstkaynak ayarla"
+msgstr "git pull/status için üst kaynak ayarla"
 
 msgid "prune locally removed refs"
 msgstr "yerelde kaldırılan başvuruları buda"
@@ -11650,7 +11859,7 @@ msgid "size"
 msgstr "büyüklük"
 
 msgid "maximum memory for cost matrix (default 4G)"
-msgstr "maliyet matrisi için en büyük bellek (öntanımlı 4 G)"
+msgstr "maliyet matrisi için en büyük bellek (varsayılan 4 G)"
 
 msgid "only emit output related to the first range"
 msgstr "yalnızca ilk erimle ilişkili çıktıyı yay"
@@ -11679,7 +11888,7 @@ msgid ""
 "              [-u | -i]] [--index-output=<file>] [--no-sparse-checkout]\n"
 "              (--empty | <tree-ish1> [<tree-ish2> [<tree-ish3>]])"
 msgstr ""
-"git read-tree [(-m [--trivial] [--aggressive] | --reset | --prefix=<önek>)\n"
+"git read-tree [(-m [--trivial] [--aggressive] | --reset | --prefix=<ön-ek>)\n"
 "              [-u | -i]] [--index-output=<dosya>] [--no-sparse-checkout]\n"
 "              (--empty | <ağacımsı1> [<ağacımsı2> [<ağacımsı3>]])"
 
@@ -11705,10 +11914,10 @@ msgid "same as -m, but discard unmerged entries"
 msgstr "-m ile aynı; ancak birleştirilmeyen girdileri atar"
 
 msgid "<subdirectory>/"
-msgstr "<altdizin>/"
+msgstr "<alt-dizin>/"
 
 msgid "read the tree into the index under <subdirectory>/"
-msgstr "ağacı indekse <altdizin>/ altında oku"
+msgstr "ağacı indekse <alt-dizin>/ altında oku"
 
 msgid "update working tree with merge result"
 msgstr "birleştirme sonucuyla çalışma ağacını güncelleştir"
@@ -11742,7 +11951,7 @@ msgid ""
 "[<upstream> [<branch>]]"
 msgstr ""
 "git rebase [-i] [options] [--exec <komut>] [--onto <yeni-temel> | --keep-"
-"base] [<üstkaynak> [<dal>]]"
+"base] [<üst-kaynak> [<dal>]]"
 
 msgid ""
 "git rebase [-i] [options] [--exec <cmd>] [--onto <newbase>] --root [<branch>]"
@@ -11831,7 +12040,7 @@ msgid ""
 "working in a future version of Git. Use --rebase-merges without an argument "
 "instead, which does the same thing."
 msgstr ""
-"bir boş dizi argümanıyla --rebase-merges yapmak artık kullanılmıyor ve "
+"Bir boş dizge argümanıyla --rebase-merges yapmak artık kullanılmıyor ve "
 "Git'in ileriki bir sürümünde tümüyle kaldırılacak. Bunun yerine, aynı şeyi "
 "yapan argümansız bir --rebase-merges kullanın."
 
@@ -11870,10 +12079,11 @@ msgid "empty exec command"
 msgstr "boş 'exec' komutu"
 
 msgid "rebase onto given branch instead of upstream"
-msgstr "üstkaynak yerine verilen dalın üzerine yeniden temellendir"
+msgstr "üst kaynak yerine verilen dalın üzerine yeniden temellendir"
 
 msgid "use the merge-base of upstream and branch as the current base"
-msgstr "üstkaynağın birleştirme temelini ve dalını geçerli temel olarak kullan"
+msgstr ""
+"üst kaynağın birleştirme temelini ve dalını geçerli temel olarak kullan"
 
 msgid "allow pre-rebase hook to run"
 msgstr "pre-rebase kancasının çalışmasına izin ver"
@@ -11882,13 +12092,13 @@ msgid "be quiet. implies --no-stat"
 msgstr "sessiz ol (--no-stat ima eder)"
 
 msgid "display a diffstat of what changed upstream"
-msgstr "üstkaynakta nelerin değiştiğini gösteren bir diffstat görüntüle"
+msgstr "üst kaynakta nelerin değiştiğini gösteren bir diffstat görüntüle"
 
 msgid "do not show diffstat of what changed upstream"
-msgstr "üstkaynakta nelerin değiştiğini gösteren diffstat gösterme"
+msgstr "üst kaynakta nelerin değiştiğini gösteren diffstat gösterme"
 
 msgid "add a Signed-off-by trailer to each commit"
-msgstr "her işlemeye bir Signed-off-by artbilgisi ekle"
+msgstr "her işlemeye bir Signed-off-by art bilgisi ekle"
 
 msgid "make committer date match author date"
 msgstr "işleyici tarihi ile yazar tarihini aynı yap"
@@ -11963,7 +12173,7 @@ msgid "try to rebase merges instead of skipping them"
 msgstr "birleştirmeleri atlamak yerine onları yeniden temellendirmeyi dene"
 
 msgid "use 'merge-base --fork-point' to refine upstream"
-msgstr "üstkaynağı arılaştırmak için 'merge-base --fork-point' kullan"
+msgstr "üst kaynağı arılaştırmak için \"merge-base --fork-point\" kullan"
 
 msgid "use the given merge strategy"
 msgstr "verilen birleştirme stratejisini kullan"
@@ -11981,7 +12191,7 @@ msgid "automatically re-schedule any `exec` that fails"
 msgstr "başarısız olan her 'exec'i kendiliğinden yeniden zamanla"
 
 msgid "apply all changes, even those already present upstream"
-msgstr "tüm değişiklikleri uygula, halihazırda üstkaynakta olanları bile"
+msgstr "tüm değişiklikleri uygula, halihazırda üst kaynakta olanları bile"
 
 msgid "It looks like 'git am' is in progress. Cannot rebase."
 msgstr "Görünüşe göre 'git am' sürmekte. Yeniden temellendirilemiyor."
@@ -12076,7 +12286,7 @@ msgstr "--reschedule-failed-exec, --exec veya --interactive gerektiriyor"
 
 #, c-format
 msgid "invalid upstream '%s'"
-msgstr "geçersiz üstkaynak '%s'"
+msgstr "geçersiz üst kaynak '%s'"
 
 msgid "Could not create new root commit"
 msgstr "Yeni kök işleme oluşturulamadı"
@@ -12160,7 +12370,7 @@ msgid ""
 "To squelch this message and still keep the default behaviour, set\n"
 "'receive.denyCurrentBranch' configuration variable to 'refuse'."
 msgstr ""
-"Öntanımlı olarak, çıplak olmayan bir depodaki geçerli dalı\n"
+"Varsayılan olarak, çıplak olmayan bir depodaki geçerli dalı\n"
 "güncelleme reddedilir; çünkü bu indeksi ve çalışma ağacını\n"
 "ittiğinizle tutarsız duruma getirir ve çalışma ağacını HEAD\n"
 "ile eşleştirmek için 'git reset --hard' gerektirir.\n"
@@ -12168,7 +12378,7 @@ msgstr ""
 "'receive.denyCurrentBranch' yapılandırma değişkenini 'ignore'\n"
 "veya 'warn' olarak ayarlayabilirsiniz; ancak bu onun çalışma\n"
 "ağacını ittiğinizle eşleştirecek bir yol bulmadığınız sürece\n"
-"önerilmez. Bu iletiyi susturup öntanımlı davranışı tutmak için\n"
+"önerilmez. Bu iletiyi susturup varsayılan davranışı tutmak için\n"
 "'receive.denyCurrentBranch' yapılandırma değişkenini 'refuse'\n"
 "olarak ayarlayın."
 
@@ -12182,7 +12392,7 @@ msgid ""
 "\n"
 "To squelch this message, you can set it to 'refuse'."
 msgstr ""
-"Öntanımlı olarak, geçerli dalı silme reddedilir; çünkü bir\n"
+"Varsayılan olarak, geçerli dalı silme reddedilir; çünkü bir\n"
 "sonraki 'git clone' hiçbir dosyanın çıkış yapılamamasına\n"
 "neden olup karmaşa doğurur.\n"
 "\n"
@@ -12332,8 +12542,10 @@ msgstr "başvuru günlüğü güncellemesi kuyruklanamadı: %s"
 msgid "cannot commit reflog update: %s"
 msgstr "başvuru günlüğü güncellemesi işlenemiyor: %s"
 
-msgid "git refs migrate --ref-format=<format> [--no-reflog] [--dry-run]"
-msgstr "git refs migrate --ref-format=<biçim> [--no-reflog] [--dry-run]"
+msgid ""
+"git refs migrate --ref-storage-format=<format> [--no-reflog] [--dry-run]"
+msgstr ""
+"git refs migrate --ref-storage-format=<biçim> [--no-reflog] [--dry-run]"
 
 msgid "git refs verify [--strict] [--verbose]"
 msgstr "git refs verify [--strict] [--verbose]"
@@ -12365,8 +12577,8 @@ msgstr ""
 msgid "git refs rename [--message=<reason>] <old-ref> <new-ref>"
 msgstr "git refs rename [--message=<gerekçe>] <eski-başvuru> <yeni-başvuru>"
 
-msgid "specify the reference format to convert to"
-msgstr "dönüştürülecek başvuru biçimini belirt"
+msgid "specify the reference storage format to convert to"
+msgstr "dönüştürülecek başvuru depolama biçimini belirt"
 
 msgid "perform a non-destructive dry-run"
 msgstr "yıkıcı olmayan bir deneme gerçekleştir"
@@ -12374,8 +12586,8 @@ msgstr "yıkıcı olmayan bir deneme gerçekleştir"
 msgid "drop reflogs entirely during the migration"
 msgstr "göç sırasında başvuru günlüklerini tümüyle bırak"
 
-msgid "missing --ref-format=<format>"
-msgstr "--ref-format=<biçim> eksik"
+msgid "missing --ref-storage-format=<format>"
+msgstr "--ref-storage-format=<biçim> eksik"
 
 #, c-format
 msgid "repository already uses '%s' format"
@@ -12449,12 +12661,48 @@ msgstr "başvuru yok: \"%s\""
 msgid "reference already exists: '%s'"
 msgstr "başvuru halihazırda var: \"%s\""
 
+msgid "Reference database"
+msgstr "Başvuru veri tabanı"
+
+msgid "migrate the reference database to a different format"
+msgstr "başvuru veri tabanını farklı bir biçime geçir"
+
+msgid "verify the consistency of the reference database"
+msgstr "başvuru veri tabanının tutarlılığını doğrula"
+
+msgid "optimize the reference database"
+msgstr "başvuru veri tabanını eniyile"
+
+msgid "Reading references"
+msgstr "Başvuruları okumak"
+
+msgid "list references"
+msgstr "başvuruları listele"
+
+msgid "check whether a reference exists"
+msgstr "başvurunun var olup olmadığını denetle"
+
+msgid "Writing references"
+msgstr "Başvuruları yazmak"
+
+msgid "create a new reference"
+msgstr "yeni başvuru oluştur"
+
+msgid "delete a reference"
+msgstr "başvuruyu sil"
+
+msgid "update an existing reference"
+msgstr "var olan başvuruyu güncelle"
+
+msgid "rename a reference"
+msgstr "başvuruyu yeniden adlandır"
+
 msgid ""
 "git remote add [-t <branch>] [-m <master>] [-f] [--tags | --no-tags] [--"
 "mirror=<fetch|push>] <name> <url>"
 msgstr ""
-"git remote add [-t <dal>] [-m <master>] [-f] [--tags | --no-tags] [--"
-"mirror=<getir|it>] <ad> <url>"
+"git remote add [-t <dal>] [-m <master>] [-f] [--tags | --no-tags]\n"
+"  [--mirror=<getir|it>] <ad> <url>"
 
 msgid "git remote rename [--[no-]progress] <old> <new>"
 msgstr "git remote rename [--[no-]progress] <eski> <yeni>"
@@ -12647,7 +12895,7 @@ msgid ""
 "\t%s\n"
 "\tPlease update the configuration manually if necessary."
 msgstr ""
-"Öntanımlı olmayan getirme başvuru belirteci güncellenmiyor.\n"
+"Varsayılan olmayan getirme başvuru belirteci güncellenmiyor.\n"
 "\t%s\n"
 "\tLütfen gerekirse yapılandırmayı el ile güncelleyin."
 
@@ -12798,42 +13046,43 @@ msgstr " (durum sorgulanmadı)"
 
 msgid "  Local branch configured for 'git pull':"
 msgid_plural "  Local branches configured for 'git pull':"
-msgstr[0] "  'git pull' için yapılandırılan yerel dal:"
-msgstr[1] "  'git pull' için yapılandırılan yerel dallar:"
+msgstr[0] "  \"git pull\" için yapılandırılan yerel dal:"
+msgstr[1] "  \"git pull\" için yapılandırılan yerel dallar:"
 
 msgid "  Local refs will be mirrored by 'git push'"
-msgstr "  Yerel başvurular 'git pull' tarafından yansılanacak"
+msgstr "  Yerel başvurular \"git push\" tarafından yansılanacak"
 
 #, c-format
 msgid "  Local ref configured for 'git push'%s:"
 msgid_plural "  Local refs configured for 'git push'%s:"
-msgstr[0] "  'git push'%s için yapılandırılan yerel başvuru:"
-msgstr[1] "  'git push'%s için yapılandırılan yerel başvurular:"
+msgstr[0] "  \"git push\"%s için yapılandırılan yerel başvuru:"
+msgstr[1] "  \"git push\"%s için yapılandırılan yerel başvurular:"
 
 #, c-format
 msgid "'%s/HEAD' is unchanged and points to '%s'\n"
-msgstr "'%s/HEAD' değiştirilmedi ve '%s' konumuna işaret ediyor\n"
+msgstr "\"%s/HEAD\" değiştirilmedi ve \"%s\" konumuna işaret ediyor\n"
 
 #, c-format
 msgid "'%s/HEAD' has changed from '%s' and now points to '%s'\n"
-msgstr "'%s/HEAD', '%s' konumundan '%s' konumuna değiştirildi\n"
+msgstr "\"%s/HEAD\", \"%s\" konumundan \"%s\" konumuna değiştirildi\n"
 
 #, c-format
 msgid "'%s/HEAD' is now created and points to '%s'\n"
-msgstr "'%s/HEAD' şimdi oluşturuldu ve '%s' konumuna işaret ediyor\n"
+msgstr "\"%s/HEAD\" şimdi oluşturuldu ve \"%s\" konumuna işaret ediyor\n"
 
 #, c-format
 msgid "'%s/HEAD' was detached at '%s' and now points to '%s'\n"
 msgstr ""
-"'%s/HEAD', '%s' konumunda ayrıldı ve artık '%s' konumuna işaret ediyor\n"
+"\"%s/HEAD\", \"%s\" konumunda ayrıldı ve artık \"%s\" konumuna işaret "
+"ediyor\n"
 
 #, c-format
 msgid ""
 "'%s/HEAD' used to point to '%s' (which is not a remote branch), but now "
 "points to '%s'\n"
 msgstr ""
-"'%s/HEAD', uzak dal olmayan '%s' konumuna işaret ediyordu; ancak şimdi '%s' "
-"konumuna işaret ediyor\n"
+"\"%s/HEAD\", uzak dal olmayan \"%s\" konumuna işaret ediyordu; ancak şimdi "
+"\"%s\" konumuna işaret ediyor\n"
 
 msgid "set refs/remotes/<name>/HEAD according to remote"
 msgstr "refs/remotes/<ad>/HEAD'i uzak konuma göre ayarla"
@@ -13027,7 +13276,7 @@ msgid "write a multi-pack index of the resulting packs"
 msgstr "ortaya çıkan paketlerin bir çoklu paket indeksini yaz"
 
 msgid "pack prefix to store a pack containing filtered out objects"
-msgstr "süzülen nesneler içeren paketi depolamak için paket öneki"
+msgstr "süzülen nesneler içeren paketi depolamak için paket ön eki"
 
 msgid "delete filtered out objects (requires --filter)"
 msgstr "süzülmüş nesneleri sil (--filter gerektirir)"
@@ -13413,6 +13662,9 @@ msgstr ""
 msgid "register clean resolutions in index"
 msgstr "indeksteki temiz çözümlerin kaydını yap"
 
+msgid "skip gc while another process holds the lock"
+msgstr "başka bir süreç kiliti tutarken gc'yi atla"
+
 msgid "'git rerere forget' without paths is deprecated"
 msgstr "yol olmadan 'git rerere forget' kullanım dışı"
 
@@ -13532,6 +13784,10 @@ msgid "Could not write new index file."
 msgstr "Yeni indeks dosyası yazılamadı."
 
 #, c-format
+msgid "unknown --connectivity-check mode '%s'"
+msgstr "bilinmeyen --connectivity-check kipi \"%s\""
+
+#, c-format
 msgid "unable to get disk usage of %s"
 msgstr "%s ögesinin disk kullanımı alınamıyor"
 
@@ -13552,6 +13808,9 @@ msgstr "rev-list not görüntülemesini desteklemiyor"
 msgid "marked counting and '%s' cannot be used together"
 msgstr "imli sayım ve '%s' birlikte kullanılamaz"
 
+msgid "connectivity check failed"
+msgstr "bağlantı denetimi yapılamadı"
+
 msgid "git rev-parse --parseopt [<options>] -- [<args>...]"
 msgstr "git rev-parse --parseopt [<seçenekler>] -- [<argümanlar>...]"
 
@@ -13568,7 +13827,7 @@ msgid "premature end of input"
 msgstr "zamansız girdi sonu"
 
 msgid "no usage string given before the `--' separator"
-msgstr "'--' ayırıcısı öncesinde bir kullanım dizisi verilmedi"
+msgstr "'--' ayırıcısı öncesinde bir kullanım dizgesi verilmedi"
 
 msgid "missing opt-spec before option flags"
 msgstr "seçenek bayraklarından önce eksik opt-spec"
@@ -13678,9 +13937,6 @@ msgstr "geçerli işlemeyi atla ve sürdür"
 
 msgid "don't automatically commit"
 msgstr "kendiliğinden gönderme"
-
-msgid "edit the commit message"
-msgstr "işleme iletisini düzenle"
 
 msgid "parent-number"
 msgstr "üst öge numarası"
@@ -13906,7 +14162,7 @@ msgid "synonym to more=-1"
 msgstr "more=-+ eşanlamlısı"
 
 msgid "suppress naming strings"
-msgstr "adlandırma dizilerini gizle"
+msgstr "adlandırma dizgelerini gizle"
 
 msgid "include the current branch"
 msgstr "geçerli dalı içer"
@@ -13978,7 +14234,7 @@ msgid "assuming SHA-1; use --object-format to override"
 msgstr "SHA-1 varsayılıyor; geçersiz kılmak için --object-format kullanın"
 
 msgid "unable to read header"
-msgstr "üstbilgi okunamıyor"
+msgstr "üst bilgi okunamıyor"
 
 msgid "unknown index version"
 msgstr "bilinmeyen indeks sürümü"
@@ -14115,7 +14371,7 @@ msgstr "'%s' yolu olağanlaştırılamadı"
 
 #, c-format
 msgid "unable to unquote C-style string '%s'"
-msgstr "C biçemli '%s' dizisinin tırnakları kaldırılamıyor"
+msgstr "C biçemli \"%s\" dizgesinin tırnakları kaldırılamıyor"
 
 msgid "unable to load existing sparse-checkout patterns"
 msgstr "var olan aralıklı çıkış dizgileri yüklenemiyor"
@@ -14321,15 +14577,11 @@ msgstr ""
 msgid "cannot apply a stash in the middle of a merge"
 msgstr "bir birleştirmenin ortasında zula uygulanamıyor"
 
-#, c-format
-msgid "could not generate diff %s^!."
-msgstr "diff oluşturulamadı: %s^!."
+msgid "index merge failed"
+msgstr "indeks birleştirilemedi"
 
 msgid "conflicts in index. Try without --index."
 msgstr "İndekste çakışmalar var. --index olmadan deneyin."
-
-msgid "could not save index tree"
-msgstr "indeks ağacı kaydedilemedi"
 
 #, c-format
 msgid "Merging %s with %s"
@@ -14348,7 +14600,7 @@ msgid "label"
 msgstr "etiket"
 
 msgid "label for the upstream side in conflict markers"
-msgstr "çakışma imleyicilerindeki üstkaynak tarafı etiketi"
+msgstr "çakışma imleyicilerindeki üst kaynak tarafı etiketi"
 
 msgid "label for the stashed side in conflict markers"
 msgstr "çakışma imleyicilerindeki zulanan taraf etiketi"
@@ -14429,11 +14681,11 @@ msgstr "--staged, --include-untracked veya --all hepsi bir anda kullanılamıyor
 msgid "Did you forget to 'git add'?"
 msgstr "'git add' yapmayı mı unuttunuz?"
 
-msgid "No local changes to save"
-msgstr "Kaydedilecek yerel değişiklik yok"
-
 msgid "Cannot initialize stash"
 msgstr "Zula ilklendirilemiyor"
+
+msgid "No local changes to save"
+msgstr "Kaydedilecek yerel değişiklik yok"
 
 msgid "Cannot save the current status"
 msgstr "Geçerli durum kaydedilemiyor"
@@ -14492,7 +14744,7 @@ msgstr "geçersiz veriyle %s kök işlemesi bulundu"
 
 #, c-format
 msgid "found stash commit %s without expected prefix"
-msgstr "beklenen öneksiz %s zula işlemesi bulundu"
+msgstr "beklenen ön eksiz %s zula işlemesi bulundu"
 
 #, c-format
 msgid "cannot parse parents of commit: %s"
@@ -14537,19 +14789,19 @@ msgid ""
 "could not look up configuration '%s'. Assuming this repository is its own "
 "authoritative upstream."
 msgstr ""
-"'%s' yapılandırması aranamadı. Bu deponun kendi yetkili üstkaynağı olduğu "
+"\"%s\" yapılandırması aranamadı. Bu deponun kendi yetkili üst kaynağı olduğu "
 "varsayılıyor."
 
 #, c-format
 msgid "could not get a repository handle for submodule '%s'"
-msgstr "'%s' altmodülü için depo tutacağı alınamadı"
+msgstr "'%s' alt modülü için depo tutacağı alınamadı"
 
 msgid "git submodule--helper get-default-remote <path>"
 msgstr "git submodule--helper get-default-remote <yol>"
 
 #, c-format
 msgid "No url found for submodule path '%s' in .gitmodules"
-msgstr ".gitmodules içinde '%s' altmodül yolu için url bulunamadı"
+msgstr ".gitmodules içinde '%s' alt modül yolu için url bulunamadı"
 
 #, c-format
 msgid "Entering '%s'\n"
@@ -14569,14 +14821,14 @@ msgid ""
 "submodules of %s\n"
 "."
 msgstr ""
-"run_command, %s ögesinin iç içe geçmiş altmodülleri içinde özyinelerken "
+"run_command, %s ögesinin iç içe geçmiş alt modülleri içinde özyinelerken "
 "sıfır olmayan durum döndürdü."
 
 msgid "suppress output of entering each submodule command"
-msgstr "her bir altmodül komutu girişinin çıktısını gizle"
+msgstr "her bir alt modül komutu girişinin çıktısını gizle"
 
 msgid "recurse into nested submodules"
-msgstr "iç içe geçmiş altmodüle özyinele"
+msgstr "iç içe geçmiş alt modüle özyinele"
 
 msgid "git submodule foreach [--quiet] [--recursive] [--] <command>"
 msgstr "git submodule foreach [--quiet] [--recursive] [--] <komut>"
@@ -14587,52 +14839,52 @@ msgid ""
 "ensure it is set, for example by running something like: 'git config "
 "submodule.%s.gitdir .git/modules/%s'"
 msgstr ""
-"\"submodule.%s.gitdir\" için geçerli bir öntanımlı yapılandırma "
+"\"submodule.%s.gitdir\" için geçerli bir varsayılan yapılandırma "
 "ayarlanamadı. Lütfen, şunun gibi bir şey çalıştırarak onun ayarlı olduğundan "
 "emin olun: \"git config submodule.%s.gitdir .git/modules/%s\"."
 
 #, c-format
 msgid "Failed to register url for submodule path '%s'"
-msgstr "Altmodül yolu url'si '%s' kaydı yapılamadı"
+msgstr "Alt modül yolu url'si '%s' kaydı yapılamadı"
 
 #, c-format
 msgid "Submodule '%s' (%s) registered for path '%s'\n"
-msgstr "'%s' altmodülü (%s), '%s' yoluna kaydı yapıldı\n"
+msgstr "'%s' alt modülü (%s), '%s' yoluna kaydı yapıldı\n"
 
 #, c-format
 msgid "warning: command update mode suggested for submodule '%s'\n"
-msgstr "uyarı: '%s' altmodülü için komut güncellemesi önerilmiyor\n"
+msgstr "uyarı: \"%s\" alt modülü için komut güncellemesi öneriliyor\n"
 
 #, c-format
 msgid "Failed to register update mode for submodule path '%s'"
-msgstr "'%s' altmodülü yolu için güncelleme kipi kaydı yapılamadı"
+msgstr "'%s' alt modülü yolu için güncelleme kipi kaydı yapılamadı"
 
 msgid "suppress output for initializing a submodule"
-msgstr "bir altmodül ilklendirmesi çıktısını gizle"
+msgstr "bir alt modül ilklendirmesi çıktısını gizle"
 
 msgid "git submodule init [<options>] [<path>]"
 msgstr "git submodule init [<seçenekler>] [<yol>]"
 
 #, c-format
 msgid "no submodule mapping found in .gitmodules for path '%s'"
-msgstr "'%s' yolu için .gitmodules içinde altmodül eşlemi bulunmadı"
+msgstr "'%s' yolu için .gitmodules içinde alt modül eşlemi bulunmadı"
 
 #, c-format
 msgid "could not resolve HEAD ref inside the submodule '%s'"
-msgstr "'%s' altmodülü içinde HEAD başvurusu çözülemedi"
+msgstr "'%s' alt modülü içinde HEAD başvurusu çözülemedi"
 
 #, c-format
 msgid "failed to recurse into submodule '%s'"
-msgstr "'%s' altmodülüne özyinelenemedi"
+msgstr "'%s' alt modülüne özyinelenemedi"
 
 msgid "suppress submodule status output"
-msgstr "altmodül durum çıktısını gizle"
+msgstr "alt modül durum çıktısını gizle"
 
 msgid ""
 "use commit stored in the index instead of the one stored in the submodule "
 "HEAD"
 msgstr ""
-"altmodül HEAD'i içinde depolanan işleme yerine indekste depolanan işlemeyi "
+"alt modül HEAD'i içinde depolanan işleme yerine indekste depolanan işlemeyi "
 "kullan"
 
 msgid "git submodule status [--quiet] [--cached] [--recursive] [<path>...]"
@@ -14640,11 +14892,11 @@ msgstr "git submodule status [--quiet] [--cached] [--recursive] [<yol>...]"
 
 #, c-format
 msgid "* %s %s(blob)->%s(submodule)"
-msgstr "* %s %s(ikili nesne)->%s(altmodül)"
+msgstr "* %s %s(ikili nesne)->%s(alt modül)"
 
 #, c-format
 msgid "* %s %s(submodule)->%s(blob)"
-msgstr "* %s %s(altmodül)->%s(ikili nesne)"
+msgstr "* %s %s(alt modül)->%s(ikili nesne)"
 
 #, c-format
 msgid "%s"
@@ -14659,13 +14911,13 @@ msgid "unexpected mode %o"
 msgstr "beklenmedik kip %o"
 
 msgid "use the commit stored in the index instead of the submodule HEAD"
-msgstr "altmodül HEAD'i içindeki işleme ile indekstekini karşılaştırmak için"
+msgstr "alt modül HEAD'i yerine indekste depolanan işlemeyi kullan"
 
 msgid "compare the commit in the index with that in the submodule HEAD"
-msgstr "indeksteki işlemeyi altmodül HEAD'inde olan ile karşılaştır"
+msgstr "indeksteki işlemeyi alt modül HEAD'inde olan ile karşılaştır"
 
 msgid "skip submodules with 'ignore_config' value set to 'all'"
-msgstr "'ignore_config' değeri 'all' olan altmodülleri atla"
+msgstr "'ignore_config' değeri 'all' olan alt modülleri atla"
 
 msgid "limit the summary size"
 msgstr "özet boyutunu sınırla"
@@ -14700,18 +14952,18 @@ msgstr ""
 
 #, c-format
 msgid "Synchronizing submodule url for '%s'\n"
-msgstr "\"%s\" için altmodül URL'si eşitleniyor\n"
+msgstr "\"%s\" için alt modül URL'si eşitleniyor\n"
 
 #, c-format
 msgid "failed to register url for submodule path '%s'"
-msgstr "\"%s\" altmodülü yolu için URL kaydı yapılamadı"
+msgstr "\"%s\" alt modülü yolu için URL kaydı yapılamadı"
 
 #, c-format
 msgid "failed to update remote for submodule '%s'"
-msgstr "\"%s\" altmodülü için uzak konum güncellenemedi"
+msgstr "\"%s\" alt modülü için uzak konum güncellenemedi"
 
 msgid "suppress output of synchronizing submodule url"
-msgstr "altmodül URL'si eşitleme çıktısını gizle"
+msgstr "alt modül URL'si eşitleme çıktısını gizle"
 
 msgid "git submodule sync [--quiet] [--recursive] [<path>]"
 msgstr "git submodule sync [--quiet] [--recursive] [<yol>]"
@@ -14721,7 +14973,7 @@ msgid ""
 "Submodule work tree '%s' contains a .git directory. This will be replaced "
 "with a .git file by using absorbgitdirs."
 msgstr ""
-"Altmodül çalışma ağacı \"%s\" bir .git dizini içeriyor. Bu, absorbgitdirs "
+"Alt modül çalışma ağacı \"%s\" bir .git dizini içeriyor. Bu, absorbgitdirs "
 "kullanılarak bir .git dosyası ile değiştirilecek."
 
 #, c-format
@@ -14729,7 +14981,7 @@ msgid ""
 "Submodule work tree '%s' contains local modifications; use '-f' to discard "
 "them"
 msgstr ""
-"Altmodül çalışma ağacı '%s' yerel değişiklikler içeriyor; onları atmak için "
+"Alt modül çalışma ağacı '%s' yerel değişiklikler içeriyor; onları atmak için "
 "'-f' kullanın"
 
 #, c-format
@@ -14738,21 +14990,21 @@ msgstr "'%s' dizini temizlendi\n"
 
 #, c-format
 msgid "Could not remove submodule work tree '%s'\n"
-msgstr "'%s' altmodül çalışma ağacı kaldırılamadı\n"
+msgstr "\"%s\" alt modül çalışma ağacı kaldırılamadı\n"
 
 #, c-format
 msgid "could not create empty submodule directory %s"
-msgstr "boş altmodül dizini %s oluşturulamadı"
+msgstr "boş alt modül dizini %s oluşturulamadı"
 
 #, c-format
 msgid "Submodule '%s' (%s) unregistered for path '%s'\n"
-msgstr "'%s' altmodülü (%s), '%s' yoluna kaydı yapılmamış\n"
+msgstr "\"%s\" alt modülü (%s), \"%s\" yolundan kaydı kaldırıldı\n"
 
 msgid "remove submodule working trees even if they contain local changes"
-msgstr "altmodül çalışma ağaçlarını yerel değişiklikler içerseler bile kaldır"
+msgstr "alt modül çalışma ağaçlarını yerel değişiklikler içerseler bile kaldır"
 
 msgid "unregister all submodules"
-msgstr "tüm altmodüllerin kaydını kaldır"
+msgstr "tüm alt modüllerin kaydını kaldır"
 
 msgid ""
 "git submodule deinit [--quiet] [-f | --force] [--all | [--] [<path>...]]"
@@ -14761,7 +15013,7 @@ msgstr ""
 
 msgid "Use '--all' if you really want to deinitialize all submodules"
 msgstr ""
-"Tüm altmodüllerin ilklendirmesini gerçekten geri almak istiyorsanız '--all' "
+"Tüm alt modüllerin ilklendirmesini gerçekten geri almak istiyorsanız '--all' "
 "kullanın"
 
 msgid ""
@@ -14781,7 +15033,7 @@ msgstr "'%s' git dizini için bir depo tutacı alınamadı"
 
 #, c-format
 msgid "submodule '%s' cannot add alternate: %s"
-msgstr "'%s' altmodülü alternatif ekleyemiyor: %s"
+msgstr "'%s' alt modülü alternatif ekleyemiyor: %s"
 
 #, c-format
 msgid "Value '%s' for submodule.alternateErrorStrategy is not recognized"
@@ -14797,31 +15049,31 @@ msgstr "dizin boş değil: \"%s\""
 
 #, c-format
 msgid "clone of '%s' into submodule path '%s' failed"
-msgstr "\"%s\" ögesinin \"%s\" altmodül yoluna klonlanması başarısız"
+msgstr "\"%s\" ögesinin \"%s\" alt modül yoluna klonlanması başarısız"
 
 #, c-format
 msgid ""
 "refusing to create/use '%s' in another submodule's git dir. Enabling "
 "extensions.submodulePathConfig should fix this."
 msgstr ""
-"Başka bir altmodülün git dizininde \"%s\" oluşturma/kullanma reddediliyor. "
+"Başka bir alt modülün git dizininde \"%s\" oluşturma/kullanma reddediliyor. "
 "extensions.submodulePathConfig'i etkinleştirmek bunu çözecektir."
 
 #, c-format
 msgid "could not get submodule directory for '%s'"
-msgstr "\"%s\" için altmodül dizini alınamadı"
+msgstr "\"%s\" için alt modül dizini alınamadı"
 
 msgid "alternative anchor for relative paths"
 msgstr "göreceli yollar için alternatif tutturucu"
 
 msgid "where the new submodule will be cloned to"
-msgstr "yeni altmodülün nereye klonlanacağı"
+msgstr "yeni alt modülün nereye klonlanacağı"
 
 msgid "name of the new submodule"
-msgstr "yeni altmodülün adı"
+msgstr "yeni alt modülün adı"
 
 msgid "url where to clone the submodule from"
-msgstr "altmodülün klonlanacağı url konumu"
+msgstr "alt modülün klonlanacağı url konumu"
 
 msgid "depth for shallow clones"
 msgstr "sığ klonların derinliği"
@@ -14843,26 +15095,27 @@ msgstr ""
 
 #, c-format
 msgid "Invalid update mode '%s' configured for submodule path '%s'"
-msgstr "Geçersiz güncelleme kipi '%s', '%s' altmodül yolu için yapılandırılmış"
+msgstr ""
+"Geçersiz güncelleme kipi '%s', '%s' alt modül yolu için yapılandırılmış"
 
 #, c-format
 msgid "Submodule path '%s' not initialized"
-msgstr "Altmodül yolu '%s' ilklendirilmedi"
+msgstr "Alt modül yolu '%s' ilklendirilmedi"
 
 msgid "Maybe you want to use 'update --init'?"
 msgstr "'update --init' mi kullanmak istersiniz?"
 
 #, c-format
 msgid "Skipping unmerged submodule %s"
-msgstr "Birleştirilmemiş altmodül %s atlanıyor"
+msgstr "Birleştirilmemiş alt modül %s atlanıyor"
 
 #, c-format
 msgid "Skipping submodule '%s'"
-msgstr "'%s' altmodülü atlanıyor"
+msgstr "'%s' alt modülü atlanıyor"
 
 #, c-format
 msgid "cannot clone submodule '%s' without a URL"
-msgstr "bir URL olmadan '%s' altmodülü içe aktarılamıyor"
+msgstr "bir URL olmadan \"%s\" alt modülü klonlanamıyor"
 
 #, c-format
 msgid "Failed to clone '%s'. Retry scheduled"
@@ -14874,40 +15127,40 @@ msgstr "'%s' ikinci bir kez klonlanamadı, iptal ediliyor"
 
 #, c-format
 msgid "Unable to checkout '%s' in submodule path '%s'"
-msgstr "Şu altmodül yolunda '%s' çıkışı yapılamadı: '%s'"
+msgstr "Şu alt modül yolunda '%s' çıkışı yapılamadı: '%s'"
 
 #, c-format
 msgid "Unable to rebase '%s' in submodule path '%s'"
-msgstr "Şu altmodül yolunda '%s' yeniden temellendirilemedi: '%s'"
+msgstr "Şu alt modül yolunda '%s' yeniden temellendirilemedi: '%s'"
 
 #, c-format
 msgid "Unable to merge '%s' in submodule path '%s'"
-msgstr "Şu altmodül yolunda '%s' birleştirilemedi: '%s'"
+msgstr "Şu alt modül yolunda '%s' birleştirilemedi: '%s'"
 
 #, c-format
 msgid "Execution of '%s %s' failed in submodule path '%s'"
-msgstr "Şu altmodül yolunda '%s %s' yürütülemedi: '%s'"
+msgstr "Şu alt modül yolunda '%s %s' yürütülemedi: '%s'"
 
 #, c-format
 msgid "Submodule path '%s': checked out '%s'\n"
-msgstr "Altmodül yolu '%s': '%s' çıkışı yapıldı\n"
+msgstr "Alt modül yolu '%s': '%s' çıkışı yapıldı\n"
 
 #, c-format
 msgid "Submodule path '%s': rebased into '%s'\n"
-msgstr "Altmodül yolu '%s': '%s' üzerine yeniden temellendirildi\n"
+msgstr "Alt modül yolu '%s': '%s' üzerine yeniden temellendirildi\n"
 
 #, c-format
 msgid "Submodule path '%s': merged in '%s'\n"
-msgstr "Altmodül yolu '%s': '%s' içinde birleştirildi\n"
+msgstr "Alt modül yolu '%s': '%s' içinde birleştirildi\n"
 
 #, c-format
 msgid "Submodule path '%s': '%s %s'\n"
-msgstr "Altmodül yolu '%s': '%s %s'\n"
+msgstr "Alt modül yolu '%s': '%s %s'\n"
 
 #, c-format
 msgid "Unable to fetch in submodule path '%s'; trying to directly fetch %s:"
 msgstr ""
-"'%s' altmodül yolunda getirme yapılamadı; %s doğrudan getirilmeye "
+"'%s' alt modül yolunda getirme yapılamadı; %s doğrudan getirilmeye "
 "çalışılıyor:"
 
 #, c-format
@@ -14915,19 +15168,19 @@ msgid ""
 "Fetched in submodule path '%s', but it did not contain %s. Direct fetching "
 "of that commit failed."
 msgstr ""
-"'%s' altmodül yolunda getirme yapıldı; ancak %s içermiyor. Bu işlemenin "
+"'%s' alt modül yolunda getirme yapıldı; ancak %s içermiyor. Bu işlemenin "
 "doğrudan getirilmesi başarısız oldu."
 
 #, c-format
 msgid "could not initialize submodule at path '%s'"
-msgstr "'%s' konumundaki altmodül ilklendirilemedi"
+msgstr "'%s' konumundaki alt modül ilklendirilemedi"
 
 #, c-format
 msgid ""
 "Submodule (%s) branch configured to inherit branch from superproject, but "
 "the superproject is not on any branch"
 msgstr ""
-"Altmodül (%s) dalı, üst projenin dalından devralmak üzere yapılandırıldı; "
+"Alt modül (%s) dalı, üst projenin dalından devralmak üzere yapılandırıldı; "
 "ancak üst proje, herhangi bir dalda değil"
 
 #, c-format
@@ -14936,37 +15189,37 @@ msgstr "Tam bir başvuru adı bekleniyordu, %s alındı"
 
 #, c-format
 msgid "Unable to find current revision in submodule path '%s'"
-msgstr "'%s' altmodül yolunda geçerli revizyon bulunamadı"
+msgstr "'%s' alt modül yolunda geçerli revizyon bulunamadı"
 
 #, c-format
 msgid "Unable to fetch in submodule path '%s'"
-msgstr "'%s' altmodül yolunda getirme yapılamadı"
+msgstr "'%s' alt modül yolunda getirme yapılamadı"
 
 #, c-format
 msgid "Unable to find %s revision in submodule path '%s'"
-msgstr "%s revizyonu, '%s' altmodül yolunda bulunamadı"
+msgstr "%s revizyonu, '%s' alt modül yolunda bulunamadı"
 
 #, c-format
 msgid "Failed to recurse into submodule path '%s'"
-msgstr "'%s' altmodül yoluna özyineleme yapılamadı"
+msgstr "'%s' alt modül yoluna özyineleme yapılamadı"
 
 msgid "force checkout updates"
 msgstr "güncellemeleri zorla çıkış yap"
 
 msgid "initialize uninitialized submodules before update"
-msgstr "güncellemeden önce ilklendirilmemiş altmodülleri ilklendir"
+msgstr "güncellemeden önce ilklendirilmemiş alt modülleri ilklendir"
 
 msgid "use SHA-1 of submodule's remote tracking branch"
-msgstr "altmodül uzak izleme dalının SHA-1'ini kullan"
+msgstr "alt modül uzak izleme dalının SHA-1'ini kullan"
 
 msgid "traverse submodules recursively"
-msgstr "altmodülleri özyineli basamaklandır"
+msgstr "alt modülleri özyineli basamaklandır"
 
 msgid "don't fetch new objects from the remote site"
 msgstr "yeni nesneleri uzak konumdan getirme"
 
 msgid "use the 'checkout' update strategy (default)"
-msgstr "'checkout' güncelleme stratejisini kullan (öntanımlı)"
+msgstr "'checkout' güncelleme stratejisini kullan (varsayılan)"
 
 msgid "use the 'merge' update strategy"
 msgstr "'merge' güncelleme stratejisini kullan"
@@ -15007,16 +15260,16 @@ msgid "git submodule absorbgitdirs [<options>] [<path>...]"
 msgstr "git submodule absorbgitdirs [<seçenekler>] [<yol>...]"
 
 msgid "suppress output for setting url of a submodule"
-msgstr "bir altmodül url ayarlanması çıktısını gizle"
+msgstr "bir alt modül url ayarlanması çıktısını gizle"
 
 msgid "git submodule set-url [--quiet] <path> <newurl>"
 msgstr "git submodule set-url [--quiet] <yol> <yeniurl>"
 
 msgid "set the default tracking branch to master"
-msgstr "öntanımlı izleme dalını master olarak ayarla"
+msgstr "varsayılan izleme dalını master olarak ayarla"
 
 msgid "set the default tracking branch"
-msgstr "öntanımlı izleme dalını ayarla"
+msgstr "varsayılan izleme dalını ayarla"
 
 msgid "git submodule set-branch [-q|--quiet] (-d|--default) <path>"
 msgstr "git submodule set-branch [-q|--quiet] (-d|--default) <yol>"
@@ -15077,22 +15330,22 @@ msgstr ""
 
 #, c-format
 msgid "Reactivating local git directory for submodule '%s'\n"
-msgstr "'%s' altmodülü için yerel git dizini yeniden etkinleştiriliyor\n"
+msgstr "'%s' alt modülü için yerel git dizini yeniden etkinleştiriliyor\n"
 
 #, c-format
 msgid "unable to checkout submodule '%s'"
-msgstr "'%s' altmodülü çıkış yapılamıyor"
+msgstr "'%s' alt modülü çıkış yapılamıyor"
 
 msgid "please make sure that the .gitmodules file is in the working tree"
 msgstr ".gitmodules dosyasının çalışma ağacında olduğundan lütfen emin ol"
 
 #, c-format
 msgid "Failed to add submodule '%s'"
-msgstr "'%s' altmodülü eklenemedi"
+msgstr "'%s' alt modülü eklenemedi"
 
 #, c-format
 msgid "Failed to register submodule '%s'"
-msgstr "'%s' altmodülü kaydı yapılamadı"
+msgstr "'%s' alt modülü kaydı yapılamadı"
 
 #, c-format
 msgid "'%s' already exists in the index"
@@ -15100,17 +15353,17 @@ msgstr "'%s' indekste halihazırda var"
 
 #, c-format
 msgid "'%s' already exists in the index and is not a submodule"
-msgstr "'%s' indekste halihazırda var ve bir altmodül değil"
+msgstr "'%s' indekste halihazırda var ve bir alt modül değil"
 
 #, c-format
 msgid "'%s' does not have a commit checked out"
 msgstr "'%s' çıkışı yapılmış bir işlemeye iye değil"
 
 msgid "branch of repository to add as submodule"
-msgstr "altmodül olarak eklenecek depo dalı"
+msgstr "alt modül olarak eklenecek depo dalı"
 
 msgid "allow adding an otherwise ignored submodule path"
-msgstr "başka bir durumda yok sayılan altmodül yolunun eklenmesine izin ver"
+msgstr "başka bir durumda yok sayılan alt modül yolunun eklenmesine izin ver"
 
 msgid "borrow the objects from reference repositories"
 msgstr "nesneleri başvuru depolarından ödünç al"
@@ -15119,7 +15372,8 @@ msgid ""
 "sets the submodule's name to the given string instead of defaulting to its "
 "path"
 msgstr ""
-"altmodülün adını kendi yoluna öntanımlamak yerine verilen dizi olarak ayarlar"
+"alt modülün adını kendi yoluna öntanımlamak yerine verilen dizge olarak "
+"ayarlar"
 
 msgid "git submodule add [<options>] [--] <repository> [<path>]"
 msgstr "git submodule add [<seçenekler>] [--] <depo> [<yol>]"
@@ -15134,11 +15388,11 @@ msgstr "depo URL'si: '%s' mutlak olmalı veya ./|../ ile başlamalıdır"
 
 #, c-format
 msgid "submodule name '%s' already used for path '%s'"
-msgstr "altmodül adı '%s', halihazırda '%s' yolu için kullanılıyor"
+msgstr "alt modül adı '%s', halihazırda '%s' yolu için kullanılıyor"
 
 #, c-format
 msgid "'%s' is not a valid submodule name"
-msgstr "'%s' geçerli bir altmodül adı değil"
+msgstr "'%s' geçerli bir alt modül adı değil"
 
 msgid "git submodule--helper <command>"
 msgstr "git submodule--helper <komut>"
@@ -15162,7 +15416,7 @@ msgid "shorten ref output"
 msgstr "başvuru çıktısını kısalt"
 
 msgid "recursively dereference (default)"
-msgstr "başvuruyu özyineli olarak kaldır (öntanımlı)"
+msgstr "başvuruyu özyineli olarak kaldır (varsayılan)"
 
 msgid ""
 "git tag [-a | -s | -u <key-id>] [-f] [-m <msg> | -F <file>] [-e]\n"
@@ -15369,7 +15623,8 @@ msgid "directory stat info changes after updating a file"
 msgstr "dizin bilgileri bir dosya güncellemesinden sonra değişir"
 
 msgid "directory stat info changes after adding a file inside subdirectory"
-msgstr "dizin bilgileri altdizin içine yeni bir dosya ekledikten sonra değişir"
+msgstr ""
+"dizin bilgileri alt dizin içine yeni bir dosya ekledikten sonra değişir"
 
 msgid "directory stat info does not change after deleting a file"
 msgstr "dizin bilgileri bir dosya sildikten sonra değişmez"
@@ -15387,7 +15642,7 @@ msgid "continue refresh even when index needs update"
 msgstr "indeksin güncellenmesi gerekse bile yenilemeyi sürdür"
 
 msgid "refresh: ignore submodules"
-msgstr "refresh: altmodülleri yok say"
+msgstr "refresh: alt modülleri yok say"
 
 msgid "do not ignore new files"
 msgstr "yeni dosyaları yok sayma"
@@ -15468,13 +15723,14 @@ msgid "enable or disable split index"
 msgstr "bölünmüş indeksi etkinleştir veya devre dışı bırak"
 
 msgid "enable/disable untracked cache"
-msgstr "izlenmeyen önbelleği etkinleştir/devre dışı bırak"
+msgstr "izlenmeyen ön belleği etkinleştir/devre dışı bırak"
 
 msgid "test if the filesystem supports untracked cache"
-msgstr "dosya sisteminin izlenmeyen önbellek destekleyip desteklemediğini sına"
+msgstr ""
+"dosya sisteminin izlenmeyen ön bellek destekleyip desteklemediğini sına"
 
 msgid "enable untracked cache without testing the filesystem"
-msgstr "dosya sistemini sınamadan izlenmeyen önbelleği etkinleştir"
+msgstr "dosya sistemini sınamadan izlenmeyen ön belleği etkinleştir"
 
 msgid "write out the index even if is not flagged as changed"
 msgstr "değiştirilmiş olarak imlenmese bile indeksi yaz"
@@ -15514,22 +15770,22 @@ msgid ""
 "core.untrackedCache is set to true; remove or change it, if you really want "
 "to disable the untracked cache"
 msgstr ""
-"core.untrackedCache 'true' olarak ayarlanmış; izlenmeyen önbelleği devre "
+"core.untrackedCache 'true' olarak ayarlanmış; izlenmeyen ön belleği devre "
 "dışı bırakmayı gerçekten istiyorsanız bunu kaldırın veya değiştirin"
 
 msgid "Untracked cache disabled"
-msgstr "İzlenmeyen önbellek devre dışı bırakıldı"
+msgstr "İzlenmeyen ön bellek devre dışı bırakıldı"
 
 msgid ""
 "core.untrackedCache is set to false; remove or change it, if you really want "
 "to enable the untracked cache"
 msgstr ""
-"core.untrackedCache 'false' olarak ayarlanmış; izlenmeyen önbelleği "
+"core.untrackedCache 'false' olarak ayarlanmış; izlenmeyen ön belleği "
 "etkinleştirmeyi gerçekten istiyorsanız bunu kaldırın veya değiştirin"
 
 #, c-format
 msgid "Untracked cache enabled for '%s'"
-msgstr "İzlenmeyen önbellek '%s' için etkinleştirildi"
+msgstr "İzlenmeyen ön bellek, \"%s\" için etkinleştirildi"
 
 msgid "core.fsmonitor is unset; set it if you really want to enable fsmonitor"
 msgstr ""
@@ -15601,6 +15857,15 @@ msgstr "bileşen"
 msgid "which URL component to extract"
 msgstr "hangi URL bileşeninin çıkarılacağı"
 
+msgid "git var [-z] -l"
+msgstr "git var [-z] -l"
+
+msgid "git var [-z] <variable>..."
+msgstr "git var [-z] <değişken>..."
+
+msgid "list all variables"
+msgstr "tüm değişkenleri listele"
+
 msgid "git verify-commit [-v | --verbose] [--raw] <commit>..."
 msgstr "git verify-commit [-v | --verbose] [--raw] <işleme>..."
 
@@ -15630,14 +15895,14 @@ msgid ""
 "git worktree add [-f] [--detach] [--checkout] [--lock [--reason <string>]]\n"
 "                 [--orphan] [(-b | -B) <new-branch>] <path> [<commit-ish>]"
 msgstr ""
-"git worktree add [-f] [--detach] [--checkout] [--lock [--reason <dizi>]]\n"
+"git worktree add [-f] [--detach] [--checkout] [--lock [--reason <dizge>]]\n"
 "                 [--orphan] [(-b | -B) <yeni-dal>] <yol> [<işlememsi>]"
 
 msgid "git worktree list [-v | --porcelain [-z]]"
 msgstr "git worktree list [-v | --porcelain [-z]]"
 
 msgid "git worktree lock [--reason <string>] <worktree>"
-msgstr "git worktree lock [--reason <dizi>] <çalışma-ağacı>"
+msgstr "git worktree lock [--reason <dizge>] <çalışma-ağacı>"
 
 msgid "git worktree move <worktree> <new-path>"
 msgstr "git worktree move <ç-ağacı> <yeni-yol>"
@@ -15863,7 +16128,7 @@ msgid "'%s' is not locked"
 msgstr "'%s' kilitli değil"
 
 msgid "working trees containing submodules cannot be moved or removed"
-msgstr "altmodül içeren çalışma ağaçları taşınamaz veya kaldırılamaz"
+msgstr "alt modül içeren çalışma ağaçları taşınamaz veya kaldırılamaz"
 
 msgid "force move even if worktree is dirty or locked"
 msgstr "çalışma ağacı kirli veya kilitli olsa bile zorla taşı"
@@ -15944,13 +16209,13 @@ msgid "error: %s: %s"
 msgstr "hata: %s: %s"
 
 msgid "git write-tree [--missing-ok] [--prefix=<prefix>/]"
-msgstr "git write-tree [--missing-ok] [--prefix=<önek>/]"
+msgstr "git write-tree [--missing-ok] [--prefix=<ön-ek>/]"
 
 msgid "<prefix>/"
-msgstr "<önek>/"
+msgstr "<ön-ek>/"
 
 msgid "write tree object for a subdirectory <prefix>"
-msgstr "bir <önek> altdizini için ağaç nesnesi yaz"
+msgstr "bir <ön-ek> alt dizini için ağaç nesnesi yaz"
 
 msgid "only useful for debugging"
 msgstr "yalnızca hata ayıklama için yararlı"
@@ -16034,7 +16299,7 @@ msgstr "'%s' bir v2 veya v3 demet dosyası gibi görünmüyor"
 
 #, c-format
 msgid "unrecognized header: %s%s (%d)"
-msgstr "tanımlanamayan üstbilgi: %s%s (%d)"
+msgstr "tanımlanamayan üst bilgi: %s%s (%d)"
 
 msgid "Repository lacks these prerequisite commits:"
 msgstr "Depo aşağıdaki önkoşul işlemelere iye değil:"
@@ -16203,7 +16468,7 @@ msgid "Copy files from the index to the working tree"
 msgstr "Dosyaları indeksten çalışma ağacına kopyala"
 
 msgid "Find commits yet to be applied to upstream"
-msgstr "Henüz üstkaynağa uygulanmayan işlemeleri bul"
+msgstr "Henüz üst kaynağa uygulanmayan işlemeleri bul"
 
 msgid "Apply the changes introduced by some existing commits"
 msgstr "Bazı işlemelerin getirdiği değişiklikleri uygula"
@@ -16558,7 +16823,7 @@ msgid "Remove unnecessary whitespace"
 msgstr "Gereksiz boşlukları kaldır"
 
 msgid "Initialize, update or inspect submodules"
-msgstr "Altmodülleri ilklendir, güncelle veya incele"
+msgstr "Alt modülleri ilklendir, güncelle veya incele"
 
 msgid "Bidirectional operation between a Subversion repository and Git"
 msgstr "Subversion ve Git arasında iki yönlü işlemler"
@@ -16680,8 +16945,11 @@ msgstr "Git depo tarayıcısı"
 msgid "Map author/committer names and/or E-Mail addresses"
 msgstr "Yazar/İşleyici adını, e-posta adreslerini eşlemle"
 
+msgid "Guide to handling merge conflicts"
+msgstr "Birleştirme çakışmalarını giderme kılavuzu"
+
 msgid "Defining submodule properties"
-msgstr "Altmodül özelliklerini tanımlama"
+msgstr "Alt modül özelliklerini tanımlama"
 
 msgid "Git namespaces"
 msgstr "Git ad alanları"
@@ -16710,14 +16978,14 @@ msgstr "Git Depo Yerleşimi"
 msgid "Specifying revisions and ranges for Git"
 msgstr "Git için revizyonları ve erimleri belirtme"
 
+msgid "Git's security boundary"
+msgstr "Git'in güvenlik sınırı"
+
 msgid "Mounting one repository inside another"
 msgstr "Bir depoyu bir başkasının içine bağlama"
 
-msgid "A tutorial introduction to Git"
-msgstr "Git'e giriş için bir öğretici"
-
-msgid "A tutorial introduction to Git: part two"
-msgstr "Git'e giriş için bir öğretici: Bölüm 2"
+msgid "Introduction to Git for beginners"
+msgstr "Yeni başlayanlar için Git'e giriş"
 
 msgid "Git web interface (web frontend to Git repositories)"
 msgstr "Git web arabirimi (Git depoları için web ön ucu)"
@@ -17369,7 +17637,7 @@ msgstr "standart girdi içinde hatalı yapılandırma satırı %d"
 
 #, c-format
 msgid "bad config line %d in submodule-blob %s"
-msgstr "hatalı yapılandırma satırı %d, %s altmodül ikili nesnesi içinde"
+msgstr "hatalı yapılandırma satırı %d, %s alt modül ikili nesnesi içinde"
 
 #, c-format
 msgid "bad config line %d in command line %s"
@@ -17408,7 +17676,7 @@ msgstr ""
 #, c-format
 msgid "bad numeric config value '%s' for '%s' in submodule-blob %s: %s"
 msgstr ""
-"hatalı sayısal yapılandırma değeri '%s', '%s' için, %s altmodül ikili "
+"hatalı sayısal yapılandırma değeri '%s', '%s' için, %s alt modül ikili "
 "nesnesi içinde: %s"
 
 #, c-format
@@ -17452,12 +17720,12 @@ msgid ""
 "%s"
 msgstr ""
 "\n"
-"Öntanımlı yorum dizisini kullanmak için (#) şunu çalıştırın:\n"
+"Varsayılan yorum dizgesini kullanmak için (#) şunu çalıştırın:\n"
 "\n"
 "%s"
 
 msgid "<comment string>"
-msgstr "<yorum-dizisi>"
+msgstr "<yorum-dizgesi>"
 
 #, c-format
 msgid ""
@@ -17468,10 +17736,10 @@ msgid ""
 "where '%s' is the string you wish to use.\n"
 msgstr ""
 "\n"
-"Özel bir yorum dizisi ayarlamak için şunu çalıştırın\n"
+"Özel bir yorum dizgesi ayarlamak için şunu çalıştırın\n"
 "\n"
 "%s\n"
-"'%s', kullanmak istediğiniz dizidir.\n"
+"'%s', kullanmak istediğiniz dizgedir.\n"
 
 #, c-format
 msgid "Support for '%s=auto' has been removed in Git 3.0"
@@ -17519,6 +17787,10 @@ msgid "no multi-line comment allowed: '%s'"
 msgstr "çok satırlı işlemeye izin verilmiyor: '%s'"
 
 #, c-format
+msgid "file %s unwritable"
+msgstr "%s dosyası yazılabilir değil"
+
+#, c-format
 msgid "could not lock config file %s"
 msgstr "%s yapılandırma dosyası kilitlenemedi"
 
@@ -17557,10 +17829,6 @@ msgstr "geçersiz bölüm adı: %s"
 #, c-format
 msgid "refusing to work with overly long line in '%s' on line %<PRIuMAX>"
 msgstr "'%s' içindeki haddinden uzun %<PRIuMAX>. satırla çalışma reddediliyor"
-
-#, c-format
-msgid "missing value for '%s'"
-msgstr "'%s' için değer eksik"
 
 msgid "the remote end hung up upon initial contact"
 msgstr "uzak uç ilk iletişimle birlikte hattı kapattı"
@@ -17607,6 +17875,14 @@ msgstr "geçersiz paket"
 #, c-format
 msgid "protocol error: unexpected '%s'"
 msgstr "protokol hatası: beklenmedik '%s'"
+
+#, c-format
+msgid "remote advertised invalid symref-target '%s', ignoring"
+msgstr "uzak öne sürülen geçersiz symref-target \"%s\", yok sayılıyor"
+
+#, c-format
+msgid "remote advertised invalid ref name '%s', ignoring"
+msgstr "uzak öne sürülen geçersiz başvuru adı \"%s\", yok sayılıyor"
 
 #, c-format
 msgid "unknown object format '%s' specified by server"
@@ -17710,13 +17986,19 @@ msgstr "ssh değişik biçimi 'simple' kapı ayarlamayı desteklemiyor"
 
 #, c-format
 msgid "strange pathname '%s' blocked"
-msgstr "garip yol adı '%s' engellendi"
+msgstr "garip yol adı \"%s\" engellendi"
 
 msgid "unable to fork"
 msgstr "çatallanamıyor"
 
+#, c-format
+msgid "unknown transfer.connectivityCheck algorithm '%s', using 'full'"
+msgstr ""
+"bilinmeyen transfer.connectivityCheck algoritması \"%s\", \"full\" "
+"kullanılıyor"
+
 msgid "Could not run 'git rev-list'"
-msgstr "'git rev-list' çalıştırılamadı"
+msgstr "\"git rev-list\" çalıştırılamadı"
 
 msgid "failed write to rev-list"
 msgstr "rev-list yazılamadı"
@@ -17853,16 +18135,17 @@ msgstr "yetki url'si ayrıştırılamıyor: %s"
 
 #, c-format
 msgid "invalid timeout '%s', expecting a non-negative integer"
-msgstr "geçersiz zaman aşımı '%s', negatif olmayan bir tamsayı bekleniyor"
+msgstr "geçersiz zaman aşımı '%s', negatif olmayan bir tam sayı bekleniyor"
 
 #, c-format
 msgid "invalid init-timeout '%s', expecting a non-negative integer"
 msgstr ""
-"geçersiz ilklendirme zaman aşımı '%s', negatif olmayan bir tamsayı bekleniyor"
+"geçersiz ilklendirme zaman aşımı '%s', negatif olmayan bir tam sayı "
+"bekleniyor"
 
 #, c-format
 msgid "invalid max-connections '%s', expecting an integer"
-msgstr "geçersiz en çok bağlantı '%s', bir tamsayı bekleniyor"
+msgstr "geçersiz en çok bağlantı '%s', bir tam sayı bekleniyor"
 
 msgid "in the future"
 msgstr "gelecekte"
@@ -17940,12 +18223,14 @@ msgstr ""
 "(en çok %d)"
 
 #, c-format
-msgid "Marked %d islands, done.\n"
-msgstr "%d delta adası imlendi, bitti.\n"
+msgid "Marked %d island, done.\n"
+msgid_plural "Marked %d islands, done.\n"
+msgstr[0] "%d delta adası imlendi, bitti.\n"
+msgstr[1] "%d delta adası imlendi, bitti.\n"
 
 #, c-format
 msgid "invalid --%s value '%s'"
-msgstr "geçersiz --%s değeri '%s'"
+msgstr "geçersiz --%s değeri \"%s\""
 
 #, c-format
 msgid "could not archive missing directory '%s'"
@@ -18129,6 +18414,10 @@ msgid "invalid argument to %s"
 msgstr "%s için geçersiz argüman"
 
 #, c-format
+msgid "invalid argument to --follow: '%s'"
+msgstr "--follow için geçersiz argüman: \"%s\""
+
+#, c-format
 msgid "invalid regex given to -I: '%s'"
 msgstr "-I'ya geçersiz düzenli ifade verildi: '%s'"
 
@@ -18144,7 +18433,7 @@ msgstr "--submodule seçenek parametresi ayrıştırılamadı: '%s'"
 
 #, c-format
 msgid "%s expects a non-negative integer"
-msgstr "%s, negatif olmayan bir tamsayı bekliyor"
+msgstr "%s, negatif olmayan bir tam sayı bekliyor"
 
 #, c-format
 msgid "bad --word-diff argument: %s"
@@ -18236,7 +18525,7 @@ msgid "output a binary diff that can be applied"
 msgstr "uygulanabilir bir ikili diff çıktısı ver"
 
 msgid "show full pre- and post-image object names on the \"index\" lines"
-msgstr "\"index\" satırlarında tam ön ve songörüntü nesne adlarını göster"
+msgstr "\"index\" satırlarında tam ön ve son görüntü nesne adlarını göster"
 
 msgid "show colored diff"
 msgstr "renkli diff göster"
@@ -18258,22 +18547,22 @@ msgstr ""
 "sonlandırıcıları olarak NUL'ları kullan"
 
 msgid "<prefix>"
-msgstr "<önek>"
+msgstr "<ön-ek>"
 
 msgid "show the given source prefix instead of \"a/\""
-msgstr "\"a/\" yerine verilmiş kaynak önekini göster"
+msgstr "\"a/\" yerine verilmiş kaynak ön ekini göster"
 
 msgid "show the given destination prefix instead of \"b/\""
-msgstr "\"b/\"yerine verilmiş kaynak önekini göster"
+msgstr "\"b/\"yerine verilmiş hedef ön ekini göster"
 
 msgid "prepend an additional prefix to every line of output"
-msgstr "çıktının her satırının başına ek bir önek ekle"
+msgstr "çıktının her satırının başına ek bir ön ek ekle"
 
 msgid "do not show any source or destination prefix"
-msgstr "hiçbir kaynak ve hedef önekini gösterme"
+msgstr "hiçbir kaynak ve hedef ön ekini gösterme"
 
 msgid "use default prefixes a/ and b/"
-msgstr "a/ ve b/ ögelerinin öntanımlı öneklerini kullan"
+msgstr "a/ ve b/ varsayılan ön eklerini kullan"
 
 msgid "show context between diff hunks up to the specified number of lines"
 msgstr "diff parçaları arasındaki bağlamı belirtilen satır sayısı kadar göster"
@@ -18303,7 +18592,7 @@ msgid "detect renames"
 msgstr "yeniden adlandırmaları algıla"
 
 msgid "omit the preimage for deletes"
-msgstr "silmeler için öngörüntüyü atla"
+msgstr "silmeler için olan ön görüntüyü atla"
 
 msgid "detect copies"
 msgstr "kopyaları algıla"
@@ -18316,6 +18605,9 @@ msgstr "yeniden adlandırma algılamasını devre dışı bırak"
 
 msgid "use empty blobs as rename source"
 msgstr "boş ikili nesneleri yeniden adlandırma kaynağı olarak kullan"
+
+msgid "merges"
+msgstr "birleştirmeler"
 
 msgid "continue listing the history of a file beyond renames"
 msgstr ""
@@ -18395,7 +18687,7 @@ msgstr "Diğer diff seçenekleri"
 
 msgid "when run from subdir, exclude changes outside and show relative paths"
 msgstr ""
-"altdizinden çalıştırıldığında dışarıdaki değişiklikleri hariç tut ve "
+"alt dizinden çalıştırıldığında dışarıdaki değişiklikleri hariç tut ve "
 "göreceli yolları göster"
 
 msgid "treat all files as text"
@@ -18421,13 +18713,13 @@ msgid "<when>"
 msgstr "<ne-zaman>"
 
 msgid "ignore changes to submodules in the diff generation"
-msgstr "diff oluştururken altmodüllere olan değişiklikleri yok say"
+msgstr "diff oluştururken alt modüllere olan değişiklikleri yok say"
 
 msgid "<format>"
 msgstr "<biçim>"
 
 msgid "specify how differences in submodules are shown"
-msgstr "altmodüllerdeki değişikliklerin nasıl gösterileceğini belirt"
+msgstr "alt modüllerdeki değişikliklerin nasıl gösterileceğini belirt"
 
 msgid "hide 'git add -N' entries from the index"
 msgstr "indeksten 'git add -N' girdilerini gizle"
@@ -18436,12 +18728,12 @@ msgid "treat 'git add -N' entries as real in the index"
 msgstr "indekste 'git add -N' girdilerine gerçekmiş gibi davran"
 
 msgid "<string>"
-msgstr "<dizi>"
+msgstr "<dizge>"
 
 msgid ""
 "look for differences that change the number of occurrences of the specified "
 "string"
-msgstr "belirtilen dizinin görülme sayısını değiştiren ayrımlara bak"
+msgstr "belirtilen dizgenin görülme sayısını değiştiren ayrımlara bak"
 
 msgid ""
 "look for differences that change the number of occurrences of the specified "
@@ -18452,7 +18744,7 @@ msgid "show all changes in the changeset with -S or -G"
 msgstr "değişiklik setinde -S veya -G içeren tüm değişiklikleri göster"
 
 msgid "treat <string> in -S as extended POSIX regular expression"
-msgstr "-S içindeki <dizi>'yi genişletilmiş POSIX düzenli ifadesi olarak işle"
+msgstr "-S içindeki <dizge>'yi genişletilmiş POSIX düzenli ifadesi olarak işle"
 
 msgid "control the order in which files appear in the output"
 msgstr "dosyaların çıktıda hangi sırayla görüneceğini denetle"
@@ -18544,7 +18836,7 @@ msgid "failed to get kernel name and information"
 msgstr "çekirdek adı ve bilgisi alınamadı"
 
 msgid "untracked cache is disabled on this system or location"
-msgstr "izlenmeyen önbellek bu sistemde veya konumda devre dışı bırakılmış"
+msgstr "izlenmeyen ön bellek bu sistemde veya konumda devre dışı bırakılmış"
 
 msgid ""
 "No directory name could be guessed.\n"
@@ -18629,6 +18921,10 @@ msgstr "%s için hatalı oluşturulmuş değer: %s"
 
 msgid "must be one of nothing, matching, simple, upstream or current"
 msgstr "nothing, matching, simple, upstream veya current içinden biri olmalı"
+
+#, c-format
+msgid "value for '%s' exceeds maximum of %d"
+msgstr "\"%s\" için olan değer, en çok %d değerini aşıyor"
 
 #, c-format
 msgid "too many args to run %s"
@@ -18762,7 +19058,7 @@ msgid "fetch-pack: unable to fork off sideband demultiplexer"
 msgstr "fetch-pack: yanbant çoğullama çözücüsü ayrı çatallanamıyor"
 
 msgid "protocol error: bad pack header"
-msgstr "protokol hatası: hatalı paket üstbilgisi"
+msgstr "protokol hatası: hatalı paket üst bilgisi"
 
 #, c-format
 msgid "fetch-pack: unable to fork off %s"
@@ -18875,7 +19171,7 @@ msgstr "böyle bir uzak başvuru yok: %s"
 
 #, c-format
 msgid "Server does not allow request for unadvertised object %s"
-msgstr "Sunucu %s tanıtılmamış nesnesi için isteğe izin vermiyor"
+msgstr "Sunucu %s öne sürülmemiş nesnesi için isteğe izin vermiyor"
 
 #, c-format
 msgid "fsmonitor_ipc__send_query: invalid path '%s'"
@@ -18957,7 +19253,7 @@ msgstr "--namespace için ad alanı verilmedi\n"
 
 #, c-format
 msgid "-c expects a configuration string\n"
-msgstr "-c bir yapılandırma dizisi bekliyor\n"
+msgstr "-c bir yapılandırma dizgesi bekliyor\n"
 
 #, c-format
 msgid "no config key given for --config-env\n"
@@ -19284,11 +19580,11 @@ msgstr ""
 
 #, c-format
 msgid "hook.jobs must be an integer, ignoring: '%s'"
-msgstr "hook.jobs, bir tamsayı olmalı, yok sayılıyor: \"%s\""
+msgstr "hook.jobs, bir tam sayı olmalı, yok sayılıyor: \"%s\""
 
 #, c-format
 msgid "hook.jobs must be a positive integer or -1, ignoring: '%s'"
-msgstr "hook.jobs, pozitif bir tamsayı veya -1 olmayı, yok sayılıyor: \"%s\""
+msgstr "hook.jobs, pozitif bir tam sayı veya -1 olmalı, yok sayılıyor: \"%s\""
 
 #, c-format
 msgid ""
@@ -19312,11 +19608,12 @@ msgstr "hook.%s.parallel bir Boole olmalı, yok sayılıyor: \"%s\""
 
 #, c-format
 msgid "hook.%s.jobs must be an integer, ignoring: '%s'"
-msgstr "hook.%s.jobs bir tamsayı olmalı, yok sayılıyor: \"%s\""
+msgstr "hook.%s.jobs bir tam sayı olmalı, yok sayılıyor: \"%s\""
 
 #, c-format
 msgid "hook.%s.jobs must be a positive integer or -1, ignoring: '%s'"
-msgstr "hook.%s.jobs pozitif bir tamsayı veya -1 olmalı, yok sayılıyor: \"%s\""
+msgstr ""
+"hook.%s.jobs pozitif bir tam sayı veya -1 olmalı, yok sayılıyor: \"%s\""
 
 #, c-format
 msgid ""
@@ -19350,7 +19647,7 @@ msgstr ""
 
 #, c-format
 msgid "%s must be a positive integer or -1, ignoring: %d"
-msgstr "%s, pozitif bir tamsayı veya -1 olmalıdır, yok sayılıyor: %d"
+msgstr "%s, pozitif bir tam sayı veya -1 olmalıdır, yok sayılıyor: %d"
 
 msgid "not a git repository"
 msgstr "bir git deposu değil"
@@ -19409,15 +19706,16 @@ msgstr ""
 "yanıt, http.maxRetryTime'dan daha büyük bir gecikme istedi (%ld > %ld saniye)"
 
 #, c-format
-msgid ""
-"configured http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
-msgstr ""
-"yapılandırılmış http.retryAfter, http.maxRetryTime'ı geçiyor (%ld > %ld "
-"saniye)"
+msgid "http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
+msgstr "http.retryAfter, http.maxRetryTime'ı geçiyor (%ld > %ld saniye)"
 
 #, c-format
 msgid "rate limited, waiting %ld seconds before retry"
 msgstr "hız sınırı, yeniden denemeden önce %ld saniye bekleniyor"
+
+#, c-format
+msgid "HTTP %ld, waiting %ld seconds before retry"
+msgstr "HTTP %ld, yeniden denemeden önce %ld saniye bekleniyor"
 
 #, c-format
 msgid ""
@@ -19447,7 +19745,7 @@ msgstr ""
 "\n"
 "*** Lütfen bana kim olduğunuzu söyleyin.\n"
 "\n"
-"Hesabınızın öntanımlı kimliğini ayarlamak için\n"
+"Hesabınızın varsayılan kimliğini ayarlamak için\n"
 "\n"
 "\tgit config --global user.name \"Adınız\"\n"
 "\tgit config --global user.email \"siz@e-posta.com\"\n"
@@ -19621,16 +19919,20 @@ msgid "unable to create temporary object directory"
 msgstr "geçici nesne dizini oluşturulamıyor"
 
 #, c-format
-msgid "could not write loose object index %s"
-msgstr "gevşek nesne indeksi %s yazılamadı"
-
-#, c-format
 msgid "failed to write loose object index %s"
 msgstr "gevşek nesne indeksi %s yazılamadı"
 
 #, c-format
+msgid "unable to read loose object index %s"
+msgstr "gevşek nesne indeksi %s okunamıyor"
+
+#, c-format
+msgid "unable to lock %s"
+msgstr "%s kilitlenemiyor"
+
+#, c-format
 msgid "unexpected line: '%s'"
-msgstr "beklenmedik satır: '%s'"
+msgstr "beklenmedik satır: \"%s\""
 
 msgid "expected flush after ls-refs arguments"
 msgstr "ls-refs argümanlarından sonra floş bekleniyordu"
@@ -19643,8 +19945,12 @@ msgid "unable to format message: %s"
 msgstr "ileti biçimlendirilemiyor: %s"
 
 #, c-format
+msgid "unable to close %s"
+msgstr "%s kapatılamıyor"
+
+#, c-format
 msgid "invalid marker-size '%s', expecting an integer"
-msgstr "geçersiz imleyici boyutu \"%s\", bir tamsayı bekleniyor"
+msgstr "geçersiz imleyici boyutu \"%s\", bir tam sayı bekleniyor"
 
 #, c-format
 msgid "Could not parse object '%s'"
@@ -19656,44 +19962,44 @@ msgstr "ağaçta \"%s\" için yinelenmiş girdiler var"
 
 #, c-format
 msgid "Failed to merge submodule %s (not checked out)"
-msgstr "%s altmodülü birleştirilemedi (çıkış yapılmadı)"
+msgstr "%s alt modülü birleştirilemedi (çıkış yapılmadı)"
 
 #, c-format
 msgid "Failed to merge submodule %s (no merge base)"
-msgstr "%s altmodülü birleştirilemedi (birleştirme temeli yok)"
+msgstr "%s alt modülü birleştirilemedi (birleştirme temeli yok)"
 
 #, c-format
 msgid "Failed to merge submodule %s (commits not present)"
-msgstr "%s altmodülü birleştirilemedi (işlemeler yok)"
+msgstr "%s alt modülü birleştirilemedi (işlemeler yok)"
 
 #, c-format
 msgid "error: failed to merge submodule %s (repository corrupt)"
-msgstr "hata: %s altmodülü birleştirilemedi (depo hasarlı)"
+msgstr "hata: %s alt modülü birleştirilemedi (depo hasarlı)"
 
 #, c-format
 msgid "Failed to merge submodule %s (commits don't follow merge-base)"
-msgstr "%s altmodülü birleştirilemedi (işlemeler merge-base'i takip etmiyor)"
+msgstr "%s alt modülü birleştirilemedi (işlemeler merge-base'i takip etmiyor)"
 
 #, c-format
 msgid "Note: Fast-forwarding submodule %s to %s"
-msgstr "Not: %s altmodülü %s yönüne ileri sarılıyor"
+msgstr "Not: %s alt modülü %s yönüne ileri sarılıyor"
 
 #, c-format
 msgid "Failed to merge submodule %s"
-msgstr "'%s' altmodülü birleştirilemedi"
+msgstr "'%s' alt modülü birleştirilemedi"
 
 #, c-format
 msgid ""
 "Failed to merge submodule %s, but a possible merge resolution exists: %s"
 msgstr ""
-"%s altmodülü birleştirilemedi; ancak olası bir birleştirme çözümü var: %s"
+"%s alt modülü birleştirilemedi; ancak olası bir birleştirme çözümü var: %s"
 
 #, c-format
 msgid ""
 "Failed to merge submodule %s, but multiple possible merges exist:\n"
 "%s"
 msgstr ""
-"%s altmodülü birleştirilemedi; ancak birden çok olası birleştirmeler var:\n"
+"%s alt modülü birleştirilemedi; ancak birden çok olası birleştirmeler var:\n"
 "%s"
 
 #, c-format
@@ -19839,7 +20145,7 @@ msgid "add/add"
 msgstr "ekle/ekle"
 
 msgid "submodule"
-msgstr "altmodül"
+msgstr "alt modül"
 
 #, c-format
 msgid "CONFLICT (%s): Merge conflict in %s"
@@ -19864,7 +20170,7 @@ msgid ""
 " - go to submodule (%s), and either merge commit %s\n"
 "   or update to an existing commit which has merged those changes\n"
 msgstr ""
-" - altmodüle gidin (%s) ve %s işlemesini birleştirin\n"
+" - alt modüle gidin (%s) ve %s işlemesini birleştirin\n"
 "   veya bu değişiklikleri birleştirmiş var olan bir işlemeye güncelleyin\n"
 
 #, c-format
@@ -19880,9 +20186,9 @@ msgid ""
 " - resolve any other conflicts in the superproject\n"
 " - commit the resulting index in the superproject\n"
 msgstr ""
-"Altmodülle özyineli birleştirme şu anda yalnızca önemsiz durumları "
+"Alt modülle özyineli birleştirme şu anda yalnızca önemsiz durumları "
 "destekler.\n"
-"Her bir çakışan altmodülün birleştirmesini lütfen elle yapın.\n"
+"Her bir çakışan alt modülün birleştirmesini lütfen elle yapın.\n"
 "Bu, aşağıdaki adımlarla gerçekleştirilebilir:\n"
 "%s - yukarıdaki birleştirmeyi kaydetmek veya güncellemek için\n"
 "     üst projeye geri gelin ve şunu çalıştırın:\n"
@@ -19900,7 +20206,7 @@ msgid "collecting merge info failed for trees %s, %s, %s"
 msgstr "şu ağaçlar için birleştirme bilgisi toplama başarısız: %s, %s, %s"
 
 msgid "failed to read the cache"
-msgstr "önbellek okunamadı"
+msgstr "ön bellek okunamadı"
 
 #, c-format
 msgid "failed to add packfile '%s'"
@@ -19986,9 +20292,6 @@ msgstr "tercih edilen '%s' paketinin süresi geçmiş"
 
 msgid "no pack files to index."
 msgstr "indekslenecek paket dosyası yok."
-
-msgid "refusing to write multi-pack .bitmap without any objects"
-msgstr "bir nesne olmadan multi-pack .bitmap yazımı reddediliyor"
 
 msgid "unable to create temporary MIDX layer"
 msgstr "geçici MIDX katmanı oluşturulamıyor"
@@ -20115,6 +20418,10 @@ msgstr "multi-pack-index bir 64 bit ofset depoluyor; ancak off_t pek küçük"
 
 msgid "multi-pack-index large offset out of bounds"
 msgstr "multi-pack-index geniş ofseti sınırlar dışında"
+
+#, c-format
+msgid "bad pack-int-id: %<PRIu32> (%<PRIu32> total packs)"
+msgstr "hatalı pack-int-id: %<PRIu32> (%<PRIu32> toplam paket)"
 
 #, c-format
 msgid "failed to clear multi-pack-index chain at %s"
@@ -20273,7 +20580,7 @@ msgid "%s: failed to insert into database"
 msgstr "%s: veri tabanına ekleme başarısız"
 
 msgid "cannot add a submodule of a different hash algorithm"
-msgstr "başka bir sağlama algoritmalı altmodül eklenemiyor"
+msgstr "başka bir sağlama algoritmalı alt modül eklenemiyor"
 
 #, c-format
 msgid "%s: unsupported file type"
@@ -20289,22 +20596,41 @@ msgstr "%s mmap yapılamadı"
 
 #, c-format
 msgid "unable to unpack header of %s"
-msgstr "%s üstbilgisi açılamıyor"
+msgstr "%s üst bilgisi açılamıyor"
 
 #, c-format
 msgid "unable to parse header of %s"
-msgstr "%s üstbilgisi ayrıştırılamıyor"
+msgstr "%s üst bilgisi ayrıştırılamıyor"
 
 #, c-format
 msgid "unable to parse type from header '%s' of %s"
-msgstr "%s ögesinin '%s' üstbilgisinden tür ayrıştırılamıyor"
+msgstr "%s ögesinin \"%s\" üst bilgisinden tür ayrıştırılamıyor"
 
 #, c-format
 msgid "unable to unpack contents of %s"
 msgstr "%s içeriği açılamıyor"
 
+#, c-format
+msgid "unable to create '%s'"
+msgstr "'%s' oluşturulamıyor"
+
+#, c-format
+msgid "unable to write '%s'"
+msgstr "\"%s\" yazılamıyor"
+
+#, c-format
+msgid "unable to close '%s'"
+msgstr "\"%s\" kapatılamıyor"
+
+msgid "unable to lock packfiles"
+msgstr "paket dosyaları kilitlenemiyor"
+
 msgid "unable to migrate temporary objects"
 msgstr "geçici nesneler göç ettirilemedi"
+
+#, c-format
+msgid "unable to create temporary object directory in %s"
+msgstr "%s içinde geçici nesne dizini oluşturulamıyor"
 
 #. TRANSLATORS: This is a line of ambiguous object
 #. output shown when we cannot look up or parse the
@@ -20480,18 +20806,6 @@ msgid "hash mismatch %s"
 msgstr "sağlama uyuşmazlığı %s"
 
 #, c-format
-msgid "object directory %s does not exist; check .git/objects/info/alternates"
-msgstr "nesne dizini %s yok; şurayı denetleyin: .git/objects/info/alternates"
-
-#, c-format
-msgid "unable to normalize alternate object path: %s"
-msgstr "alternatif nesne yolu olağanlaştırılamıyor: %s"
-
-#, c-format
-msgid "%s: ignoring alternate object stores, nesting too deep"
-msgstr "%s: alternatif nesne depoları yok sayılıyor, iç içe geçme pek derin"
-
-#, c-format
 msgid "path '%s' does not exist"
 msgstr "'%s' diye bir yol yok"
 
@@ -20511,10 +20825,6 @@ msgstr "başvuru deposu '%s' sığ"
 #, c-format
 msgid "reference repository '%s' is grafted"
 msgstr "başvuru deposu '%s' aşılı"
-
-#, c-format
-msgid "could not find object directory matching %s"
-msgstr "'%s' ile eşleşen nesne dizini bulunamadı"
 
 #, c-format
 msgid "invalid line while parsing alternate refs: %s"
@@ -20549,8 +20859,27 @@ msgstr "alternatifler kilit dosyası fdopen yapılamıyor"
 msgid "unable to read alternates file"
 msgstr "alternatifler dosyası okunamıyor"
 
-msgid "unable to move new alternates file into place"
-msgstr "yeni alternatifler dosyası yerine taşınamıyor"
+msgid "unable to write alternates file"
+msgstr "alternatifler dosyası yazılamıyor"
+
+msgid "unable to commit alternates file"
+msgstr "alternatifler dosyası işlenemiyor"
+
+#, c-format
+msgid "object directory %s does not exist; check .git/objects/info/alternates"
+msgstr "nesne dizini %s yok; şurayı denetleyin: .git/objects/info/alternates"
+
+#, c-format
+msgid "unable to normalize alternate object path: %s"
+msgstr "alternatif nesne yolu olağanlaştırılamıyor: %s"
+
+#, c-format
+msgid "unable to read alternates file '%s'"
+msgstr "\"%s\" alternatifler dosyası okunamıyor"
+
+#, c-format
+msgid "%s: ignoring alternate object stores, nesting too deep"
+msgstr "%s: alternatif nesne depoları yok sayılıyor, iç içe geçme pek derin"
 
 msgid ""
 "There are too many unreachable loose objects; run 'git prune' to remove them."
@@ -20574,18 +20903,18 @@ msgstr "gevşek nesne %s açılamıyor"
 
 #, c-format
 msgid "unable to parse %s header"
-msgstr "%s üstbilgisi ayrıştırılamıyor"
+msgstr "%s üst bilgisi ayrıştırılamıyor"
 
 msgid "invalid object type"
 msgstr "geçersiz nesne türü"
 
 #, c-format
 msgid "unable to unpack %s header"
-msgstr "%s üstbilgisi açılamıyor"
+msgstr "%s üst bilgisi açılamıyor"
 
 #, c-format
 msgid "header for %s too long, exceeds %d bytes"
-msgstr "%s üstbilgisi pek uzun, %d bayt'ı aşıyor"
+msgstr "%s üst bilgisi pek uzun, %d bayt'ı aşıyor"
 
 #, c-format
 msgid "loose object %s (stored in %s) is corrupt"
@@ -20665,14 +20994,14 @@ msgstr "'%s' paketi için geçersiz rev-index"
 msgid "object database transaction already pending"
 msgstr "nesne veri tabanı işlemi halihazırda bekliyor"
 
-msgid "failed to start ODB transaction"
-msgstr "ODB işlemi başlatılamadı"
+msgid "failed to start object transaction"
+msgstr "nesne işlemi başlatılamadı"
 
-msgid "failed to commit ODB transaction"
-msgstr "ODB işlemi işlenemedi"
+msgid "failed to commit object transaction"
+msgstr "nesne işlemi işlenemedi"
 
-msgid "failed to finalize ODB transaction"
-msgstr "ODB işlemi sonuçlandırılamadı"
+msgid "failed to finalize object transaction"
+msgstr "nesne işlemi sonuçlandırılamadı"
 
 #, c-format
 msgid "duplicate entry when writing bitmap index: %s"
@@ -20692,7 +21021,7 @@ msgid "corrupted bitmap index (too small)"
 msgstr "hasarlı biteşlem indeksi (pek küçük)"
 
 msgid "corrupted bitmap index file (wrong header)"
-msgstr "hasarlı biteşlem indeks dosyası (yanlış üstbilgi)"
+msgstr "hasarlı biteşlem indeks dosyası (yanlış üst bilgi)"
 
 #, c-format
 msgid "unsupported version '%d' for bitmap index file"
@@ -20700,7 +21029,7 @@ msgstr "biteşlem indeks dosyası için desteklenmeyen sürüm '%d'"
 
 msgid "corrupted bitmap index file (too short to fit hash cache)"
 msgstr ""
-"hasarlı biteşlem indeks dosyası (sağlama önbelleğine sığmak için pek küçük)"
+"hasarlı biteşlem indeks dosyası (sağlama ön belleğine sığmak için pek küçük)"
 
 msgid "corrupted bitmap index file (too short to fit lookup table)"
 msgstr ""
@@ -20709,7 +21038,7 @@ msgstr ""
 msgid ""
 "corrupted bitmap index file (too short to fit pseudo-merge table header)"
 msgstr ""
-"hasarlı biteşlem indeks dosyası (yalancı birleştirme tablo üstbilgisine "
+"hasarlı biteşlem indeks dosyası (yalancı birleştirme tablo üst bilgisine "
 "sığmak için pek kısa)"
 
 msgid "corrupted bitmap index file (too short to fit pseudo-merge table)"
@@ -20726,7 +21055,7 @@ msgstr "biteşlem indeksinde yinelenen girdi: '%s'"
 
 #, c-format
 msgid "corrupt ewah bitmap: truncated header for entry %d"
-msgstr "hasarlı ewah biteşlemi: %d girdisi için kısaltılmış üstbilgi"
+msgstr "hasarlı ewah biteşlemi: %d girdisi için kısaltılmış üst bilgi"
 
 #, c-format
 msgid "corrupt ewah bitmap: commit index %u out of range"
@@ -20767,7 +21096,7 @@ msgstr "hasarlı biteşlem arama tablosu: işleme indeksi %u, erim dışında"
 #, c-format
 msgid "corrupt ewah bitmap: truncated header for bitmap of commit \"%s\""
 msgstr ""
-"hasarlı ewah biteşlemi: \"%s\" işlemesinin biteşleminde kısaltılmış üstbilgi"
+"hasarlı ewah biteşlemi: \"%s\" işlemesinin biteşleminde kısaltılmış üst bilgi"
 
 #, c-format
 msgid "unable to load pack: '%s', disabling pack-reuse"
@@ -20845,7 +21174,7 @@ msgid "pack everything"
 msgstr "her şeyi paketle"
 
 msgid "prune loose refs (default)"
-msgstr "gevşek başvuruları buda (öntanımlı)"
+msgstr "gevşek başvuruları buda (varsayılan)"
 
 msgid "auto-pack refs as needed"
 msgstr "gerekirse başvuruları paketle"
@@ -20958,11 +21287,11 @@ msgstr "%s değeri, %s için, [%<PRIdMAX>, %<PRIdMAX>] eriminde değil"
 
 #, c-format
 msgid "%s expects an integer value with an optional k/m/g suffix"
-msgstr "%s bir tamsayı bekliyor, isteğe bağlı k/m/g eki ile"
+msgstr "%s bir tam sayı bekliyor, isteğe bağlı k/m/g eki ile"
 
 #, c-format
 msgid "%s expects a non-negative integer value with an optional k/m/g suffix"
-msgstr "%s negatif olmayan bir tamsayı bekliyor, isteğe bağlı k/m/g eki ile"
+msgstr "%s negatif olmayan bir tam sayı bekliyor, isteğe bağlı k/m/g eki ile"
 
 #, c-format
 msgid "ambiguous option: %s (could be --%s%s or --%s%s)"
@@ -20989,7 +21318,7 @@ msgstr "bilinmeyen anahtar '%c'"
 
 #, c-format
 msgid "unknown non-ascii option in string: `%s'"
-msgstr "dizi içinde bilinmeyen ascii dışı seçenek: '%s'"
+msgstr "dizge içinde bilinmeyen ascii dışı seçenek: '%s'"
 
 #. TRANSLATORS: The "<%s>" part of this string
 #. stands for an optional value given to a command
@@ -21040,6 +21369,13 @@ msgstr " <%s>"
 msgid "..."
 msgstr "..."
 
+msgid "-NUM"
+msgstr "-SAYI"
+
+#, c-format
+msgid "opposite of --no-%s"
+msgstr "--no-%s karşıtı"
+
 #, c-format
 msgid "usage: %s"
 msgstr "kullanım: %s"
@@ -21078,13 +21414,6 @@ msgstr "%*s%s"
 msgid "    %s"
 msgstr "    %s"
 
-msgid "-NUM"
-msgstr "-SAYI"
-
-#, c-format
-msgid "opposite of --no-%s"
-msgstr "--no-%s karşıtı"
-
 msgid "expiry-date"
 msgstr "son kullanım tarihi"
 
@@ -21101,7 +21430,7 @@ msgid "use <n> digits to display object names"
 msgstr "nesne adlarını görüntülemek için <n> basamak kullan"
 
 msgid "prefixed path to initial superproject"
-msgstr "yol, ilk üst projeye öneklendi"
+msgstr "ilk üst projeye ön eklenmiş yol"
 
 msgid "how to strip spaces and #comments from message"
 msgstr "iletiden boşlukları ve #yorumları çıkart"
@@ -21278,9 +21607,6 @@ msgstr "--pretty biçimi ayrıştırılamıyor"
 msgid "%s is not supported by this command"
 msgstr "%s, bu komut tarafından desteklenmiyor"
 
-msgid "lazy fetching disabled; some objects may not be available"
-msgstr "gerekince getirme devre dışı; bazı nesneler kullanılamayabilir"
-
 msgid "promisor-remote: unable to fork off fetch subprocess"
 msgstr "promisor-remote: getirme alt süreci çatallanamıyor"
 
@@ -21293,6 +21619,17 @@ msgstr "promisor-remote: alt sürecine getirmek için stdin kapatılamıyor"
 #, c-format
 msgid "promisor remote name cannot begin with '/': %s"
 msgstr "vaatçi uzak konum adı \"/\" ile başlayamaz: %s"
+
+msgid "lazy fetching disabled; some objects may not be available"
+msgstr "gerekince getirme devre dışı; bazı nesneler kullanılamayabilir"
+
+#, c-format
+msgid ""
+"too many nested lazy fetches (%d); is a promisor remote pointing at the "
+"repository itself?"
+msgstr ""
+"pek çok iç içe geçmiş tembel getirme (%d); vaatçi bir uzak konum deponun "
+"kendisine mi işaret ediyor?"
 
 #, c-format
 msgid "could not fetch %s from promisor remote"
@@ -21322,20 +21659,21 @@ msgid ""
 "couldn't generate a valid remote name from advertised url '%s', ignoring "
 "this remote"
 msgstr ""
-"Tanıtılan \"%s\" URL'sinden geçerli bir uzak konum adı üretilemedi, bu uzak "
-"konum yok sayılıyor"
+"Öne sürülen \"%s\" URL'sinden geçerli bir uzak konum adı üretilemedi, bu "
+"uzak konum yok sayılıyor"
 
 #, c-format
 msgid ""
 "generated remote name '%s' from advertised url '%s' is invalid, ignoring "
 "this remote"
 msgstr ""
-"Şu URL'den üretilmiş uzak konum adı \"%s\" geçersiz, bu uzak konum yok "
-"sayılıyor: \"%s\""
+"Öne sürülen URL'den üretilmiş uzak konum adı \"%s\" geçersiz, bu uzak konum "
+"yok sayılıyor: \"%s\""
 
 #, c-format
 msgid "couldn't normalize advertised url '%s', ignoring this remote"
-msgstr "tanıtılan URL \"%s\" olağanlaştırılamadı, bu uzak konum yok sayılıyor"
+msgstr ""
+"öne sürülen URL \"%s\" olağanlaştırılamadı, bu uzak konum yok sayılıyor"
 
 #, c-format
 msgid "Auto-creating promisor remote '%s' for URL '%s'\n"
@@ -21395,8 +21733,7 @@ msgstr "kabul edilmiş vaatçi uzak konum '%s' bulunamadı"
 
 #, c-format
 msgid "promisor remote '%s' advertised invalid filter '%s': %s"
-msgstr ""
-"vaatçi uzak konum \"%s\", geçersiz \"%s\" süzgecinin tanıtımını yaptı: %s"
+msgstr "vaatçi uzak konum \"%s\", geçersiz \"%s\" süzgecini öne sürdü: %s"
 
 msgid "object-info: expected flush after arguments"
 msgstr "object-info: argümanlardan sonra floş bekleniyordu"
@@ -21410,15 +21747,15 @@ msgstr "%s için yalancı birleştirme düzenli ifadesi yüklenemedi: '%s'"
 
 #, c-format
 msgid "%s must be non-negative, using default"
-msgstr "%s negatif dışı bir değer olmalı, öntanımlı değer kullanılıyor"
+msgstr "%s negatif olmayan bir değer olmalıdır, varsayılan kullanılıyor"
 
 #, c-format
 msgid "%s must be between 0 (exclusive) and 1, using default"
-msgstr "%s, 0 (0 dışında) ve 1 arasında olmalıdır, öntanımlı kullanılıyor"
+msgstr "%s, 0 (hariç) ve 1 arasında olmalıdır, varsayılan kullanılıyor"
 
 #, c-format
 msgid "%s must be positive, using default"
-msgstr "%s pozitif olmalıdır, öntanımlı kullanılıyor"
+msgstr "%s pozitif olmalıdır, varsayılan kullanılıyor"
 
 #, c-format
 msgid "pseudo-merge group '%s' missing required pattern"
@@ -21484,7 +21821,7 @@ msgstr ""
 
 #, c-format
 msgid "could not parse git header '%.*s'"
-msgstr "git üstbilgisi '%.*s' ayrıştırılamadı"
+msgstr "git üst bilgisi \"%.*s\" ayrıştırılamadı"
 
 msgid "failed to generate diff"
 msgstr "diff oluşturulamadı"
@@ -21501,14 +21838,18 @@ msgstr ""
 
 #, c-format
 msgid "could not parse log for '%s'"
-msgstr "'%s' günlüğü ayrıştırılamadı"
+msgstr "\"%s\" günlüğü ayrıştırılamadı"
 
 #, c-format
 msgid "invalid extra cruft tip: '%s'"
-msgstr "geçersiz ek süprüntü ucu: '%s'"
+msgstr "geçersiz ek süprüntü ucu: \"%s\""
 
 msgid "unable to enumerate additional recent objects"
 msgstr "ek son kullanılan nesneler numaralandırılamıyor"
+
+#, c-format
+msgid "index entry path is too long (%<PRIuMAX> bytes)"
+msgstr "indeks girdi yolu pek uzun (%<PRIuMAX> bayt)"
 
 #, c-format
 msgid "remove '%s'\n"
@@ -21662,8 +22003,8 @@ msgid ""
 "Skipping submodule due to ignore=all: %s\n"
 "Use --force if you really want to add the submodule."
 msgstr ""
-"ignore=all nedeniyle altmodül atlanıyor: %s\n"
-"Altmodülü eklemeyi gerçekten istiyorsanız --force kullanın."
+"ignore=all nedeniyle alt modül atlanıyor: %s\n"
+"Alt modülü eklemeyi gerçekten istiyorsanız --force kullanın."
 
 #, c-format
 msgid "unexpected diff status %c"
@@ -21677,6 +22018,9 @@ msgstr ""
 "Bunu \"git rebase --edit-todo\" ile düzeltebilir ve ardından 'git rebase --"
 "continue' yapabilirsiniz.\n"
 "Yeniden temellendirmeyi durdurmak isterseniz \"git rebase --abort\" yapın.\n"
+
+msgid "missing value for option rebase.missingCommitsCheck. Ignoring."
+msgstr "rebase.missingCommitsCheck seçeneği için eksik değer. Yok sayılıyor."
 
 #, c-format
 msgid ""
@@ -21948,7 +22292,7 @@ msgstr "biçim: %%(end) ögeciği eş ögeciği olmadan kullanıldı"
 
 #, c-format
 msgid "malformed format string %s"
-msgstr "hatalı oluşturulmuş biçim dizisi %s"
+msgstr "hatalı oluşturulmuş biçim dizgesi %s"
 
 #, c-format
 msgid "this command reject atom %%(%.*s)"
@@ -22068,7 +22412,7 @@ msgid ""
 "\n"
 "\tgit branch -m <name>\n"
 msgstr ""
-"Başlangıç dal adı olarak '%s' kullanılıyor. Öntanımlı dal\n"
+"Başlangıç dal adı olarak '%s' kullanılıyor. Varsayılan dal\n"
 "adı Git 3.0 sürümünde 'main' olarak değiştirilecektir. Tüm yeni\n"
 "depolarınızda kullanılacak dal adını ayarlamak ve bu iletiyi susturmak\n"
 "için şu komutu kullanın:\n"
@@ -22394,7 +22738,7 @@ msgstr "istek söndürülemiyor; 'zlib end' hatası %d"
 
 #, c-format
 msgid "%d bytes of length header were received"
-msgstr "üstbilginin %d baytı alındı"
+msgstr "üst bilginin %d baytı alındı"
 
 #, c-format
 msgid "%d bytes of body are still expected"
@@ -22523,13 +22867,13 @@ msgid ""
 "\n"
 "Neither worked, so we gave up. You must fully qualify the ref."
 msgstr ""
-"Sağladığınız kaynak tam bir başvuru belirteci değil (örneğin \"refs/\"\n"
+"Sağladığınız kaynak tam bir başvuru adı değil (örneğin \"refs/\"\n"
 "ile başlamıyor. Bununla ne demek istediğinizi bulabilmek için:\n"
 "\n"
-"- Uzak konumda '%s' ile eşleşen bir başvuru aradık.\n"
-"- İtilen <kaynak>'ın ('%s') \"refs/{heads,tags}/\" içinde bir\n"
+"- Uzak konumda \"%s\" ile eşleşen bir başvuru aradık.\n"
+"- İtilen <kaynak>'ın (\"%s\") \"refs/{heads,tags}/\" içinde bir\n"
 "  başvuru olup olmadığına baktık. Eğer öyleyse uzak konum tarafında\n"
-"  eşleşen bir refs/{heads,tags}/ öneki ekledik.\n"
+"  eşleşen bir refs/{heads,tags}/ ön eki ekledik.\n"
 "\n"
 "Hiçbiri işe yaramadı, biz de bıraktık. Başvuruyu tam olarak "
 "nitelendirmelisiniz."
@@ -22605,15 +22949,18 @@ msgstr "böyle bir dal yok: \"%s\""
 
 #, c-format
 msgid "no upstream configured for branch '%s'"
-msgstr "\"%s\" dalı için üstkaynak yapılandırılmamış"
+msgstr "\"%s\" dalı için üst kaynak yapılandırılmamış"
 
 #, c-format
 msgid "upstream branch '%s' not stored as a remote-tracking branch"
-msgstr "üstkaynak dalı \"%s\" bir uzak izleme dalı olarak depolanmıyor"
+msgstr "üst kaynak dalı \"%s\" bir uzak izleme dalı olarak depolanmıyor"
 
 #, c-format
 msgid "push destination '%s' on remote '%s' has no local tracking branch"
 msgstr "\"%s\" itme hedefinin (\"%s\" uzak konumunda) yerel izleme dalı yok"
+
+msgid "cannot resolve 'simple' push to a single destination"
+msgstr "tek bir konuma \"simple\" itme çözülemiyor"
 
 #, c-format
 msgid "branch '%s' has no remote for pushing"
@@ -22625,9 +22972,6 @@ msgstr "\"%s\" için olan başvuru belirteçleri \"%s\" içermiyor"
 
 msgid "push has no destination (push.default is 'nothing')"
 msgstr "itilecek bir hedef yok (push.default: \"nothing\")"
-
-msgid "cannot resolve 'simple' push to a single destination"
-msgstr "tek bir konuma \"simple\" itme çözülemiyor"
 
 #, c-format
 msgid "couldn't find remote ref %s"
@@ -22710,10 +23054,14 @@ msgstr ""
 
 #, c-format
 msgid "Your branch is based on '%s', but the upstream is gone.\n"
-msgstr "Dalınız '%s' temelli; ancak üstkaynak kaybolmuş.\n"
+msgstr "Dalınız '%s' temelli; ancak üst kaynak kaybolmuş.\n"
 
 msgid "  (use \"git branch --unset-upstream\" to fixup)\n"
 msgstr "  (düzeltmek için \"git branch --unset-upstream\" kullan)\n"
+
+#, c-format
+msgid "'%s' is not a valid refname"
+msgstr "\"%s\", geçerli bir başvuru adı değil"
 
 #, c-format
 msgid "cannot parse expected object name '%s'"
@@ -22758,12 +23106,12 @@ msgstr ""
 msgid "unexpected MIDX output: '%s'"
 msgstr "beklenmedik MIDX çıktısı: \"%s\""
 
+msgid "too many objects in MIDX compaction step"
+msgstr "MIDX sıkıştırma adımı sırasında pek çok nesne"
+
 #, c-format
 msgid "could not load pack %<PRIu32> from MIDX"
 msgstr "MIDX'ten %<PRIu32> paketi yüklenemedi"
-
-msgid "too many objects in MIDX compaction step"
-msgstr "MIDX sıkıştırma adımı sırasında pek çok nesne"
 
 #, c-format
 msgid "could not find preferred pack for MIDX %s"
@@ -22794,7 +23142,7 @@ msgstr "vaatçi paketleri yeniden paketlemek üzere pack-objects başlatılamad�
 
 #, c-format
 msgid "pack prefix %s does not begin with objdir %s"
-msgstr "paket öneki %s, nesne dizini %s ile başlamıyor"
+msgstr "paket ön eki %s, nesne dizini %s ile başlamıyor"
 
 #, c-format
 msgid "renaming pack to '%s' failed"
@@ -22860,10 +23208,6 @@ msgstr "\"--linearize\", birden çok dalla kullanılamaz"
 msgid "'--ref' cannot be used with multiple revision ranges"
 msgstr "\"--ref\", birden çok revizyon erimiyle kullanılamaz"
 
-#, c-format
-msgid "'%s' is not a valid refname"
-msgstr "\"%s\", geçerli bir başvuru adı değil"
-
 msgid "compatibility hash algorithm support requires Rust"
 msgstr "uyumluluk sağlaması algoritması desteği Rust gerektirir"
 
@@ -22894,36 +23238,40 @@ msgid "Staged '%s' using previous resolution."
 msgstr "'%s' bir önceki çözüm kullanılarak hazırlama alanına alındı."
 
 #, c-format
+msgid "could not copy resolution for '%s'"
+msgstr "\"%s\" için olan çözüm kopyalanamadı"
+
+#, c-format
 msgid "Recorded resolution for '%s'."
-msgstr "'%s' için çözüm kaydedildi."
+msgstr "\"%s\" için olan çözüm kaydedildi."
 
 #, c-format
 msgid "Resolved '%s' using previous resolution."
-msgstr "'%s' bir önceki çözüm kullanılarak çözüldü."
+msgstr "\"%s\", bir önceki çözüm kullanılarak çözüldü."
 
 #, c-format
 msgid "cannot unlink stray '%s'"
-msgstr "'%s' başıboşunun bağlantısı kesilemiyor"
+msgstr "\"%s\" başıboşunun bağlantısı kesilemiyor"
 
 #, c-format
 msgid "Recorded preimage for '%s'"
-msgstr "'%s' için öngörüntü kaydedildi"
+msgstr "\"%s\" için olan ön görüntü kaydedildi"
 
 #, c-format
 msgid "failed to update conflicted state in '%s'"
-msgstr "'%s' içindeki çakışan durum güncellenemedi"
+msgstr "\"%s\" içindeki çakışan durum güncellenemedi"
 
 #, c-format
 msgid "no remembered resolution for '%s'"
-msgstr "'%s' için hatırlanan çözüm yok"
+msgstr "\"%s\" için anımsanan çözüm yok"
 
 #, c-format
 msgid "Updated preimage for '%s'"
-msgstr "'%s' için öngörüntü güncellendi"
+msgstr "\"%s\" için olan ön görüntü güncellendi"
 
 #, c-format
 msgid "Forgot resolution for '%s'\n"
-msgstr "'%s' için çözüm unutuldu\n"
+msgstr "\"%s\" için olan çözüm unutuldu\n"
 
 msgid "unable to open rr-cache directory"
 msgstr "rr-cache dizini açılamıyor"
@@ -22954,12 +23302,9 @@ msgstr "resolve-undo, kayıp olan '%s' ögesini kaydetmiş"
 msgid "%s exists but is a symbolic ref"
 msgstr "%s var; ancak bir sembolik bağ"
 
-msgid ""
-"--merge requires one of the pseudorefs MERGE_HEAD, CHERRY_PICK_HEAD, "
-"REVERT_HEAD or REBASE_HEAD"
+msgid "--merge requires an ongoing merge, cherry-pick, revert or rebase"
 msgstr ""
-"--merge; MERGE_HEAD, CHERRY_PICK_HEAD, REVERT_HEAD veya REBASE_HEAD yalancı "
-"başvurularından birini gerektiriyor"
+"--merge; sürmekte olan bir merge, cherry-pick, revert veya rebase gerektirir"
 
 #, c-format
 msgid "could not get commit for --ancestry-path argument %s"
@@ -22970,14 +23315,14 @@ msgstr "--unpacked=<paketdosyası> artık desteklenmiyor"
 
 #, c-format
 msgid "invalid option '%s' in --stdin mode"
-msgstr "--stdin kipinde geçersiz seçenek '%s'"
+msgstr "--stdin kipinde geçersiz seçenek \"%s\""
 
 msgid "your current branch appears to be broken"
 msgstr "geçerli dalınız bozuk gibi görünüyor"
 
 #, c-format
 msgid "your current branch '%s' does not have any commits yet"
-msgstr "geçerli dalınız '%s' içinde henüz bir işleme yok"
+msgstr "geçerli dalınız \"%s\" içinde henüz bir işleme yok"
 
 msgid "object filtering requires --objects"
 msgstr "nesne süzme --objects gerektiriyor"
@@ -23020,7 +23365,7 @@ msgid "could not toggle maintenance"
 msgstr "bakım devreye alınamadı/devreden çıkarılamadı"
 
 msgid "could not start the FSMonitor daemon"
-msgstr "FSMonitor ardalan süreci başlatılamadı"
+msgstr "FSMonitor art alan süreci başlatılamadı"
 
 msgid "could not turn off maintenance"
 msgstr "bakım ayarı kapatılamadı"
@@ -23034,16 +23379,16 @@ msgstr "uzak konum HEAD'i bir dal değil: '%.*s'"
 
 msgid "failed to get default branch name from remote; using local default"
 msgstr ""
-"uzak konumdan öntanımlı dal adı alınamadı; yerel öntanımlı kullanılıyor"
+"uzak konumdan varsayılan dal adı alınamadı; yerel varsayılan kullanılıyor"
 
 msgid "failed to get default branch name"
-msgstr "öntanımlı dal adı alınamadı"
+msgstr "varsayılan dal adı alınamadı"
 
 msgid "failed to unregister repository"
 msgstr "depo kaydı silinemedi"
 
 msgid "failed to stop the FSMonitor daemon"
-msgstr "FSMonitor ardalan süreci durdurulamadı"
+msgstr "FSMonitor art alan süreci durdurulamadı"
 
 msgid "failed to delete enlistment directory"
 msgstr "gönüllü kayıt dizini silinemedi"
@@ -23079,23 +23424,23 @@ msgstr "'%s' ögesinden çalışma ağacı adı ortaya çıkarılamıyor"
 
 #, c-format
 msgid "directory '%s' exists already"
-msgstr "'%s' dizini halihazırda var"
+msgstr "\"%s\" dizini halihazırda var"
 
 #, c-format
 msgid "failed to get default branch for '%s'"
-msgstr "'%s' için öntanımlı dal alınamadı"
+msgstr "\"%s\" için varsayılan dal alınamadı"
 
 #, c-format
 msgid "could not configure remote in '%s'"
-msgstr "'%s' içindeki uzak konum yapılandırılamadı"
+msgstr "\"%s\" içindeki uzak konum yapılandırılamadı"
 
 #, c-format
 msgid "could not disable tags in '%s'"
-msgstr "'%s' içindeki etiketler devre dışı bırakılamıyor"
+msgstr "\"%s\" içindeki etiketler devre dışı bırakılamıyor"
 
 #, c-format
 msgid "could not configure '%s'"
-msgstr "'%s' yapılandırılamadı"
+msgstr "\"%s\" yapılandırılamadı"
 
 msgid "partial clone failed; attempting full clone"
 msgstr "kısımsal klonlama başarısız; tam klonlama deneniyor"
@@ -23348,7 +23693,7 @@ msgid "%s: Unable to write new index file"
 msgstr "%s: Yeni indeks dosyası yazılamıyor"
 
 msgid "unable to update cache tree"
-msgstr "önbellek ağacı güncellenemiyor"
+msgstr "ön bellek ağacı güncellenemiyor"
 
 msgid "could not resolve HEAD commit"
 msgstr "HEAD işlemesi çözülemedi"
@@ -23580,7 +23925,7 @@ msgstr "%s uygulanamadı... %s"
 
 #, c-format
 msgid "dropping %s %s -- patch contents already upstream\n"
-msgstr "%s %s bırakılıyor -- yama içeriği halihazırda üstkaynakta\n"
+msgstr "%s %s bırakılıyor -- yama içeriği halihazırda üst kaynakta\n"
 
 #, c-format
 msgid "git %s: failed to read the index"
@@ -23686,13 +24031,13 @@ msgid "cannot revert during a cherry-pick."
 msgstr "bir seç-al sırasında geri al yapılamıyor."
 
 msgid "trailers file contains empty line"
-msgstr "artbilgi dosyasında boş satır var"
+msgstr "art bilgi dosyasında boş satır var"
 
 msgid "trailers file is empty"
-msgstr "artbilgi dosyası boş"
+msgstr "art bilgi dosyası boş"
 
 msgid "cannot read trailers files"
-msgstr "artbilgi dosyaları okunamıyor"
+msgstr "art bilgi dosyaları okunamıyor"
 
 msgid "unusable squash-onto"
 msgstr "kullanılabilir olmayan squash-onto"
@@ -24173,8 +24518,8 @@ msgid "failed to stat '%*s%s%s'"
 msgstr "'%*s%s%s' bilgileri alınamadı"
 
 #, c-format
-msgid "safe.directory '%s' not absolute"
-msgstr "safe.directory '%s' mutlak değil"
+msgid "%s '%s' not absolute"
+msgstr "%s \"%s\" mutlak değil"
 
 #, c-format
 msgid ""
@@ -24223,6 +24568,10 @@ msgstr "çıplak depo '%s', kullanılamaz (safe.bareRepository '%s')"
 #, c-format
 msgid "unknown ref storage format: '%s'"
 msgstr "bilinmeyen başvuru depolama biçimi: \"%s\""
+
+#, c-format
+msgid "unknown object storage format: '%s'"
+msgstr "bilinmeyen nesne depolama biçimi: \"%s\""
 
 #, c-format
 msgid ""
@@ -24286,6 +24635,23 @@ msgstr "%d dosya türü ele alınamıyor"
 msgid "unable to move %s to %s"
 msgstr "%s şuraya taşınamıyor: %s"
 
+#, c-format
+msgid "unknown ref storage format specified via command line: '%s'"
+msgstr ""
+"komut satırı ile belirtilmiş bilinmeyen başvuru depolama biçimi: \"%s\""
+
+#, c-format
+msgid "unknown ref storage format specified via %s: '%s'"
+msgstr "%s ile belirtilmiş bilinmeyen başvuru depolama biçimi: \"%s\""
+
+#, c-format
+msgid "unknown object storage format specified via command line: '%s'"
+msgstr "komut satırı ile belirtilmiş bilinmeyen nesne depolama biçimi: \"%s\""
+
+#, c-format
+msgid "unknown object storage format specified via %s: '%s'"
+msgstr "%s ile belirtilmiş bilinmeyen nesne depolama biçimi: \"%s\""
+
 msgid "attempt to reinitialize repository with different hash"
 msgstr "depoyu başka bir sağlama ile yeniden ilklendirme deneniyor"
 
@@ -24294,29 +24660,27 @@ msgid ""
 msgstr ""
 "depo başka bir başvuru depolama biçimiyle yeniden ilklendirilmeye çalışılıyor"
 
+msgid ""
+"attempt to reinitialize repository with different reference storage payload"
+msgstr ""
+"depo, başka bir başvuru depolama yüküyle yeniden ilklendirilmeye çalışılıyor"
+
+msgid "attempt to reinitialize repository with different object storage format"
+msgstr ""
+"depo, başka bir nesne depolama biçimiyle yeniden ilklendirilmeye çalışılıyor"
+
+msgid ""
+"attempt to reinitialize repository with different object storage payload"
+msgstr ""
+"depo, başka bir nesne depolama yüküyle yeniden ilklendirilmeye çalışılıyor"
+
 #, c-format
 msgid "%s already exists"
 msgstr "%s halihazırda var"
 
 #, c-format
-msgid "Reinitialized existing shared Git repository in %s%s\n"
-msgstr "%s%s içindeki var olan paylaşılan Git deposu yeniden ilklendirildi\n"
-
-#, c-format
-msgid "Reinitialized existing Git repository in %s%s\n"
-msgstr "%s%s içindeki var olan Git deposu yeniden ilklendirildi\n"
-
-#, c-format
-msgid "Initialized empty shared Git repository in %s%s\n"
-msgstr "%s%s içinde paylaşılan boş Git deposu ilklendirildi\n"
-
-#, c-format
-msgid "Initialized empty Git repository in %s%s\n"
-msgstr "%s%s içinde boş Git deposu ilklendirildi\n"
-
-#, c-format
-msgid "unrecognized value for '%s': '%s'"
-msgstr "\"%s\" için geçersiz değer: \"%s\""
+msgid "unrecognized value for '%s': '%.*s'"
+msgstr "\"%s\" için tanımlanamayan değer: \"%.*s\""
 
 #, c-format
 msgid "index entry is a directory, but not sparse (%08x)"
@@ -24405,7 +24769,7 @@ msgstr "%s %s"
 
 #, c-format
 msgid "ignoring suspicious submodule name: %s"
-msgstr "kuşku doğuran altmodül yok sayılıyor: %s"
+msgstr "kuşku doğuran alt modül adı yok sayılıyor: %s"
 
 msgid "negative values not allowed for submodule.fetchJobs"
 msgstr "submodule.fetchJobs için negatif değerlere izin verilmiyor"
@@ -24437,11 +24801,11 @@ msgstr "güncellenmiş .gitmodules'u hazırlama başarısız oldu"
 
 #, c-format
 msgid "in unpopulated submodule '%s'"
-msgstr "içi doldurulmamış '%s' altmodülünde"
+msgstr "içi doldurulmamış '%s' alt modülünde"
 
 #, c-format
 msgid "Pathspec '%s' is in submodule '%.*s'"
-msgstr "Yol belirteci '%s' '%.*s' altmodülünde"
+msgstr "Yol belirteci '%s' '%.*s' alt modülünde"
 
 #, c-format
 msgid "bad --ignore-submodules argument: %s"
@@ -24452,55 +24816,55 @@ msgid ""
 "Submodule in commit %s at path: '%s' collides with a submodule named the "
 "same. Skipping it."
 msgstr ""
-"%s işlemesinde '%s' yolunda bulunan altmodül, aynı adlı bir altmodülle "
+"%s işlemesinde '%s' yolunda bulunan alt modül, aynı adlı bir alt modülle "
 "çarpışıyor. Atlanıyor."
 
 #, c-format
 msgid "submodule entry '%s' (%s) is a %s, not a commit"
-msgstr "altmodül girdisi '%s' (%s) bir %s, işleme değil"
+msgstr "alt modül girdisi '%s' (%s) bir %s, işleme değil"
 
 #, c-format
 msgid ""
 "Could not run 'git rev-list <commits> --not --remotes -n 1' command in "
 "submodule %s"
 msgstr ""
-"'%s' altmodülünde 'git rev-list <commits> --not --remotes -n 1' "
+"'%s' alt modülünde 'git rev-list <commits> --not --remotes -n 1' "
 "çalıştırılamadı"
 
 #, c-format
 msgid "process for submodule '%s' failed"
-msgstr "'%s' altmodülü için işlem başarısız oldu"
+msgstr "'%s' alt modülü için işlem başarısız oldu"
 
 #, c-format
 msgid "Pushing submodule '%s'\n"
-msgstr "'%s' altmodülü itiliyor\n"
+msgstr "'%s' alt modülü itiliyor\n"
 
 #, c-format
 msgid "Unable to push submodule '%s'\n"
-msgstr "'%s' altmodülü itilemiyor\n"
+msgstr "'%s' alt modülü itilemiyor\n"
 
 #, c-format
 msgid "Fetching submodule %s%s\n"
-msgstr "%s%s altmodülü getiriliyor\n"
+msgstr "%s%s alt modülü getiriliyor\n"
 
 #, c-format
 msgid "Could not access submodule '%s'\n"
-msgstr "'%s' altmodülüne erişilemedi\n"
+msgstr "'%s' alt modülüne erişilemedi\n"
 
 #, c-format
 msgid "Could not access submodule '%s' at commit %s\n"
-msgstr "'%s' altmodülüne %s işlemesinde erişilemedi\n"
+msgstr "'%s' alt modülüne %s işlemesinde erişilemedi\n"
 
 #, c-format
 msgid "Fetching submodule %s%s at commit %s\n"
-msgstr "%s%s altmodülü %s işlemesinde getiriliyor\n"
+msgstr "%s%s alt modülü %s işlemesinde getiriliyor\n"
 
 #, c-format
 msgid ""
 "Errors during submodule fetch:\n"
 "%s"
 msgstr ""
-"Altmodül getirilirken hata:\n"
+"Alt modül getirilirken hata:\n"
 "%s"
 
 #, c-format
@@ -24509,61 +24873,61 @@ msgstr "'%s' bir git deposu olarak tanımlanamadı"
 
 #, c-format
 msgid "Could not run 'git status --porcelain=2' in submodule %s"
-msgstr "'%s' altmodülü içinde 'git status --porcelain=2' çalıştırılamadı"
+msgstr "'%s' alt modülü içinde 'git status --porcelain=2' çalıştırılamadı"
 
 #, c-format
 msgid "'git status --porcelain=2' failed in submodule %s"
-msgstr "'%s' altmodülü içinde 'git status --porcelain=2' başarısız oldu"
+msgstr "'%s' alt modülü içinde 'git status --porcelain=2' başarısız oldu"
 
 #, c-format
 msgid "could not start 'git status' in submodule '%s'"
-msgstr "'%s' altmodülü içinde 'git status' başlatılamadı"
+msgstr "'%s' alt modülü içinde 'git status' başlatılamadı"
 
 #, c-format
 msgid "could not run 'git status' in submodule '%s'"
-msgstr "'%s' altmodülü içinde 'git status' çalıştırılamadı"
+msgstr "'%s' alt modülü içinde 'git status' çalıştırılamadı"
 
 #, c-format
 msgid "Could not unset core.worktree setting in submodule '%s'"
-msgstr "'%s' altmodülü içinde core.worktree ayarı kapatılamadı"
+msgstr "'%s' alt modülü içinde core.worktree ayarı kapatılamadı"
 
 #, c-format
 msgid "could not recurse into submodule '%s'"
-msgstr "'%s' altmodülüne özyinelenemedi"
+msgstr "'%s' alt modülüne özyinelenemedi"
 
 msgid "could not reset submodule index"
-msgstr "altmodül indeksi sıfırlanamadı"
+msgstr "alt modül indeksi sıfırlanamadı"
 
 #, c-format
 msgid "submodule '%s' has dirty index"
-msgstr "'%s' altmodülü indeksi kirli"
+msgstr "'%s' alt modülü indeksi kirli"
 
 #, c-format
 msgid "Submodule '%s' could not be updated."
-msgstr "'%s' altmodülü güncellenemedi."
+msgstr "'%s' alt modülü güncellenemedi."
 
 #, c-format
 msgid "submodule git dir '%s' is inside git dir '%.*s'"
-msgstr "altmodül git dizini '%s', '%.*s' git dizini içinde"
+msgstr "alt modül git dizini '%s', '%.*s' git dizini içinde"
 
 #, c-format
 msgid "expected '%.*s' in submodule path '%s' not to be a symbolic link"
 msgstr ""
-"'%.*s' ögesinin bir sembolik bağ olması beklenmiyordu, '%s' altmodül yolunda"
+"'%.*s' ögesinin bir sembolik bağ olması beklenmiyordu, '%s' alt modül yolunda"
 
 #, c-format
 msgid "expected submodule path '%s' not to be a symbolic link"
-msgstr "'%s' altmodül yolunun bir sembolik bağ olması beklenmiyordu"
+msgstr "'%s' alt modül yolunun bir sembolik bağ olması beklenmiyordu"
 
 #, c-format
 msgid ""
 "relocate_gitdir for submodule '%s' with more than one worktree not supported"
 msgstr ""
-"relocate_gitdir birden çok çalışma ağaçlı '%s' altmodülü için desteklenmiyor"
+"relocate_gitdir birden çok çalışma ağaçlı '%s' alt modülü için desteklenmiyor"
 
 #, c-format
 msgid "could not lookup name for submodule '%s'"
-msgstr "\"%s\" altmodülü adı aranamadı"
+msgstr "\"%s\" alt modülü adı aranamadı"
 
 #, c-format
 msgid ""
@@ -24575,8 +24939,9 @@ msgstr ""
 "şuradan: \"%s\"\n"
 "şuraya: \"%s\"\n"
 
-msgid "could not start ls-files in .."
-msgstr "ls-files şurada başlatılamadı .."
+#, c-format
+msgid "could not start ls-files in %s"
+msgstr "ls-files, %s içinde başlatılamadı"
 
 #, c-format
 msgid "ls-tree returned unexpected return code %d"
@@ -24604,7 +24969,7 @@ msgstr ""
 #, c-format
 msgid "refusing to create/use '%s' in another submodule's  git dir."
 msgstr ""
-"başka bir altmodülün git dizininde \"%s\" oluşturma/kullanma reddediliyor"
+"başka bir alt modülün git dizininde \"%s\" oluşturma/kullanma reddediliyor"
 
 #, c-format
 msgid "failed to lstat '%s'"
@@ -24620,10 +24985,10 @@ msgid "test-tool cache-tree <options> (control|prime|update)"
 msgstr "test-tool cache-tree <seçenekler> (control|prime|update)"
 
 msgid "clear the cache tree before each iteration"
-msgstr "her bir yinelemeden önce önbellek ağacını temizle"
+msgstr "her bir yinelemeden önce ön bellek ağacını temizle"
 
 msgid "number of entries in the cache tree to invalidate (default 0)"
-msgstr "önbellek ağacındaki geçersizleştirilecek girdi sayısı (öntanımlı 0)"
+msgstr "ön bellek ağacındaki geçersizleştirilecek girdi sayısı (varsayılan 0)"
 
 msgid "the number of objects to write"
 msgstr "yazılacak nesnelerin sayısı"
@@ -24665,6 +25030,9 @@ msgstr "pek fazla işleme ulaşılabilir olarak imlenmiş"
 #, c-format
 msgid "could not find MIDX with checksum %s"
 msgstr "%s sağlama toplamıyla MIDX bulunamadı"
+
+msgid "failed to load pack entry"
+msgstr "paket girdisi yüklenemedi"
 
 msgid "could not determine MIDX preferred pack"
 msgstr "MIDX yeğlenen paketi algılanamadı"
@@ -24711,7 +25079,7 @@ msgid "number of threads in server thread pool"
 msgstr "sunucu iş parçacığı havuzundaki iş parçacığı sayısı"
 
 msgid "seconds to wait for daemon to start or stop"
-msgstr "ardalan sürecinin başlaması veya durması için beklenecek saniye"
+msgstr "art alan sürecinin başlaması veya durması için beklenecek saniye"
 
 msgid "number of bytes"
 msgstr "bayt sayısı"
@@ -24755,7 +25123,7 @@ msgstr "<süit> sınama süitini dışla"
 
 #, c-format
 msgid "running trailer command '%s' failed"
-msgstr "\"%s\" artbilgi komutunu çalıştırma başarısız oldu"
+msgstr "\"%s\" art bilgi komutunu çalıştırma başarısız oldu"
 
 #, c-format
 msgid "unknown value '%s' for key '%s'"
@@ -24763,14 +25131,14 @@ msgstr "bilinmeyen değer \"%s\" (\"%s\" anahtarı için)"
 
 #, c-format
 msgid "empty trailer token in trailer '%.*s'"
-msgstr "\"%.*s\" artbilgisi içinde boş artbilgi jetonu"
+msgstr "\"%.*s\" art bilgisi içinde boş art bilgi jetonu"
 
 msgid "empty --trailer argument"
 msgstr "boş --trailer argümanı"
 
 #, c-format
 msgid "invalid trailer '%s': missing key before separator"
-msgstr "geçersiz artbilgi \"%s\": Ayırıcı öncesi eksik anahtar"
+msgstr "geçersiz art bilgi \"%s\": Ayırıcı öncesi eksik anahtar"
 
 #, c-format
 msgid "could not stat %s"
@@ -24991,7 +25359,7 @@ msgid ""
 "The following submodule paths contain changes that can\n"
 "not be found on any remote:\n"
 msgstr ""
-"Aşağıdaki altmodül yolları başka hiçbir uzak konumda bulunamayan\n"
+"Aşağıdaki alt modül yolları başka hiçbir uzak konumda bulunamayan\n"
 "değişiklikler içeriyor:\n"
 
 #, c-format
@@ -25024,16 +25392,30 @@ msgid "Aborting."
 msgstr "İptal ediliyor."
 
 msgid "failed to push all needed submodules"
-msgstr "gereken tüm altmodüller itilemedi"
+msgstr "gereken tüm alt modüller itilemedi"
 
 msgid "bundle-uri operation not supported by protocol"
 msgstr "bundle-uri işlemi protokol tarafından desteklenmiyor"
 
 msgid "could not retrieve server-advertised bundle-uri list"
-msgstr "sunucu tarafından tanıtılan bundle-uri listesi alınamadı"
+msgstr "sunucu tarafından öne sürülen bundle-uri listesi alınamadı"
 
 msgid "operation not supported by protocol"
 msgstr "işlem protokol tarafından desteklenmiyor"
+
+#, c-format
+msgid "missing %s object %s"
+msgstr "eksik %s nesnesi %s"
+
+#, c-format
+msgid "unable to read %s object %s"
+msgstr "%s nesnesi %s okunamıyor"
+
+msgid "exceeded maximum allowed tree depth"
+msgstr "izin verilen en büyük ağaç derinliği aşıldı"
+
+msgid "cycle detected in incoming commit graph"
+msgstr "gelen işleme grafiğinde çevrim algılandı"
 
 msgid "too-short tree object"
 msgstr "ağaç nesnesi çok kısa"
@@ -25224,7 +25606,7 @@ msgid ""
 "Cannot update submodule:\n"
 "%s"
 msgstr ""
-"Altmodül güncellenemiyor:\n"
+"Alt modül güncellenemiyor:\n"
 "%s"
 
 #, c-format
@@ -25426,10 +25808,6 @@ msgstr "gitdir dosyası mevcut değil"
 msgid "unable to read gitdir file (%s)"
 msgstr "gitdir dosyası (%s) okunamıyor"
 
-#, c-format
-msgid "short read (expected %<PRIuMAX> bytes, read %<PRIuMAX>)"
-msgstr "az okundu (%<PRIuMAX> bayt bekleniyordu, %<PRIuMAX> okundu)"
-
 msgid "invalid gitdir file"
 msgstr "geçersiz gitdir dosyası"
 
@@ -25457,10 +25835,6 @@ msgstr "extensions.relativeWorktrees yapılandırması ayarlanamadı"
 #, c-format
 msgid "could not setenv '%s'"
 msgstr "setenv '%s' yapılamadı"
-
-#, c-format
-msgid "unable to create '%s'"
-msgstr "'%s' oluşturulamıyor"
 
 #, c-format
 msgid "could not open '%s' for reading and writing"
@@ -25530,7 +25904,7 @@ msgstr ""
 "    \"git restore <dosya>...\" kullanın)"
 
 msgid "  (commit or discard the untracked or modified content in submodules)"
-msgstr "  (altmodüllerdeki izlenmeyen/değiştirilen içeriği gönder veya at)"
+msgstr "  (alt modüllerdeki izlenmeyen/değiştirilen içeriği işleyin veya atın)"
 
 #, c-format
 msgid "  (use \"git %s <file>...\" to include in what will be committed)"
@@ -25597,10 +25971,10 @@ msgstr[0] "Zulanızda şu anda %d girdi var"
 msgstr[1] "Zulanızda şu anda %d girdi var"
 
 msgid "Submodules changed but not updated:"
-msgstr "Değiştirilen; ancak güncellenmeyen altmodüller:"
+msgstr "Değiştirilen; ancak güncellenmeyen alt modüller:"
 
 msgid "Submodule changes to be committed:"
-msgstr "İşlenecek altmodül değişiklikleri:"
+msgstr "İşlenecek alt modül değişiklikleri:"
 
 msgid ""
 "Do not modify or remove the line above.\n"
@@ -25622,8 +25996,8 @@ msgstr ""
 msgid "You have unmerged paths."
 msgstr "Birleştirilmemiş yollarınız var."
 
-msgid "  (fix conflicts and run \"git commit\")"
-msgstr "  (çakışmaları onar ve \"git commit\" çalıştır)"
+msgid "  (fix conflicts and run \"git merge --continue\")"
+msgstr "  (çakışmaları onarın ve \"git merge --continue\" kullanın)"
 
 msgid "  (use \"git merge --abort\" to abort the merge)"
 msgstr "  (birleştirmeyi iptal etmek için \"git merge --abort\" kullanın)"
@@ -25631,8 +26005,8 @@ msgstr "  (birleştirmeyi iptal etmek için \"git merge --abort\" kullanın)"
 msgid "All conflicts fixed but you are still merging."
 msgstr "Tüm çakışmalar onarıldı; ancak siz hâlâ birleştiriyorsunuz."
 
-msgid "  (use \"git commit\" to conclude merge)"
-msgstr "  (birleştirmeyi sonuçlandırmak için \"git commit\" kullanın)"
+msgid "  (use \"git merge --continue\" to conclude the merge)"
+msgstr "  (birleştirmeyi sonlandırmak için \"git merge --continue\" kullanın)"
 
 msgid "You are in the middle of an am session."
 msgstr "Bir \"am\" oturumunun tam ortasındasınız."
@@ -25831,7 +26205,7 @@ msgid ""
 "but the results were cached, and subsequent runs may be faster."
 msgstr ""
 "İzlenmeyen dosyaları ortaya dökme %.2f saniye sürdü;\n"
-"ancak sonuçlar önbelleğe alındı ve sonrakiler daha hızlı olabilir."
+"ancak sonuçlar ön belleğe alındı ve sonrakiler daha hızlı olabilir."
 
 #, c-format
 msgid "It took %.2f seconds to enumerate untracked files."
@@ -26129,7 +26503,7 @@ msgstr ""
 "Aşağıdaki dosyalar 8 bit; ancak Content-Transfer-Encoding desteklemiyorlar.\n"
 
 msgid "Declare which 8bit encoding to use [default: UTF-8]? "
-msgstr "Hangi 8 bit kodlamayı beyan etmeliyim [öntanımlı: UTF-8]? "
+msgstr "Hangi 8 bit kodlamayı beyan etmeliyim [varsayılan: UTF-8]? "
 
 #, perl-format
 msgid "'%s' does not appear to be a valid charset name. Use it anyway [y/N]? "
@@ -26193,7 +26567,7 @@ msgid ""
 msgstr ""
 "    Yukarıdaki Cc listesi yama işleme iletisinde bulunan adresler\n"
 "    kullanılarak genişletilmiştir. Bu gerçekleştiğinde send-email\n"
-"    öntanımlı olarak iletiyi göndermeden önce sorar. Bu davranış\n"
+"    varsayılan olarak iletiyi göndermeden önce sorar. Bu davranış\n"
 "    sendemail.confirm yapılandırma ayarıyla denetlenir.\n"
 "\n"
 "    Ek bilgi için 'git send-email --help' çalıştırın.\n"
@@ -26331,35 +26705,9 @@ msgstr ""
 
 #, perl-format
 msgid "Skipping %s with backup suffix '%s'.\n"
-msgstr "%s, yedek sonek \"%s\" ile atlanıyor.\n"
+msgstr "%s, yedek son ek \"%s\" ile atlanıyor.\n"
 
 #. TRANSLATORS: please keep "[y|N]" as is.
 #, perl-format
 msgid "Do you really want to send %s? [y|N]: "
 msgstr "%s ögesini göndermeyi gerçekten istiyor musunuz? [y|N]: "
-
-#~ msgid "cannot do a partial commit during a revert."
-#~ msgstr "Geri alma sırasında kısmi işleme yapılamaz."
-
-#~ msgid "cannot do a partial commit during an am session."
-#~ msgstr "\"am\" oturumu sırasında kısmi işleme yapılamaz."
-
-#~ msgid ""
-#~ "cannot do a partial commit while resolving conflicts during a rebase."
-#~ msgstr ""
-#~ "Yeniden temellendirme sırasında çakışmaları çözerken kısmi işleme "
-#~ "yapılamaz."
-
-#~ msgid "The now-empty commit has been dropped -- cannot amend."
-#~ msgstr "Şimdi boş olan işleme bırakıldı -- değiştirme yapılamıyor."
-
-#~ msgid "You are in the middle of a revert -- cannot amend."
-#~ msgstr "Bir geri almanın tam ortasındasınız -- değiştirme yapılamıyor."
-
-#~ msgid "You are in the middle of an am session -- cannot amend."
-#~ msgstr "Bir \"am\" oturumunun tam ortasındasınız -- değiştirme yapılamıyor."
-
-#~ msgid "You are resolving conflicts during a rebase -- cannot amend."
-#~ msgstr ""
-#~ "Bir yeniden temellendirme sırasında çakışma çözüyorsunuz -- değiştirme "
-#~ "yapılamıyor."

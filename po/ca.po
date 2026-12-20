@@ -283,8 +283,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Git\n"
 "Report-Msgid-Bugs-To: Git Mailing List <git@vger.kernel.org>\n"
-"POT-Creation-Date: 2026-09-27 15:58+0800\n"
-"PO-Revision-Date: 2026-09-22 18:20+0200\n"
+"POT-Creation-Date: 2026-12-17 12:51+0100\n"
+"PO-Revision-Date: 2026-12-17 13:01+0100\n"
 "Last-Translator: Mikel Forcada <mikel.forcada@gmail.com>\n"
 "Language-Team: Catalan\n"
 "Language: ca\n"
@@ -967,7 +967,7 @@ msgstr ""
 "> - vés al fitxer següent, torna al principi si ets al final\n"
 "< - vés al fitxer anterior, i torna al final si ets al principi\n"
 "? - imprimeix l'ajuda\n"
-"RESUM DE TROSSOS - Trossos %d, USANT %d, SALTANT %d\n"
+"HUNKS SUMMARY - Trossos %d, USANT %d, SALTANT %d\n"
 
 #: add-patch.c
 msgid "'git apply' failed"
@@ -1097,10 +1097,10 @@ msgstr "La revisió no fa referència a una comissió"
 #, c-format
 msgid ""
 "\n"
-"Disable this message with \"git config set advice.%s false\""
+"Disable this message with \"git config set --global advice.%s false\""
 msgstr ""
 "\n"
-"Desactiva aquest missatge amb «git config set advice.%s false»"
+"Desactiveu aquest missatge amb «git config set --global advice.%s false»"
 
 #: advice.c
 #, c-format
@@ -1434,6 +1434,30 @@ msgstr ""
 
 #: apply.c
 #, c-format
+msgid "git diff header has \"---\" before \"new file mode\" at %s:%d"
+msgstr ""
+"la capçalera de git diff té \"---\" abans de \"new file mode\" en %s:%d"
+
+#: apply.c
+#, c-format
+msgid "git diff header has \"---\" before \"new file mode\" (line %d)"
+msgstr ""
+"la capçalera de git diff té \"---\" abans de \"new file mode\" (línia %d)"
+
+#: apply.c
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" at %s:%d"
+msgstr ""
+"la capçalera de git diff té \"+++\" abans de \"deleted file mode\" en %s:%d"
+
+#: apply.c
+#, c-format
+msgid "git diff header has \"+++\" before \"deleted file mode\" (line %d)"
+msgstr ""
+"la capçalera de git diff té \"+++\" abans de \"deleted file mode\" (línia %d)"
+
+#: apply.c
+#, c-format
 msgid "recount: unexpected line: %.*s"
 msgstr "recompte: línia inesperada: %.*s"
 
@@ -1441,6 +1465,11 @@ msgstr "recompte: línia inesperada: %.*s"
 #, c-format
 msgid "patch fragment without header at %s:%d: %.*s"
 msgstr "fragment de pedaç sense capçalera en %s:%d: %.*s"
+
+#: apply.c
+#, c-format
+msgid "corrupt patch: empty \"diff --git\" header at %s:%d"
+msgstr "pedaç malmès: \"diff --git\" buit en %s:%d"
 
 #: apply.c
 msgid "new file depends on old contents"
@@ -2026,8 +2055,10 @@ msgstr "el camí no és vàlid en UTF-8: %s"
 
 #: archive-zip.c
 #, c-format
-msgid "path too long (%d chars, SHA1: %s): %s"
-msgstr "el camí és massa llarg (%d caràcters, SHA1: %s): %s"
+msgid "path too long (%d char, SHA1: %s): %s"
+msgid_plural "path too long (%d chars, SHA1: %s): %s"
+msgstr[0] "el camí és massa llarg (%d caràcter, SHA1: %s): %s"
+msgstr[1] "el camí és massa llarg (%d caràcters, SHA1: %s): %s"
 
 #: archive-zip.c
 #, c-format
@@ -2084,16 +2115,6 @@ msgstr "no és un objecte d'arbre: %s"
 #, c-format
 msgid "failed to unpack tree object %s"
 msgstr "s'ha produït un error en desempaquetar l'objecte d'arbre %s"
-
-#: archive.c
-#, c-format
-msgid "File not found: %s"
-msgstr "Fitxer no trobat: %s"
-
-#: archive.c
-#, c-format
-msgid "Not a regular file: %s"
-msgstr "No és un fitxer normal: %s"
 
 #: archive.c
 #, c-format
@@ -2191,9 +2212,9 @@ msgid "Unexpected option --remote"
 msgstr "Opció inesperada --remote"
 
 #: archive.c builtin/add.c builtin/checkout.c builtin/clone.c builtin/commit.c
-#: builtin/fast-export.c builtin/index-pack.c builtin/log.c builtin/reset.c
-#: builtin/rm.c builtin/stash.c builtin/worktree.c fetch-pack.c http-fetch.c
-#: revision.c
+#: builtin/fast-export.c builtin/index-pack.c builtin/log.c builtin/rerere.c
+#: builtin/reset.c builtin/rm.c builtin/stash.c builtin/worktree.c fetch-pack.c
+#: http-fetch.c revision.c
 #, c-format
 msgid "the option '%s' requires '%s'"
 msgstr "l'opció «%s» requereix «%s»"
@@ -2201,6 +2222,16 @@ msgstr "l'opció «%s» requereix «%s»"
 #: archive.c
 msgid "Unexpected option --output"
 msgstr "Opció inesperada --output"
+
+#: archive.c
+#, c-format
+msgid "File not found: %s"
+msgstr "Fitxer no trobat: %s"
+
+#: archive.c
+#, c-format
+msgid "Not a regular file: %s"
+msgstr "No és un fitxer normal: %s"
 
 #: archive.c t/unit-tests/unit-test.c
 #, c-format
@@ -2505,10 +2536,12 @@ msgstr ""
 msgid "not tracking: ambiguous information for ref '%s'"
 msgstr "no se'n fa seguiment: informació ambigua per a la referència «%s»"
 
+#. #-#-#-#-#  branch.c.po  #-#-#-#-#
 #. TRANSLATORS: This is a line listing a remote with duplicate
 #. refspecs in the advice message below. For RTL languages you'll
 #. probably want to swap the "%s" and leading "  " space around.
 #.
+#. #-#-#-#-#  object-name.c.po  #-#-#-#-#
 #. TRANSLATORS: This is line item of ambiguous object output
 #. from describe_ambiguous_object() above. For RTL languages
 #. you'll probably want to swap the "%s" and leading " " space
@@ -2832,7 +2865,7 @@ msgid "cannot lstat: '%s'"
 msgstr "no es pot fer lstat a «%s»"
 
 #: builtin/add.c builtin/checkout.c builtin/commit.c builtin/reset.c
-#: builtin/stash.c
+#: builtin/stash.c builtin/submodule--helper.c
 #, c-format
 msgid "'%s' cannot be negative"
 msgstr "«%s» no pot ser negatiu"
@@ -2874,9 +2907,10 @@ msgstr "no s'ha pogut escriure un fitxer d'índex nou"
 msgid "bad action '%s' for '%s'"
 msgstr "acció «%s» incorrecta per a «%s»"
 
-#: builtin/am.c builtin/blame.c builtin/fetch.c builtin/pack-objects.c
-#: builtin/pull.c builtin/revert.c diff-merges.c diff.c environment.c
-#: gpg-interface.c ls-refs.c parallel-checkout.c sequencer.c setup.c
+#: builtin/am.c builtin/blame.c builtin/fetch.c builtin/log.c
+#: builtin/pack-objects.c builtin/pull.c builtin/revert.c diff-merges.c diff.c
+#: environment.c gpg-interface.c ls-refs.c parallel-checkout.c sequencer.c
+#: setup.c
 #, c-format
 msgid "invalid value for '%s': '%s'"
 msgstr "valor no vàlid per a «%s»: «%s»"
@@ -3000,7 +3034,7 @@ msgstr "manca la línia d'autor en la comissió %s"
 msgid "invalid ident line: %.*s"
 msgstr "línia d'identitat no vàlida: %.*s"
 
-#: builtin/am.c builtin/checkout.c builtin/clone.c commit-graph.c
+#: builtin/am.c builtin/checkout.c builtin/clone.c commit-graph.c tree-verify.c
 #, c-format
 msgid "unable to parse commit %s"
 msgstr "no s'ha pogut analitzar la comissió %s"
@@ -3282,8 +3316,9 @@ msgstr "menteix sobre la data del comitent"
 msgid "use current timestamp for author date"
 msgstr "usa la marca de temps actual per a la data d'autor"
 
-#: builtin/am.c builtin/commit-tree.c builtin/commit.c builtin/merge.c
-#: builtin/pull.c builtin/rebase.c builtin/revert.c builtin/tag.c
+#: builtin/am.c builtin/commit-tree.c builtin/commit.c builtin/history.c
+#: builtin/merge.c builtin/pull.c builtin/rebase.c builtin/revert.c
+#: builtin/tag.c
 msgid "key-id"
 msgstr "ID de clau"
 
@@ -3397,8 +3432,8 @@ msgstr "Restringeix els objectes que manquen al sparse-checkout actual"
 msgid "Include blobs from boundary commits in the backfill"
 msgstr "Inclou blobs de les comissions límit en el «backfill»"
 
-#: builtin/backfill.c builtin/diff-pairs.c builtin/log.c builtin/replay.c
-#: builtin/shortlog.c bundle.c
+#: builtin/backfill.c builtin/diff-pairs.c builtin/history.c builtin/log.c
+#: builtin/replay.c builtin/shortlog.c bundle.c
 #, c-format
 msgid "unrecognized argument: %s"
 msgstr "argument no reconegut: %s"
@@ -3789,6 +3824,11 @@ msgstr "s'esperava un color: %s"
 msgid "must end with a color"
 msgstr "ha d'acabar amb un color"
 
+#: builtin/blame.c config.c remote.c
+#, c-format
+msgid "missing value for '%s'"
+msgstr "hi manca el valor per a «%s»"
+
 #: builtin/blame.c diff.c merge-ort.c transport.c
 #, c-format
 msgid "unknown value for config '%s': %s"
@@ -3800,6 +3840,16 @@ msgid ""
 "\"histogram\""
 msgstr ""
 "l'opció diff-algorithm accepta «myers», «minimal», «patience» i «histogram»"
+
+#: builtin/blame.c
+#, c-format
+msgid "ignoring overly large ignore-revs blob '%s'"
+msgstr "s'ignorarà el blob «%s» d'ignore-revs per ser massa gran"
+
+#: builtin/blame.c
+#, c-format
+msgid "ignoring overly large ignore-revs file '%s'"
+msgstr "s'ignorarà el fitxer «%s» d'ignore-revs per ser massa gran"
 
 #: builtin/blame.c
 #, c-format
@@ -5206,7 +5256,9 @@ msgstr "S'ha canviat a la branca «%s»\n"
 #: builtin/checkout.c
 #, c-format
 msgid " ... and %d more.\n"
-msgstr " ... i %d més.\n"
+msgid_plural " ... and %d more.\n"
+msgstr[0] " ... i %d més.\n"
+msgstr[1] " ... i %d més.\n"
 
 #: builtin/checkout.c
 #, c-format
@@ -5327,7 +5379,9 @@ msgstr "només s'esperava una referència"
 #: builtin/checkout.c
 #, c-format
 msgid "only one reference expected, %d given."
-msgstr "s'esperava només una referència, s'han donat %d."
+msgid_plural "only one reference expected, %d given."
+msgstr[0] "s'esperava només una referència, se n'ha donat %d."
+msgstr[1] "s'esperava només una referència, se n'han donat %d."
 
 #: builtin/checkout.c builtin/worktree.c
 #, c-format
@@ -6014,8 +6068,12 @@ msgid "separate git dir from working tree"
 msgstr "separa el directori de git de l'arbre de treball"
 
 #: builtin/clone.c builtin/init-db.c builtin/submodule--helper.c
-msgid "specify the reference format to use"
-msgstr "especifiqueu el format de referència a usar"
+msgid "specify the reference storage format to use"
+msgstr "especifiqueu el format d'emmagatzematge de referències a usar"
+
+#: builtin/clone.c builtin/init-db.c builtin/submodule--helper.c
+msgid "specify the object storage format to use"
+msgstr "especifiqueu el format d'emmagatzematge d'objectes a usar"
 
 #: builtin/clone.c
 msgid "key=value"
@@ -6069,11 +6127,15 @@ msgstr "Hi ha massa arguments."
 msgid "You must specify a repository to clone."
 msgstr "Heu d'especificar un repositori per a clonar."
 
-#: builtin/clone.c builtin/init-db.c builtin/refs.c builtin/submodule--helper.c
-#: setup.c
+#: builtin/clone.c builtin/refs.c builtin/submodule--helper.c setup.c
 #, c-format
 msgid "unknown ref storage format '%s'"
 msgstr "el format d'emmagatzematge de referència «%s» és desconegut"
+
+#: builtin/clone.c builtin/submodule--helper.c setup.c
+#, c-format
+msgid "unknown object storage format '%s'"
+msgstr "el format d'emmagatzematge d'objectes «%s» és desconegut"
 
 #: builtin/clone.c
 #, c-format
@@ -6158,6 +6220,19 @@ msgstr "el repositori font és superficial, es rebutja clonar-ho."
 #: builtin/clone.c
 msgid "source repository is shallow, ignoring --local"
 msgstr "el repositori font és superficial, s'ignora --local"
+
+#: builtin/clone.c
+msgid "cannot perform local clone with non-default object storage format"
+msgstr ""
+"no es pot realitzar una clonació local amb un format d'emmagatzematge "
+"d'objectes que no sigui el predeterminat"
+
+#: builtin/clone.c
+msgid ""
+"falling back to non-local clone because of non-default object storage format"
+msgstr ""
+"es recorre a una clonació no local a causa d'un format d'emmagatzematge "
+"d'objectes que no és el predeterminat"
 
 #: builtin/clone.c
 msgid "--local is ignored"
@@ -6270,6 +6345,11 @@ msgstr "el directori d'objectes a emmagatzemar al graf"
 msgid "if the commit-graph is split, only verify the tip file"
 msgstr ""
 "si el graf de comissions està dividit només, verifica el fitxer de consell"
+
+#: builtin/commit-graph.c
+#, c-format
+msgid "could not find object directory matching %s"
+msgstr "no s'ha pogut trobar el directori de l'objecte que coincideixi amb %s"
 
 #: builtin/commit-graph.c
 #, c-format
@@ -6806,7 +6886,7 @@ msgstr "sortida llegible per una màquina"
 msgid "show status in long format (default)"
 msgstr "mostra l'estat en format llarg (per defecte)"
 
-#: builtin/commit.c
+#: builtin/commit.c builtin/var.c
 msgid "terminate entries with NUL"
 msgstr "acaba les entrades amb NUL"
 
@@ -7035,7 +7115,7 @@ msgid ""
 msgstr ""
 "s'ha actualitzat el repositori, però no s'ha pogut escriure\n"
 "el fitxer d'índex nou. Comproveu que el disc no està ple i\n"
-"la quota no s'ha excedit, i després feu «git restore --staged :/n»\n"
+"la quota no s'ha excedit, i després feu «git restore --staged :/»\n"
 "per a recuperar-ho."
 
 # Cal traduir els paràmetres amb <...>?
@@ -7153,7 +7233,7 @@ msgstr "tipus"
 
 #: builtin/config.c
 msgid "value is given this type"
-msgstr "el valor és d'aquest tipus que s'ha donat"
+msgstr "es dona aquest tipus al valor"
 
 #: builtin/config.c
 msgid "value is \"true\" or \"false\""
@@ -7233,8 +7313,14 @@ msgstr "hi manca el valor per assignar a «%s»"
 
 #: builtin/config.c
 #, c-format
-msgid "did you mean \"git config set %s %s\"?"
-msgstr "volíeu dir «git config set %s %s»?"
+msgid ""
+"did you mean:\n"
+"\n"
+"\tgit config set %s"
+msgstr ""
+"volíeu dir:\n"
+"\n"
+"\tgit config set %s"
 
 #: builtin/config.c
 #, c-format
@@ -7892,7 +7978,7 @@ msgstr "no s'ha pogut llegir l'objecte d'arbre per a la comissió «%s»"
 #: builtin/diff.c
 #, c-format
 msgid "more than two blobs given: '%s'"
-msgstr "s'ha donat més de dos blobs: «%s»"
+msgstr "se n'han donat més de dos blobs: «%s»"
 
 #: builtin/diff.c
 #, c-format
@@ -8082,7 +8168,7 @@ msgstr ""
 #, c-format
 msgid "exporting %<PRIuMAX> signature(s) for commit %s"
 msgstr ""
-"exportació de signatures (total: %<PRIuMAX>) en curs per a la comissió %s "
+"exportació de signatures (total: %<PRIuMAX>) en curs per a la comissió %s"
 
 #: builtin/fast-export.c
 #, c-format
@@ -8888,6 +8974,11 @@ msgstr "mode desconegut de --signed-tags «%s»"
 
 #: builtin/fast-import.c
 #, c-format
+msgid "option '%s' forbidden in input without --allow-unsafe-features"
+msgstr "opció «%s» prohibida a l'entrada sense --allow-unsafe-features"
+
+#: builtin/fast-import.c
+#, c-format
 msgid "feature '%s' forbidden in input without --allow-unsafe-features"
 msgstr ""
 "característica «%s» prohibida a l'entrada sense --allow-unsafe-features"
@@ -9060,6 +9151,10 @@ msgstr "git fetch --all [<opcions>]"
 #: builtin/fetch.c
 msgid "fetch.parallel cannot be negative"
 msgstr "fetch.parallel no pot ser negatiu"
+
+#: builtin/fetch.c
+msgid "missing value for 'fetch.followRemoteHEAD'"
+msgstr "hi manca el valor per «fetch.followRemoteHEAD»"
 
 #: builtin/fetch.c
 #, c-format
@@ -9236,27 +9331,27 @@ msgid ""
 "migrate your repository to use the 'reftable' backend with the\n"
 "following command:\n"
 "\n"
-"    git refs migrate --ref-format=reftable\n"
+"    git refs migrate --ref-storage-format=reftable\n"
 "\n"
 "Please keep in mind that not all implementations of Git support this\n"
 "new format yet. So if you use tools other than Git to access this\n"
 "repository it may not be an option to migrate to reftables.\n"
 msgstr ""
-"Sou en un sistema que no distingeix majúscules i minúscules\n"
+"Sou en un sistema de fitxer que no distingeix majúscules i minúscules\n"
 "i el remot del qual esteu intentant obtenir té referències que\n"
 "només es diferencien en l'ús de majúscules i minúscules.\n"
-"És impossible guardar aquestes referències amb el motor \n"
-"d'emmagatzematge 'files'. Podeu acceptar-ho tal com és;\n"
-"en aquest cas, podreu guardar totes les referències remotes\n"
-"en disc. Alternativament, podeu migrar el vostre repositori\n"
-"perquè use el motor d'emmagatzematge 'reftable' amb l'ordre:\n"
+"És impossible guardar aquestes referències amb el rerefons \n"
+"«files». Podeu acceptar-ho tal com és; en aquest cas, no podreu\n"
+"guardar totes les referències remotes en disc. Alternativament, \n"
+"podeu migrar el vostre repositori perquè use el rerefons\n"
+"this «reftable» amb l'ordre:\n"
 "\n"
-"    git refs migrate --ref-format=reftable\n"
+"    git refs migrate --ref-storage-format=reftable\n"
 "\n"
 "Tingueu en compte que no totes les implementacions de Git\n"
 "admeten aquest format encara. Per tant, si useu eines diferents\n"
 "de Git per a accedir a aquest repositori, potser no és una opció\n"
-"migrar a 'reftables'.\n"
+"migrar a «reftables».\n"
 
 #: builtin/fetch.c
 #, c-format
@@ -9633,8 +9728,8 @@ msgid "read reference patterns from stdin"
 msgstr "llegeix els patrons de referència de l'entrada estàndard"
 
 #: builtin/for-each-ref.c
-msgid "also include HEAD ref and pseudorefs"
-msgstr "inclou també la referència HEAD i les pseudoreferències"
+msgid "also include root refs"
+msgstr "inclou també les referències arrel"
 
 #: builtin/for-each-ref.c
 msgid "cannot use --start-after with custom sort options"
@@ -9749,8 +9844,10 @@ msgstr "Comprovació de %s en curs"
 
 #: builtin/fsck.c
 #, c-format
-msgid "Checking connectivity (%d objects)"
-msgstr "Comprovació de la connectivitat en curs (%d objectes)"
+msgid "Checking connectivity (%d object)"
+msgid_plural "Checking connectivity (%d objects)"
+msgstr[0] "Comprovació de la connectivitat en curs (%d objecte)"
+msgstr[1] "Comprovació de la connectivitat en curs (%d objectes)"
 
 #: builtin/fsck.c
 #, c-format
@@ -9838,7 +9935,7 @@ msgstr ""
 "git fsck [--tags] [--root] [--unreachable] [--cache] [--no-reflogs]\n"
 "         [--[no-]full] [--strict] [--verbose] [--lost-found]\n"
 "         [--[no-]dangling] [--[no-]progress] [--connectivity-only]\n"
-"         [--[no-]name-objects] [<objecte>...]"
+"         [--[no-]name-objects] [--[no-]references] [<objecte>...]"
 
 #: builtin/fsck.c
 msgid "show unreachable objects"
@@ -10397,6 +10494,7 @@ msgstr "grep: s'ha produït un error en crear fil: %s"
 msgid "invalid number of threads specified (%d) for %s"
 msgstr "s'ha especificat un nombre de fils no vàlid (%d) per a %s"
 
+#. #-#-#-#-#  grep.c.po  #-#-#-#-#
 #. TRANSLATORS: %s is the configuration
 #. variable for tweaking threads, currently
 #. grep.threads
@@ -10838,31 +10936,42 @@ msgstr "«git help config» per a més informació"
 #: builtin/history.c
 msgid ""
 "git history drop <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"empty=(drop|keep|abort)]"
+"empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
 "git history drop <comissió> [--dry-run] [--update-refs=(branches|head)] [--"
-"empty=(drop|keep|abort)]"
+"empty=(drop|keep|abort)] [--[no-]gpg-sign[=<id-clau>]]"
 
 #: builtin/history.c
 msgid ""
 "git history fixup <commit> [--dry-run] [--update-refs=(branches|head)] [--"
-"reedit-message] [--empty=(drop|keep|abort)]"
+"reedit-message] [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<key-id>]]"
 msgstr ""
 "git history fixup <comissió> [--dry-run] [--update-refs=(branches|head)] [--"
-"reedit-message] [--empty=(drop|keep|abort)]"
-
-#: builtin/history.c
-msgid "git history reword <commit> [--dry-run] [--update-refs=(branches|head)]"
-msgstr ""
-"git history reword <comissió> [--dry-run] [--update-refs=(branches|head)]"
+"reedit-message] [--empty=(drop|keep|abort)] [--[no-]gpg-sign[=<id-clau>]]"
 
 #: builtin/history.c
 msgid ""
-"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--] "
-"[<pathspec>...]"
+"git history reword <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]]"
 msgstr ""
-"git history split <comissió> [--dry-run] [--update-refs=(branches|head)] "
-"[--] [<especificació-camí>...]"
+"git history reword <comissió> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<id-clau>]]"
+
+#: builtin/history.c
+msgid ""
+"git history split <commit> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<key-id>]] [--] [<pathspec>...]"
+msgstr ""
+"git history split <comissió> [--dry-run] [--update-refs=(branches|head)] [--"
+"[no-]gpg-sign[=<id-clau>]] [--] [<especificació-camí>...]"
+
+#: builtin/history.c
+msgid ""
+"git history squash [--dry-run] [--update-refs=(branches|head)] [--[no-]edit] "
+"[--[no-]gpg-sign[=<key-id>]] <revision-range>"
+msgstr ""
+"git history squash [--dry-run] [--update-refs=(branches|head)] [--[no-]edit] "
+"[--[no-]gpg-sign[=<id-clau>]] <rang-revisions>"
 
 #: builtin/history.c
 #, c-format
@@ -10883,6 +10992,10 @@ msgstr "no s'ha pogut escriure a «%s»"
 #, c-format
 msgid "Aborting commit as launching the editor failed.\n"
 msgstr "S'interromp la comissió perquè no s'ha pogut iniciar l'editor.\n"
+
+#: builtin/history.c
+msgid "GPG-sign rewritten commits"
+msgstr "signa amb GPG les comissions reescrites"
 
 #: builtin/history.c
 #, c-format
@@ -10931,11 +11044,6 @@ msgstr "no s'ha pogut actualitzat la referència «%s»: %s"
 #, c-format
 msgid "failed to commit ref transaction: %s"
 msgstr "no s'ha pogut cometre la transacció de referència: %s"
-
-#: builtin/history.c
-#, c-format
-msgid "unable to parse parent of %s"
-msgstr "no s'ha pogut analitzar el pare de %s"
 
 #: builtin/history.c
 #, c-format
@@ -11076,6 +11184,116 @@ msgstr "l'ordre espera una comissió o similar"
 #: builtin/history.c
 msgid "cannot split up merge commit"
 msgstr "no es pot dividir la comissió de fusió"
+
+#: builtin/history.c
+#, c-format
+msgid "ignoring %s (%s): message body is empty"
+msgstr "s'ha ignorat %s (%s): el cos del missatge és buit"
+
+#: builtin/history.c
+#, c-format
+msgid ""
+"squashing %s (%s) would overwrite 'squash!' message, please combine them "
+"using '--edit'"
+msgstr ""
+"fer l'«squash» de %s (%s) sobreescriuria el missatge «squash!»; si us plau, "
+"combineu-los utilitzant «--edit»."
+
+#: builtin/history.c
+#, c-format
+msgid "cannot squash %s (%s) that does not target base commit without '--edit'"
+msgstr ""
+"no es pot fer «squash» de %s (%s) —que no té com a objectiu la comissió base"
+"— sense «--edit»"
+
+#: builtin/history.c
+#, c-format
+msgid ""
+"squashing %s (%s) would discard its message, please combine them using '--"
+"edit'"
+msgstr ""
+"fer «squash» de %s (%s) descartaria el seu missatge; si us plau, combineu-"
+"los usant «--edit»"
+
+#: builtin/history.c
+#, c-format
+msgid "cannot squash %s (%s): its target is not being squashed"
+msgstr ""
+"no es pot fer «squash» de %s (%s): no hi ha un «squash» de la seua "
+"destinació en curs"
+
+#: builtin/history.c
+msgid "ignoring rev-list options that would change how the range is walked"
+msgstr ""
+"s'ignoren les opcions de rev-list que modificarien la manera de recórrer el "
+"rang"
+
+#: builtin/history.c
+msgid "not a '<base>..<tip>' revision range"
+msgstr "no és un rang de revisions «<base>..<punta>»"
+
+#: builtin/history.c
+msgid "cannot squash down to root commit"
+msgstr "no es pot fer «squash» baixant fins a la comissió arrel"
+
+#: builtin/history.c
+msgid "cannot parse commit"
+msgstr "no s'ha pogut analitzar la comissió"
+
+#: builtin/history.c
+#, c-format
+msgid "parent %s of commit %s is outside the revision range"
+msgstr "el pare %s de la comissió %s és fora del rang de revisions"
+
+#: builtin/history.c
+msgid "the revision range is empty"
+msgstr "el rang de revisions és buit"
+
+#: builtin/history.c
+msgid "the revision range contains more than one tip commit"
+msgstr "el rang de revisions conté més d'una comissió punta"
+
+#: builtin/history.c
+msgid "the revision range holds a single commit; nothing to squash"
+msgstr ""
+"el rang de revisions conté només una única comissió; no s'hi pot fer «squash»"
+
+#: builtin/history.c
+msgid "could not filter refs"
+msgstr "no s'han pogut filtrar les referències"
+
+#: builtin/history.c
+#, c-format
+msgid ""
+"the following branches cannot be rewritten as descendants of the squashed "
+"commit:%s"
+msgstr ""
+"les branques següents no es poden reescriure com a descendents de la "
+"comissió de la qual s'ha fet «squash»:%s"
+
+#: builtin/history.c
+msgid ""
+"Use --update-refs=head to rewrite only the current branch and leave such "
+"branches untouched."
+msgstr ""
+"Useu --update-refs=head per a reescriure només la branca actual i deixar "
+"tals branques intactes."
+
+#: builtin/history.c
+msgid "could not prepare the squash message"
+msgstr "no s'ha pogut preparar el missatge de «squash»"
+
+#: builtin/history.c builtin/revert.c
+msgid "edit the commit message"
+msgstr "edita el missatge de comissió"
+
+#: builtin/history.c
+msgid "command expects a revision range"
+msgstr "l'ordre espera un rang de revisions"
+
+#: builtin/history.c
+msgid "failed writing squashed commit"
+msgstr "ha fallat l'escriptura de la comissió de la qual s'ha fet «squash»"
 
 #: builtin/history.c
 msgid "cannot resolve HEAD commit"
@@ -11501,13 +11719,13 @@ msgstr "error fsck als objectes del paquet"
 msgid ""
 "git init [-q | --quiet] [--bare] [--template=<template-directory>]\n"
 "         [--separate-git-dir <git-dir>] [--object-format=<format>]\n"
-"         [--ref-format=<format>]\n"
+"         [--ref-storage-format=<format>] [--object-storage-format=<format>]\n"
 "         [-b <branch-name> | --initial-branch=<branch-name>]\n"
 "         [--shared[=<permissions>]] [<directory>]"
 msgstr ""
 "git init [-q | --quiet] [--bare] [--template=<directori-plantilla>]\n"
 "         [--separate-git-dir <directori-git>] [--object-format=<format>]\n"
-"         [--ref-format=<format>]\n"
+"         [--ref-storage-format=<format>] [--object-storage-format=<format>]\n"
 "         [-b <nom-branca> | --initial-branch=<nom-branca>]\n"
 "         [--shared[=<permissos>]] [<directori>]"
 
@@ -11559,6 +11777,26 @@ msgstr "No es pot accedir a l'arbre de treball «%s»"
 #: builtin/init-db.c
 msgid "--separate-git-dir incompatible with bare repository"
 msgstr "--separate-git-dir és incompatible amb un repositori nu"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Reinitialized existing shared Git repository in %s%s\n"
+msgstr "S'ha reinicialitzat el repositori compartit existent del Git en %s%s\n"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Reinitialized existing Git repository in %s%s\n"
+msgstr "S'ha reinicialitzat el repositori existent del Git en %s%s\n"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Initialized empty shared Git repository in %s%s\n"
+msgstr "S'ha inicialitzat un repositori compartit buit del Git en %s%s\n"
+
+#: builtin/init-db.c
+#, c-format
+msgid "Initialized empty Git repository in %s%s\n"
+msgstr "S'ha inicialitzat un repositori buit del Git en %s%s\n"
 
 #: builtin/interpret-trailers.c
 msgid ""
@@ -11876,8 +12114,7 @@ msgstr "no es pot obtenir l'id del pedaç"
 
 #: builtin/log.c
 msgid "failed to infer range-diff origin of current series"
-msgstr ""
-"no s'ha pogut inferir el rang de diferències d'origen de les sèries actuals"
+msgstr "no s'ha pogut inferir l'origen del range-diff de les sèries actuals"
 
 #: builtin/log.c
 #, c-format
@@ -12085,6 +12322,14 @@ msgstr ""
 "mostra els canvis contra <especificació-referència> a la carta de "
 "presentació o a un sol pedaç"
 
+#: builtin/log.c
+msgid "note"
+msgstr "nota"
+
+#: builtin/log.c
+msgid "override notes behavior for the range diff"
+msgstr "sobreescriu el comportament de les notes per al «range-diff»"
+
 #: builtin/log.c builtin/range-diff.c
 msgid "percentage by which creation is weighted"
 msgstr "percentatge pel qual la creació és ponderada"
@@ -12267,8 +12512,9 @@ msgid "make the output relative to the project top directory"
 msgstr "fes que la sortida sigui relativa al directori superior del projecte"
 
 #: builtin/ls-files.c
-msgid "if any <file> is not in the index, treat this as an error"
-msgstr "si qualsevol <fitxer> no és en l'índex, tracta-ho com a error"
+msgid "report an error if any <file> matches no selected path"
+msgstr ""
+"reporta un error si algun <fitxer> no concorda amb cap camí seleccionat"
 
 #: builtin/ls-files.c builtin/merge-tree.c
 msgid "tree-ish"
@@ -12304,11 +12550,13 @@ msgstr ""
 msgid ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<key>]\n"
-"              [--symref] [<repository> [<patterns>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<repository> [<patterns>...]]"
 msgstr ""
 "git ls-remote [--branches] [--tags] [--refs] [--upload-pack=<exec>]\n"
 "              [-q | --quiet] [--exit-code] [--get-url] [--sort=<clau>]\n"
-"              [--symref] [<repositori> [<patrons>...]]"
+"              [--symref] [--show-object-format]\n"
+"              [<repositori> [<patrons>...]]"
 
 #: builtin/ls-remote.c
 msgid "do not print remote URL"
@@ -12350,6 +12598,10 @@ msgstr "surt amb codi de sortida 2 si no es troba cap referència coincident"
 #: builtin/ls-remote.c
 msgid "show underlying ref in addition to the object pointed by it"
 msgstr "mostra la referència subjacent a més de l'objecte que assenyali"
+
+#: builtin/ls-remote.c
+msgid "show the object format used by the remote repository"
+msgstr "mostra el format d'objecte que usa el repositori remot"
 
 #: builtin/ls-tree.c
 msgid "git ls-tree [<options>] <tree-ish> [<path>...]"
@@ -12801,7 +13053,7 @@ msgstr "No s'ha pogut escriure l'índex."
 msgid "Not handling anything other than two heads merge."
 msgstr "No es gestiona res a banda de la fusió de dos caps."
 
-#: builtin/merge.c builtin/sparse-checkout.c
+#: builtin/merge.c builtin/sparse-checkout.c loose.c merge-ll.c
 #, c-format
 msgid "unable to write %s"
 msgstr "no s'ha pogut escriure %s"
@@ -13410,7 +13662,7 @@ msgid ""
 msgstr ""
 "git notes [--ref <referència-notes>] add [-f] [--allow-empty] [--"
 "[no-]separator|--separator=<salt-paràgraf>] [--[no-]stripspace] [-m <msg> | -"
-"F <fitxer> | (-c | -C) <objecte>] [<objecte>]"
+"F <fitxer> | (-c | -C) <objecte>] [<objecte>] [-e]"
 
 #: builtin/notes.c
 msgid "git notes [--ref <notes-ref>] copy [-f] <from-object> <to-object>"
@@ -14779,7 +15031,8 @@ msgid ""
 "before pushing again.\n"
 "See the 'Note about fast-forwards' in 'git push --help' for details."
 msgstr ""
-"Les actualitzacions s'han rebutjat perquè la branca pujada està darrere\n"
+"Les actualitzacions s'han rebutjat perquè la punta de la branca pujada està "
+"darrere\n"
 "de la seva contrapart remota. Si voleu integrar els canvis remots,\n"
 "utilitzeu «git pull» abans de tornar a pujar.\n"
 "Vegeu «Note about fast-forwards» a «git push --help» per a més detalls."
@@ -14822,8 +15075,10 @@ msgid ""
 "remote changes, use 'git pull' before pushing again.\n"
 "See the 'Note about fast-forwards' in 'git push --help' for details."
 msgstr ""
-"Les actualitzacions s'han rebutjat perquè la branca de seguiment remot\n"
-"s'ha actualitzat des de l'última baixada. Si voleu integrar els\n"
+"Les actualitzacions s'han rebutjat perquè la punta de la branca de seguiment "
+"remot\n"
+"s'ha actualitzat des de l'última vegada que es va agafar. Si voleu integrar "
+"els\n"
 "canvis remots, utilitzeu «git pull» abans de tornar a pujar.\n"
 "Vegeu «Note about fast-forwards» a «git push --help» per a més detalls."
 
@@ -15352,7 +15607,7 @@ msgstr "ignora els canvis d'espais en blanc"
 
 #: builtin/rebase.c
 msgid "cherry-pick all commits, even if unchanged"
-msgstr "«cherry pick» totes les comissions, inclús les no canviades"
+msgstr "fes «cherry pick» de totes les comissions, fins i tot les no canviades"
 
 #: builtin/rebase.c
 msgid "continue"
@@ -15875,8 +16130,10 @@ msgid "cannot commit reflog update: %s"
 msgstr "no es pot cometre l'actualització del registre de referències: %s"
 
 #: builtin/refs.c
-msgid "git refs migrate --ref-format=<format> [--no-reflog] [--dry-run]"
-msgstr "git refs migrate --ref-format=<format> [--no-reflog] [--dry-run]"
+msgid ""
+"git refs migrate --ref-storage-format=<format> [--no-reflog] [--dry-run]"
+msgstr ""
+"git refs migrate --ref-storage-format=<format> [--no-reflog] [--dry-run]"
 
 #: builtin/refs.c
 msgid "git refs verify [--strict] [--verbose]"
@@ -15917,8 +16174,10 @@ msgstr ""
 "git refs rename [--message=<raó>] <referència-antiga> <referència-nova>"
 
 #: builtin/refs.c
-msgid "specify the reference format to convert to"
-msgstr "especifiqueu el format de referència al qual voleu convertir"
+msgid "specify the reference storage format to convert to"
+msgstr ""
+"especifiqueu el format d'emmagatzematge de referències al qual voleu "
+"convertir"
 
 #: builtin/refs.c
 msgid "perform a non-destructive dry-run"
@@ -15929,8 +16188,8 @@ msgid "drop reflogs entirely during the migration"
 msgstr "descarta completament els registres de referències durant la migració"
 
 #: builtin/refs.c
-msgid "missing --ref-format=<format>"
-msgstr "hi manca --ref-format=<format>"
+msgid "missing --ref-storage-format=<format>"
+msgstr "hi manca --ref-storage-format=<format>"
 
 #: builtin/refs.c
 #, c-format
@@ -16025,6 +16284,54 @@ msgstr "la referència «%s» no existeix"
 #, c-format
 msgid "reference already exists: '%s'"
 msgstr "la referència «%s» ja existeix"
+
+#: builtin/refs.c
+msgid "Reference database"
+msgstr "Base de dades de referències"
+
+#: builtin/refs.c
+msgid "migrate the reference database to a different format"
+msgstr "migra la base de dades de referències a un format diferent"
+
+#: builtin/refs.c
+msgid "verify the consistency of the reference database"
+msgstr "verifica la consistència de la base de dades de referències"
+
+#: builtin/refs.c
+msgid "optimize the reference database"
+msgstr "optimitza la base de dades de referències"
+
+#: builtin/refs.c
+msgid "Reading references"
+msgstr "Lectura de les referències en curs"
+
+#: builtin/refs.c
+msgid "list references"
+msgstr "llista referències"
+
+#: builtin/refs.c
+msgid "check whether a reference exists"
+msgstr "comprova l'existència de referència"
+
+#: builtin/refs.c
+msgid "Writing references"
+msgstr "Escriptura de referències en curs"
+
+#: builtin/refs.c
+msgid "create a new reference"
+msgstr "crea una referència nova"
+
+#: builtin/refs.c
+msgid "delete a reference"
+msgstr "suprimeix una referència"
+
+#: builtin/refs.c
+msgid "update an existing reference"
+msgstr "actualitza una referència existent"
+
+#: builtin/refs.c
+msgid "rename a reference"
+msgstr "canvia el nom d'una referència"
 
 #: builtin/remote.c
 msgid ""
@@ -17253,6 +17560,10 @@ msgid "register clean resolutions in index"
 msgstr "registra les resolucions netes en l'índex"
 
 #: builtin/rerere.c
+msgid "skip gc while another process holds the lock"
+msgstr "omet gc mentre un altre procés tingui el blocatge"
+
+#: builtin/rerere.c
 msgid "'git rerere forget' without paths is deprecated"
 msgstr "«git rerere forget» sense camins està en desús"
 
@@ -17404,6 +17715,11 @@ msgstr "No s'ha pogut escriure el fitxer d'índex nou."
 
 #: builtin/rev-list.c
 #, c-format
+msgid "unknown --connectivity-check mode '%s'"
+msgstr "mode de --connectivity-check desconegut «%s»"
+
+#: builtin/rev-list.c
+#, c-format
 msgid "unable to get disk usage of %s"
 msgstr "no s'ha pogut obtenir l'ús del disc de %s"
 
@@ -17428,6 +17744,10 @@ msgstr "el rev-list no permet mostrar notes"
 #, c-format
 msgid "marked counting and '%s' cannot be used together"
 msgstr "«marked counting» i «%s» no es poden usar junts"
+
+#: builtin/rev-list.c
+msgid "connectivity check failed"
+msgstr "la comprovació de connectivitat ha fallat"
 
 #: builtin/rev-parse.c
 msgid "git rev-parse --parseopt [<options>] -- [<args>...]"
@@ -17542,7 +17862,7 @@ msgid ""
 "git revert [--[no-]edit] [-n] [-m <parent-number>] [-s] [-S[<keyid>]] "
 "<commit>..."
 msgstr ""
-"git revert [--[no-]edit] [-n] [-m <parent-number>] [-s] [-S[<keyid>]] "
+"git revert [--[no-]edit] [-n] [-m <número-pare>] [-s] [-S[<id-clau>]] "
 "<comissió>..."
 
 #: builtin/revert.c
@@ -17554,7 +17874,7 @@ msgid ""
 "git cherry-pick [--edit] [-n] [-m <parent-number>] [-s] [-x] [--ff]\n"
 "                [-S[<keyid>]] <commit>..."
 msgstr ""
-"git cherry-pick [--edit] [-n] [-m <parent-number>] [-s] [-x] [--ff]\n"
+"git cherry-pick [--edit] [-n] [-m <número-pare>] [-s] [-x] [--ff]\n"
 "                [-S[<keyid>]] <comissió>..."
 
 #: builtin/revert.c
@@ -17590,10 +17910,6 @@ msgstr "omet la comissió actual i continua"
 #: builtin/revert.c
 msgid "don't automatically commit"
 msgstr "no cometis automàticament"
-
-#: builtin/revert.c
-msgid "edit the commit message"
-msgstr "edita el missatge de comissió"
 
 #: builtin/revert.c
 msgid "parent-number"
@@ -18402,17 +18718,12 @@ msgid "cannot apply a stash in the middle of a merge"
 msgstr "no es pot aplicar un «stash» enmig d'una fusió"
 
 #: builtin/stash.c
-#, c-format
-msgid "could not generate diff %s^!."
-msgstr "no s'ha pogut generar diff %s^!."
+msgid "index merge failed"
+msgstr "ha fallat la fusió de l'índex"
 
 #: builtin/stash.c
 msgid "conflicts in index. Try without --index."
 msgstr "hi ha conflictes en l'índex. Proveu-ho sense --index."
-
-#: builtin/stash.c
-msgid "could not save index tree"
-msgstr "no s'ha pogut desar l'arbre d'índex"
 
 #: builtin/stash.c
 #, c-format
@@ -18545,12 +18856,12 @@ msgid "Did you forget to 'git add'?"
 msgstr "Heu oblidat de fer «git add»?"
 
 #: builtin/stash.c
-msgid "No local changes to save"
-msgstr "No hi ha canvis locals a desar"
-
-#: builtin/stash.c
 msgid "Cannot initialize stash"
 msgstr "No es pot inicialitzar el magatzem"
+
+#: builtin/stash.c
+msgid "No local changes to save"
+msgstr "No hi ha canvis locals a desar"
 
 #: builtin/stash.c
 msgid "Cannot save the current status"
@@ -20045,6 +20356,18 @@ msgstr "component"
 msgid "which URL component to extract"
 msgstr "quin component d'URL cal extreure"
 
+#: builtin/var.c
+msgid "git var [-z] -l"
+msgstr "git var [-z] -l"
+
+#: builtin/var.c
+msgid "git var [-z] <variable>..."
+msgstr "git var [-z] <variable>..."
+
+#: builtin/var.c
+msgid "list all variables"
+msgstr "llista totes les variables"
+
 #: builtin/verify-commit.c
 msgid "git verify-commit [-v | --verbose] [--raw] <commit>..."
 msgstr "git verify-commit [-v | --verbose] [--raw] <comissió>..."
@@ -20274,7 +20597,7 @@ msgstr ""
 "\n"
 "    git worktree add -b %s %s <remot>/%s\n"
 "\n"
-"Si voldríeu preferir sempre algun remot, p.ex. «origin»,\n"
+"Si voleu preferir sempre algun remot, p. ex. «origin»,\n"
 "considereu establir checkout.defaultRemote=origin en la vostra configuració."
 
 #: builtin/worktree.c
@@ -21466,6 +21789,10 @@ msgid "Map author/committer names and/or E-Mail addresses"
 msgstr "Assigna noms d'autor i comitent i/o adreces de correu electrònic"
 
 #: command-list.h
+msgid "Guide to handling merge conflicts"
+msgstr "Guia per a gestionar els conflictes de fusió"
+
+#: command-list.h
 msgid "Defining submodule properties"
 msgstr "La definició de les propietats de submòduls"
 
@@ -21506,16 +21833,16 @@ msgid "Specifying revisions and ranges for Git"
 msgstr "L'especificació de revisions i rangs per al Git"
 
 #: command-list.h
+msgid "Git's security boundary"
+msgstr "Límit de seguretat de Git"
+
+#: command-list.h
 msgid "Mounting one repository inside another"
 msgstr "Es munta un repositori dins un altre"
 
 #: command-list.h
-msgid "A tutorial introduction to Git"
-msgstr "Un tutorial d'introducció al Git"
-
-#: command-list.h
-msgid "A tutorial introduction to Git: part two"
-msgstr "Un tutorial d'introducció al Git: segona part"
+msgid "Introduction to Git for beginners"
+msgstr "Introducció a Git per a principiants"
 
 #: command-list.h
 msgid "Git web interface (web frontend to Git repositories)"
@@ -21527,7 +21854,7 @@ msgstr "Una visió de conjunt de fluxos de treball recomanats amb Git"
 
 #: command-list.h
 msgid "A tool for managing large Git repositories"
-msgstr "Una eina per a gestionar dipòsits Git grans"
+msgstr "Una eina per a gestionar repositoris Git grans"
 
 #: commit-graph.c
 msgid "commit-graph file is too small"
@@ -21899,7 +22226,7 @@ msgstr "l'ascendència de la comissió conté un cicle"
 msgid "failed to check reachability"
 msgstr "no s'ha pogut comprovar l'accessibilitat"
 
-#: commit.c object.c
+#: commit.c object.c tree-verify.c
 #, c-format
 msgid "object %s is a %s, not a %s"
 msgstr "l'objecte %s és %s, no pas %s"
@@ -22552,6 +22879,11 @@ msgstr "no es permet el comentari multi-línia: «%s»"
 
 #: config.c
 #, c-format
+msgid "file %s unwritable"
+msgstr "no es pot escriure el fitxer %s"
+
+#: config.c
+#, c-format
 msgid "could not lock config file %s"
 msgstr "no s'ha pogut blocar el fitxer de configuració %s"
 
@@ -22600,11 +22932,6 @@ msgstr "nom de secció no vàlida: %s"
 msgid "refusing to work with overly long line in '%s' on line %<PRIuMAX>"
 msgstr ""
 "es rebutja treballar amb una línia massa llarga a «%s» a la línia %<PRIuMAX>"
-
-#: config.c
-#, c-format
-msgid "missing value for '%s'"
-msgstr "hi manca el valor per a «%s»"
 
 #: connect.c
 msgid "the remote end hung up upon initial contact"
@@ -22663,6 +22990,18 @@ msgstr "paquet no vàlid"
 #, c-format
 msgid "protocol error: unexpected '%s'"
 msgstr "s'ha produït un error de protocol: no s'esperava «%s»"
+
+#: connect.c
+#, c-format
+msgid "remote advertised invalid symref-target '%s', ignoring"
+msgstr ""
+"el remot ha anunciat una destinació de referència simbòlica no vàlida «%s»: "
+"s'ignora"
+
+#: connect.c
+#, c-format
+msgid "remote advertised invalid ref name '%s', ignoring"
+msgstr "el remot ha anunciat un nom de referència no vàlid «%s»: s'ignora"
 
 #: connect.c
 #, c-format
@@ -22802,6 +23141,12 @@ msgstr "s'ha bloquejat el nom de fitxer estrany «%s»"
 #: connect.c
 msgid "unable to fork"
 msgstr "no s'ha pogut bifurcar"
+
+#: connected.c
+#, c-format
+msgid "unknown transfer.connectivityCheck algorithm '%s', using 'full'"
+msgstr ""
+"algorisme de transfer.connectivityCheck desconegut «%s»; s'usarà «full»"
 
 #: connected.c
 msgid "Could not run 'git rev-list'"
@@ -23080,8 +23425,10 @@ msgstr ""
 
 #: delta-islands.c
 #, c-format
-msgid "Marked %d islands, done.\n"
-msgstr "Marcades %d illes, fet.\n"
+msgid "Marked %d island, done.\n"
+msgid_plural "Marked %d islands, done.\n"
+msgstr[0] "Marcada %d illa, fet.\n"
+msgstr[1] "Marcades %d illes, fet.\n"
 
 #: diagnose.c
 #, c-format
@@ -23311,6 +23658,11 @@ msgstr "mode «%s» no vàlid en --color-moved-ws"
 #, c-format
 msgid "invalid argument to %s"
 msgstr "argument no vàlid a %s"
+
+#: diff.c
+#, c-format
+msgid "invalid argument to --follow: '%s'"
+msgstr "argument no vàlid per a --follow: «%s»"
 
 #: diff.c
 #, c-format
@@ -23567,6 +23919,10 @@ msgstr "inhabilita la detecció de canvis de nom"
 #: diff.c
 msgid "use empty blobs as rename source"
 msgstr "usa els blobs buits com a font de canvi de nom"
+
+#: diff.c
+msgid "merges"
+msgstr "fusions"
 
 #: diff.c
 msgid "continue listing the history of a file beyond renames"
@@ -23979,6 +24335,11 @@ msgid "must be one of nothing, matching, simple, upstream or current"
 msgstr ""
 "ha de ser un dels elements següents: nothing, matching, simple, upstream o "
 "current"
+
+#: environment.c
+#, c-format
+msgid "value for '%s' exceeds maximum of %d"
+msgstr "el valor de «%s» supera el màxim de %d"
 
 #: exec-cmd.c
 #, c-format
@@ -24843,9 +25204,9 @@ msgid ""
 "name; hook.<event>.jobs uses the event name (e.g. hook.post-receive.jobs), "
 "so this setting will be ignored"
 msgstr ""
-"hook.%s.jobs està habilitat però «%s» sembla un nom descriptiu de lligam, no "
-"un nom d'esdeveniment; hook.<event>.jobs usa el nom d'esdeveniment (p.e. "
-"hook.post-receive.jobs), de manera que aquesta configuració s'ignorarà"
+"hook.%s.jobs s'ha definit però «%s» sembla un nom descriptiu de lligam, no "
+"un nom d'esdeveniment; hook.<event>.jobs usa el nom d'esdeveniment (p. ex. "
+"hook.post-receive.jobs), de manera que aquest paràmetre s'ignorarà"
 
 #: hook.c
 #, c-format
@@ -24950,16 +25311,18 @@ msgstr ""
 
 #: http.c
 #, c-format
-msgid ""
-"configured http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
-msgstr ""
-"el valor configurat de http.retryAfter supera http.maxRetryTime (%ld > %ld "
-"segons)"
+msgid "http.retryAfter exceeds http.maxRetryTime (%ld > %ld seconds)"
+msgstr "http.retryAfter excedeix http.maxRetryTime (%ld > %ld segons)"
 
 #: http.c
 #, c-format
 msgid "rate limited, waiting %ld seconds before retry"
-msgstr "velocitat limitada; esperant %ld segons abans de reintentar"
+msgstr "velocitat limitada; espera de %ld segons abans de reintentar"
+
+#: http.c
+#, c-format
+msgid "HTTP %ld, waiting %ld seconds before retry"
+msgstr "HTTP %ld, espera de %ld segons abans de reintentar"
 
 #: http.h
 #, c-format
@@ -24996,7 +25359,7 @@ msgstr ""
 "\n"
 "Executeu\n"
 "\n"
-"  git config --global user.email «usuari@domini.com»\n"
+"  git config --global user.email «you@example.com»\n"
 "  git config --global user.name «El vostre nom»\n"
 "\n"
 "per a establir la identitat predeterminada del vostre compte.\n"
@@ -25148,7 +25511,7 @@ msgstr "l'entrada «%s» a l'arbre %s té mode d'arbre, però no és un arbre"
 msgid "entry '%s' in tree %s has blob mode, but is not a blob"
 msgstr "l'entrada «%s» a l'arbre %s té mode blob, però no és un blob"
 
-#: list-objects.c
+#: list-objects.c tree-verify.c
 #, c-format
 msgid "unable to load root tree for commit %s"
 msgstr "no s'ha pogut carregar l'arrel de l'arbre per la comissió %s"
@@ -25204,19 +25567,24 @@ msgstr ""
 msgid "Unable to create '%s.lock': %s"
 msgstr "No s'ha pogut crear «%s.lock»: %s"
 
-#: log-tree.c object-file.c
+#: log-tree.c
 msgid "unable to create temporary object directory"
 msgstr "no s'ha pogut crear el directori temporal de l'objecte"
 
 #: loose.c
 #, c-format
-msgid "could not write loose object index %s"
-msgstr "no s'ha pogut escriure l'índex d'objecte solt %s"
+msgid "failed to write loose object index %s"
+msgstr "no s'ha pogut escriure l'índex d'objectes solts %s"
 
 #: loose.c
 #, c-format
-msgid "failed to write loose object index %s"
-msgstr "no s'ha pogut escriure l'índex d'objectes solts %s"
+msgid "unable to read loose object index %s"
+msgstr "no s'ha pogut llegir l'índex d'objectes solts %s"
+
+#: loose.c
+#, c-format
+msgid "unable to lock %s"
+msgstr "no s'ha pogut blocar %s"
 
 #: ls-refs.c
 #, c-format
@@ -25235,6 +25603,11 @@ msgstr "CRLF entre cometes detectat"
 #, c-format
 msgid "unable to format message: %s"
 msgstr "no es pot formatar el missatge: %s"
+
+#: merge-ll.c
+#, c-format
+msgid "unable to close %s"
+msgstr "no s'ha pogut tancar %s"
 
 #: merge-ll.c
 #, c-format
@@ -25491,7 +25864,7 @@ msgstr ""
 #. conflict in a submodule. The first argument is the submodule
 #. name, and the second argument is the abbreviated id of the
 #. commit that needs to be merged.  For example:
-#. - go to submodule (mysubmodule), and either merge commit abc1234"
+#.  - go to submodule (mysubmodule), and either merge commit abc1234"
 #.
 #: merge-ort.c
 #, c-format
@@ -25648,10 +26021,6 @@ msgstr "el paquet preferit «%s» ha caducat"
 #: midx-write.c
 msgid "no pack files to index."
 msgstr "no hi ha fitxers empaquetats a indexar."
-
-#: midx-write.c
-msgid "refusing to write multi-pack .bitmap without any objects"
-msgstr "es refusa escriure el .bitmap multipaquet sense cap objecte"
 
 #: midx-write.c
 msgid "unable to create temporary MIDX layer"
@@ -25812,7 +26181,7 @@ msgstr ""
 #: midx.c
 #, c-format
 msgid "bad pack-int-id: %u (%u total packs)"
-msgstr "pack-int-id: %u incorrecte (%u paquets en total)"
+msgstr "pack-int-id %u incorrecte (%u paquets en total)"
 
 #: midx.c
 msgid "MIDX does not contain the BTMP chunk"
@@ -25832,6 +26201,11 @@ msgstr ""
 #: midx.c
 msgid "multi-pack-index large offset out of bounds"
 msgstr "desplaçament gran de l'índex multipaquet està fora dels límits"
+
+#: midx.c
+#, c-format
+msgid "bad pack-int-id: %<PRIu32> (%<PRIu32> total packs)"
+msgstr "pack-int-id %<PRIu32> incorrecte (%<PRIu32> paquets en total)"
 
 #: midx.c
 #, c-format
@@ -26069,9 +26443,33 @@ msgstr "no s'ha pogut analitzar el tipus de la capçalera «%s» de %s"
 msgid "unable to unpack contents of %s"
 msgstr "no s'han pogut desempaquetar els continguts de %s"
 
+#: object-file.c wrapper.c
+#, c-format
+msgid "unable to create '%s'"
+msgstr "no s'ha pogut crear «%s»"
+
+#: object-file.c
+#, c-format
+msgid "unable to write '%s'"
+msgstr "no s'ha pogut escriure «%s»"
+
+#: object-file.c
+#, c-format
+msgid "unable to close '%s'"
+msgstr "no s'ha pogut tancar «%s»"
+
+#: object-file.c
+msgid "unable to lock packfiles"
+msgstr "no s'ha pogut blocar els fitxers empaquetats"
+
 #: object-file.c
 msgid "unable to migrate temporary objects"
 msgstr "no s'han pogut migrar els objectes temporals"
+
+#: object-file.c
+#, c-format
+msgid "unable to create temporary object directory in %s"
+msgstr "no s'ha pogut crear el directori temporal d'objectes en %s"
 
 #. TRANSLATORS: This is a line of ambiguous object
 #. output shown when we cannot look up or parse the
@@ -26085,7 +26483,7 @@ msgstr "%s [objecte incorrecte]"
 #. TRANSLATORS: This is a line of ambiguous commit
 #. object output. E.g.:
 #. *
-#. "deadbeef commit 2021-01-01 - Some Commit Message"
+#.    "deadbeef commit 2021-01-01 - Some Commit Message"
 #.
 #: object-name.c
 #, c-format
@@ -26095,7 +26493,7 @@ msgstr "%s comissió %s - %s"
 #. TRANSLATORS: This is a line of ambiguous
 #. tag object output. E.g.:
 #. *
-#. "deadbeef tag 2022-01-01 - Some Tag Message"
+#.    "deadbeef tag 2022-01-01 - Some Tag Message"
 #. *
 #. The second argument is the YYYY-MM-DD found
 #. in the tag.
@@ -26112,7 +26510,7 @@ msgstr "%s etiqueta %s - %s"
 #. tag object output where we couldn't parse
 #. the tag itself. E.g.:
 #. *
-#. "deadbeef [bad tag, could not parse it]"
+#.    "deadbeef [bad tag, could not parse it]"
 #.
 #: object-name.c
 #, c-format
@@ -26276,24 +26674,6 @@ msgstr "el resum no coincideix %s"
 
 #: odb.c
 #, c-format
-msgid "object directory %s does not exist; check .git/objects/info/alternates"
-msgstr ""
-"no existeix el directori d'objecte %s; comproveu .git/objects/info/alternates"
-
-#: odb.c
-#, c-format
-msgid "unable to normalize alternate object path: %s"
-msgstr "no s'ha pogut normalitzar el camí a l'objecte alternatiu: %s"
-
-#: odb.c
-#, c-format
-msgid "%s: ignoring alternate object stores, nesting too deep"
-msgstr ""
-"%s: s'ignoren els emmagatzematges alternatius d'objectes, imbricació massa "
-"profunda"
-
-#: odb.c
-#, c-format
 msgid "path '%s' does not exist"
 msgstr "el camí «%s» no existeix"
 
@@ -26317,11 +26697,6 @@ msgstr "el repositori de referència «%s» és superficial"
 #, c-format
 msgid "reference repository '%s' is grafted"
 msgstr "el repositori de referència «%s» és empeltat"
-
-#: odb.c
-#, c-format
-msgid "could not find object directory matching %s"
-msgstr "no s'ha pogut trobar el directori de l'objecte que coincideixi amb %s"
 
 #: odb.c
 #, c-format
@@ -26368,8 +26743,35 @@ msgid "unable to read alternates file"
 msgstr "no es pot llegir el fitxer «alternates»"
 
 #: odb/source-files.c
-msgid "unable to move new alternates file into place"
-msgstr "no s'ha pogut moure el nou fitxer «alternates» al lloc"
+msgid "unable to write alternates file"
+msgstr "no es pot escriure el fitxer d'«alternates»"
+
+#: odb/source-files.c
+msgid "unable to commit alternates file"
+msgstr "no es pot cometre el fitxer d'«alternates»"
+
+#: odb/source-files.c
+#, c-format
+msgid "object directory %s does not exist; check .git/objects/info/alternates"
+msgstr ""
+"no existeix el directori d'objecte %s; comproveu .git/objects/info/alternates"
+
+#: odb/source-files.c
+#, c-format
+msgid "unable to normalize alternate object path: %s"
+msgstr "no s'ha pogut normalitzar el camí a l'objecte alternatiu: %s"
+
+#: odb/source-files.c
+#, c-format
+msgid "unable to read alternates file '%s'"
+msgstr "no es pot llegir el fitxer d'«alternates» «%s»"
+
+#: odb/source-files.c
+#, c-format
+msgid "%s: ignoring alternate object stores, nesting too deep"
+msgstr ""
+"%s: s'ignoren els emmagatzematges alternatius d'objectes, imbricació massa "
+"profunda"
 
 #: odb/source-files.c
 msgid ""
@@ -26517,16 +26919,16 @@ msgid "object database transaction already pending"
 msgstr "transacció de la base de dades d'objectes ja pendent"
 
 #: odb/transaction.h
-msgid "failed to start ODB transaction"
-msgstr "no s'ha pogut iniciar la transacció ODB"
+msgid "failed to start object transaction"
+msgstr "no s'ha pogut iniciar la transacció d'objectes"
 
 #: odb/transaction.h
-msgid "failed to commit ODB transaction"
-msgstr "no s'ha pogut cometre la transacció ODB"
+msgid "failed to commit object transaction"
+msgstr "no s'ha pogut cometre la transacció d'objectes"
 
 #: odb/transaction.h
-msgid "failed to finalize ODB transaction"
-msgstr "no s'ha pogut finalitzar la transacció ODB"
+msgid "failed to finalize object transaction"
+msgstr "no s'ha pogut finalitzar la transacció d'objectes"
 
 #: pack-bitmap-write.c
 #, c-format
@@ -27002,6 +27404,15 @@ msgid "..."
 msgstr "..."
 
 #: parse-options.c
+msgid "-NUM"
+msgstr "-NUM"
+
+#: parse-options.c
+#, c-format
+msgid "opposite of --no-%s"
+msgstr "el contrari de --no-%s"
+
+#: parse-options.c
 #, c-format
 msgid "usage: %s"
 msgstr "ús: %s"
@@ -27042,15 +27453,6 @@ msgstr "%*s%s"
 #, c-format
 msgid "    %s"
 msgstr "    %s"
-
-#: parse-options.c
-msgid "-NUM"
-msgstr "-NUM"
-
-#: parse-options.c
-#, c-format
-msgid "opposite of --no-%s"
-msgstr "el contrari de --no-%s"
 
 #: parse-options.h
 msgid "expiry-date"
@@ -27308,14 +27710,6 @@ msgstr "no s'ha pogut analitzar el format --pretty"
 msgid "%s is not supported by this command"
 msgstr "aquesta ordre no admet %s"
 
-# lazy → tardà as in “lazy evaluation”
-# 2 línies OK?
-#: promisor-remote.c
-msgid "lazy fetching disabled; some objects may not be available"
-msgstr ""
-"s'ha inhabilitat l'obtenció tardana; por ser que alguns objectes\n"
-"no estiguin disponibles"
-
 #: promisor-remote.c
 msgid "promisor-remote: unable to fork off fetch subprocess"
 msgstr "promisor-remote: no es pot bifurcar el subprocés d'obtenció"
@@ -27332,6 +27726,23 @@ msgstr "promisor-remote: no s'ha pogut tancar l'stdin del subprocés d'obtenció
 #, c-format
 msgid "promisor remote name cannot begin with '/': %s"
 msgstr "el nom del remot garant no pot començar amb «/»: %s"
+
+# lazy → tardà as in “lazy evaluation”
+# 2 línies OK?
+#: promisor-remote.c
+msgid "lazy fetching disabled; some objects may not be available"
+msgstr ""
+"s'ha inhabilitat l'obtenció tardana; por ser que alguns objectes\n"
+"no estiguin disponibles"
+
+#: promisor-remote.c
+#, c-format
+msgid ""
+"too many nested lazy fetches (%d); is a promisor remote pointing at the "
+"repository itself?"
+msgstr ""
+"massa obtencions tardanes imbricades (%d); hi ha un remot garant que apunta "
+"al propi repositori?"
 
 #: promisor-remote.c
 #, c-format
@@ -27606,6 +28017,11 @@ msgstr "no s'han pogut enumerar els objectes recents addicionals"
 
 #: read-cache.c
 #, c-format
+msgid "index entry path is too long (%<PRIuMAX> bytes)"
+msgstr "el camí de l'entrada a l'índex és massa llarg (%<PRIuMAX> octets)"
+
+#: read-cache.c
+#, c-format
 msgid "remove '%s'\n"
 msgstr "elimina «%s»\n"
 
@@ -27810,6 +28226,10 @@ msgstr ""
 "Podeu arreglar-ho amb «git rebase --edit-todo» i després «git rebase --"
 "continue».\n"
 "O bé, podeu interrompre el «rebase» amb «git rebase --abort».\n"
+
+#: rebase-interactive.c
+msgid "missing value for option rebase.missingCommitsCheck. Ignoring."
+msgstr "hi manca el valor per a l'opció rebase.missingCommitsCheck. S'ignora."
 
 #: rebase-interactive.c
 #, c-format
@@ -28979,6 +29399,10 @@ msgstr ""
 "remot"
 
 #: remote.c
+msgid "cannot resolve 'simple' push to a single destination"
+msgstr "no es pot resoldre una pujada «simple» a una sola destinació"
+
+#: remote.c
 #, c-format
 msgid "branch '%s' has no remote for pushing"
 msgstr "la branca «%s» no té cap remot al qual pujar"
@@ -28991,10 +29415,6 @@ msgstr "les especificacions de referència de pujada «%s» no inclouen «%s»"
 #: remote.c
 msgid "push has no destination (push.default is 'nothing')"
 msgstr "push no té destinació (push.default és «nothing»)"
-
-#: remote.c
-msgid "cannot resolve 'simple' push to a single destination"
-msgstr "no es pot resoldre una pujada «simple» a una sola destinació"
 
 #: remote.c
 #, c-format
@@ -29099,6 +29519,11 @@ msgstr "La vostra branca està basada en «%s», però la font ha desaparegut.\n
 msgid "  (use \"git branch --unset-upstream\" to fixup)\n"
 msgstr "  (useu «git branch --unset-upstream» per a corregir)\n"
 
+#: remote.c replay.c sequencer.c
+#, c-format
+msgid "'%s' is not a valid refname"
+msgstr "«%s» no és un nom de referència vàlid"
+
 #: remote.c
 #, c-format
 msgid "cannot parse expected object name '%s'"
@@ -29109,7 +29534,7 @@ msgstr "no es pot analitzar el nom de l'objecte esperat «%s»"
 msgid "cannot strip one component off url '%s'"
 msgstr "no es pot despullar un component de l'url «%s»"
 
-#: repack-geometry.c
+#: repack-geometry.c repack-midx.c
 #, c-format
 msgid "cannot open index for %s"
 msgstr "no s'ha pogut obrir l'índex per a %s"
@@ -29158,13 +29583,13 @@ msgid "unexpected MIDX output: '%s'"
 msgstr "sortida MIDX inesperada: «%s»"
 
 #: repack-midx.c
+msgid "too many objects in MIDX compaction step"
+msgstr "massa objectes en el pas de compactació MIDX"
+
+#: repack-midx.c
 #, c-format
 msgid "could not load pack %<PRIu32> from MIDX"
 msgstr "no s'ha pogut carregar el paquet %<PRIu32> del MIDX"
-
-#: repack-midx.c
-msgid "too many objects in MIDX compaction step"
-msgstr "massa objectes en el pas de compactació MIDX"
 
 #: repack-midx.c
 #, c-format
@@ -29295,11 +29720,6 @@ msgstr "«--linearize» no es pot usar amb branques múltiples"
 msgid "'--ref' cannot be used with multiple revision ranges"
 msgstr "«--ref» no es pot usar amb rangs múltiples de revisió"
 
-#: replay.c sequencer.c
-#, c-format
-msgid "'%s' is not a valid refname"
-msgstr "«%s» no és un nom de referència vàlid"
-
 #: repository.c
 msgid "compatibility hash algorithm support requires Rust"
 msgstr "el suport per a l'algorisme de compatibilitat de hash requereix Rust"
@@ -29336,6 +29756,11 @@ msgstr "s'ha produït un error en escriure «%s»"
 #, c-format
 msgid "Staged '%s' using previous resolution."
 msgstr "«%s» posat en «stage» tot utilitzant una resolució anterior."
+
+#: rerere.c
+#, c-format
+msgid "could not copy resolution for '%s'"
+msgstr "no s'ha pogut copiar la resolució per a «%s»"
 
 #: rerere.c
 #, c-format
@@ -29415,12 +29840,10 @@ msgid "%s exists but is a symbolic ref"
 msgstr "%s existeix però és una referència simbòlica"
 
 #: revision.c
-msgid ""
-"--merge requires one of the pseudorefs MERGE_HEAD, CHERRY_PICK_HEAD, "
-"REVERT_HEAD or REBASE_HEAD"
+msgid "--merge requires an ongoing merge, cherry-pick, revert or rebase"
 msgstr ""
-"--merge requereix una de les pseudoreferències MERGE_HEAD, CHERRY_PICK_HEAD, "
-"REVERT_HEAD o REBASE_HEAD"
+"--merge requereix una fusió, un «cherry-pick», una reversió o un «rebase» en "
+"procés"
 
 #: revision.c
 #, c-format
@@ -30639,7 +31062,7 @@ msgstr ""
 
 #: sequencer.c
 msgid "autostash reference is a symref"
-msgstr "la referència d'autostash és un symref"
+msgstr "la referència d'autostash és una referència simbòlica"
 
 #: sequencer.c
 msgid "could not detach HEAD"
@@ -30919,10 +31342,10 @@ msgstr "no es pot canviar de directori a «%s»"
 msgid "failed to stat '%*s%s%s'"
 msgstr "s'ha produït un error en fer stat a «%*s%s%s»"
 
-#: setup.c
+#: setup.c upload-pack.c
 #, c-format
-msgid "safe.directory '%s' not absolute"
-msgstr "el safe.directory «%s» no és absolut"
+msgid "%s '%s' not absolute"
+msgstr "%s «%s» no és absolut"
 
 #: setup.c
 #, c-format
@@ -30981,6 +31404,11 @@ msgstr "no es pot utilitzar el dipòsit nu «%s» (safe.bareRepository és «%s�
 #, c-format
 msgid "unknown ref storage format: '%s'"
 msgstr "el format d'emmagatzematge de referència «%s» és desconegut"
+
+#: setup.c
+#, c-format
+msgid "unknown object storage format: '%s'"
+msgstr "el format d'emmagatzematge d'objectes «%s» és desconegut"
 
 #: setup.c
 #, c-format
@@ -31062,6 +31490,33 @@ msgid "unable to move %s to %s"
 msgstr "no s'ha pogut moure %s a %s"
 
 #: setup.c
+#, c-format
+msgid "unknown ref storage format specified via command line: '%s'"
+msgstr ""
+"el format d'emmagatzematge de referències especificat en la línia d'ordres "
+"és desconegut: «%s»"
+
+#: setup.c
+#, c-format
+msgid "unknown ref storage format specified via %s: '%s'"
+msgstr ""
+"el format d'emmagatzematge de referències especificat via %s és desconegut: "
+"«%s»"
+
+#: setup.c
+#, c-format
+msgid "unknown object storage format specified via command line: '%s'"
+msgstr ""
+"el format d'emmagatzematge d'objectes especificat en la línia d'ordres és "
+"desconegut: «%s»"
+
+#: setup.c
+#, c-format
+msgid "unknown object storage format specified via %s: '%s'"
+msgstr ""
+"el format d'emmagatzematge d'objectes especificat via %s és desconegut: «%s»"
+
+#: setup.c
 msgid "attempt to reinitialize repository with different hash"
 msgstr "s'ha intentat reinicialitzar el repositori amb un resum diferent"
 
@@ -31069,38 +31524,38 @@ msgstr "s'ha intentat reinicialitzar el repositori amb un resum diferent"
 msgid ""
 "attempt to reinitialize repository with different reference storage format"
 msgstr ""
-"s'ha intentat reactivar el repositori amb un format d'emmagatzematge de "
-"referència diferent"
+"s'ha intentat reinicialitzar el repositori amb un format d'emmagatzematge de "
+"referències diferent"
+
+#: setup.c
+msgid ""
+"attempt to reinitialize repository with different reference storage payload"
+msgstr ""
+"s'ha intentat reinicialitzar el repositori amb una càrrega útil "
+"d'emmagatzematge de referències diferent"
+
+#: setup.c
+msgid "attempt to reinitialize repository with different object storage format"
+msgstr ""
+"s'ha intentat reinicialitzar el repositori amb un format d'emmagatzematge "
+"d'objectes diferent"
+
+#: setup.c
+msgid ""
+"attempt to reinitialize repository with different object storage payload"
+msgstr ""
+"s'ha intentat reinicialitzar el repositori amb una càrrega útil "
+"d'emmagatzematge d'objectes diferent"
 
 #: setup.c
 #, c-format
 msgid "%s already exists"
 msgstr "%s ja existeix"
 
-#: setup.c
-#, c-format
-msgid "Reinitialized existing shared Git repository in %s%s\n"
-msgstr "S'ha reinicialitzat el repositori compartit existent del Git en %s%s\n"
-
-#: setup.c
-#, c-format
-msgid "Reinitialized existing Git repository in %s%s\n"
-msgstr "S'ha reinicialitzat el repositori existent del Git en %s%s\n"
-
-#: setup.c
-#, c-format
-msgid "Initialized empty shared Git repository in %s%s\n"
-msgstr "S'ha inicialitzat un repositori compartit buit del Git en %s%s\n"
-
-#: setup.c
-#, c-format
-msgid "Initialized empty Git repository in %s%s\n"
-msgstr "S'ha inicialitzat un repositori buit del Git en %s%s\n"
-
 #: sideband.c
 #, c-format
-msgid "unrecognized value for '%s': '%s'"
-msgstr "valor no reconegut per a «%s»: «%s»"
+msgid "unrecognized value for '%s': '%.*s'"
+msgstr "valor no reconegut per a «%s»: «%.*s»"
 
 #: sparse-index.c
 #, c-format
@@ -31421,8 +31876,9 @@ msgstr ""
 "«%s»\n"
 
 #: submodule.c
-msgid "could not start ls-files in .."
-msgstr "no s'ha pogut iniciar ls-files a .."
+#, c-format
+msgid "could not start ls-files in %s"
+msgstr "no s'ha pogut iniciar ls-files a %s"
 
 #: submodule.c
 #, c-format
@@ -31534,6 +31990,10 @@ msgstr "hi ha massa comissions marcades com abastables"
 #, c-format
 msgid "could not find MIDX with checksum %s"
 msgstr "no s'ha pogut trobar el MIDX amb suma de verificació %s"
+
+#: t/helper/test-read-midx.c
+msgid "failed to load pack entry"
+msgstr "no s'ha pogut carregar l'entrada del paquet"
 
 #: t/helper/test-read-midx.c
 msgid "could not determine MIDX preferred pack"
@@ -31673,7 +32133,7 @@ msgstr "argument de --trailer buit"
 #: trailer.c
 #, c-format
 msgid "invalid trailer '%s': missing key before separator"
-msgstr "«trailer» invàlid «%s»: falta la clau davant del separador"
+msgstr "«trailer» no vàlid «%s»: falta la clau davant del separador"
 
 #: trailer.c wrapper.c
 #, c-format
@@ -32003,6 +32463,24 @@ msgstr ""
 #: transport.c
 msgid "operation not supported by protocol"
 msgstr "opció no admesa pel protocol"
+
+#: tree-verify.c
+#, c-format
+msgid "missing %s object %s"
+msgstr "hi manca l'objecte %s %s"
+
+#: tree-verify.c
+#, c-format
+msgid "unable to read %s object %s"
+msgstr "no s'ha pogut llegir l'objecte %s %s"
+
+#: tree-verify.c
+msgid "exceeded maximum allowed tree depth"
+msgstr "s'ha superat la profunditat màxima d'arbre permesa"
+
+#: tree-verify.c
+msgid "cycle detected in incoming commit graph"
+msgstr "s'ha detectat un cicle en el graf de comissions entrant"
 
 #: tree-walk.c
 msgid "too-short tree object"
@@ -32480,11 +32958,6 @@ msgid "unable to read gitdir file (%s)"
 msgstr "no s'ha pogut llegir el fitxer gitdir (%s)"
 
 #: worktree.c
-#, c-format
-msgid "short read (expected %<PRIuMAX> bytes, read %<PRIuMAX>)"
-msgstr "lectura curta (s'esperaven %<PRIuMAX> octets, s'han llegit %<PRIuMAX>)"
-
-#: worktree.c
 msgid "invalid gitdir file"
 msgstr "fitxer gitdir no vàlid"
 
@@ -32520,11 +32993,6 @@ msgstr "no s'ha pogut establir el paràmetre extensions.relativeWorktrees"
 #, c-format
 msgid "could not setenv '%s'"
 msgstr "no s'ha pogut fer setenv «%s»"
-
-#: wrapper.c
-#, c-format
-msgid "unable to create '%s'"
-msgstr "no s'ha pogut crear «%s»"
 
 #: wrapper.c
 #, c-format
@@ -32731,8 +33199,8 @@ msgid "You have unmerged paths."
 msgstr "Teniu camins sense fusionar."
 
 #: wt-status.c
-msgid "  (fix conflicts and run \"git commit\")"
-msgstr "  (arregleu els conflictes i executeu «git commit»)"
+msgid "  (fix conflicts and run \"git merge --continue\")"
+msgstr "  (arregleu els conflictes i executeu «git merge --continue»)"
 
 #: wt-status.c
 msgid "  (use \"git merge --abort\" to abort the merge)"
@@ -32743,8 +33211,8 @@ msgid "All conflicts fixed but you are still merging."
 msgstr "Tots els conflictes estan arreglats però encara esteu fusionant."
 
 #: wt-status.c
-msgid "  (use \"git commit\" to conclude merge)"
-msgstr "  (useu «git commit» per a concloure la fusió)"
+msgid "  (use \"git merge --continue\" to conclude the merge)"
+msgstr "  (useu «git merge --continue» per a concloure la fusió)"
 
 #: wt-status.c
 msgid "You are in the middle of an am session."
@@ -33635,27 +34103,3 @@ msgstr "S'omet %s amb el sufix de còpia de seguretat «%s».\n"
 #, perl-format
 msgid "Do you really want to send %s? [y|N]: "
 msgstr "Esteu segur que voleu enviar %s? [y|N]: "
-
-#~ msgid "cannot do a partial commit during a revert."
-#~ msgstr "no es pot fer una comissió parcial durant una reversió."
-
-#~ msgid "cannot do a partial commit during an am session."
-#~ msgstr "no es pot fer una comissió parcial durant una sessió «am»."
-
-#~ msgid ""
-#~ "cannot do a partial commit while resolving conflicts during a rebase."
-#~ msgstr ""
-#~ "no es pot fer una comissió parcial mentre es resolen conflictes durant un "
-#~ "«rebase»"
-
-#~ msgid "The now-empty commit has been dropped -- cannot amend."
-#~ msgstr "La comissió que ara és buida s'ha descartat: no es pot esmenar"
-
-#~ msgid "You are in the middle of a revert -- cannot amend."
-#~ msgstr "Esteu enmig d'una reversió; no es pot esmenar."
-
-#~ msgid "You are in the middle of an am session -- cannot amend."
-#~ msgstr "Esteu enmig d'una sessió «am»; no es pot esmenar."
-
-#~ msgid "You are resolving conflicts during a rebase -- cannot amend."
-#~ msgstr "Esteu resolent conflictes durant un «rebase»; no es pot esmenar."
