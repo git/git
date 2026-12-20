@@ -331,10 +331,6 @@ Performance, Internal Implementation, Development Support etc.
    creation time during clone, which drops the unused ad-hoc alternate
    writing API, simplifying the object database backend interface.
 
- * Updates to Coccinelle semantic patches to correctly handle the
-   'FREE_AND_NULL()' macro and avoid generating broken transformations
-   for negated pointer checks.
-
  * The 'Makefile' has been taught to precompile 'git-compat-util.h' to
    speed up overall compilation, while excluding sources that do not
    include the compatibility header.
@@ -595,11 +591,6 @@ Performance, Internal Implementation, Development Support etc.
  * The 'struct repo_config_values' structure has been documented to
    explicitly discourage adding new members to it, pending a wider
    cleanup of repository configuration and settings.
-
- * The code in 'git pack-objects' used to truncate object sizes on
-   platforms where 'long' is 32-bit but 'size_t' is larger (like 64-bit
-   Windows) when handling large objects exceeding 4GiB, which has been
-   corrected by using 'size_t' and 'off_t' appropriately.
 
  * The index loading and refreshing logic in 'git stash create' and 'git
    stash push' has been optimized by eliminating redundant change
