@@ -848,7 +848,7 @@ bool odb_source_files_optimize_required(struct odb_source *source,
 	struct repository *repo = source->odb->repo;
 
 	switch (opts->strategy) {
-	case ODB_OPTIMIZE_INCREMENTAL: {
+	case ODB_OPTIMIZE_GC: {
 		int gc_auto_threshold = 6700;
 		int gc_auto_pack_limit = 50;
 
@@ -967,7 +967,7 @@ int odb_source_files_optimize(struct odb_source *source,
 	 *   - Otherwise we perform an incremental repack.
 	 */
 	switch (opts->strategy) {
-	case ODB_OPTIMIZE_INCREMENTAL:
+	case ODB_OPTIMIZE_GC:
 		if (!(opts->flags & ODB_OPTIMIZE_AUTO)) {
 			struct string_list keep_pack = STRING_LIST_INIT_NODUP;
 

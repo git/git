@@ -550,7 +550,7 @@ static int maintenance_task_odb(struct maintenance_run_opts *opts,
 				int aggressive)
 {
 	struct odb_optimize_options odb_opts = {
-		.strategy = ODB_OPTIMIZE_INCREMENTAL,
+		.strategy = ODB_OPTIMIZE_GC,
 		.keep_largest_pack = keep_largest_pack,
 		OPTIMIZE_FIELDS_FROM_GC_CONFIG(cfg, aggressive),
 	};
@@ -639,7 +639,7 @@ int cmd_gc(int argc,
 
 	if (opts.auto_flag) {
 		struct odb_optimize_options optimize_opts = {
-			.strategy = ODB_OPTIMIZE_INCREMENTAL,
+			.strategy = ODB_OPTIMIZE_GC,
 			OPTIMIZE_FIELDS_FROM_GC_CONFIG(&cfg, 0),
 		};
 
@@ -956,7 +956,7 @@ static int maintenance_task_gc_background(struct maintenance_run_opts *opts,
 static int gc_condition(struct gc_config *cfg)
 {
 	struct odb_optimize_options opts = {
-		.strategy = ODB_OPTIMIZE_INCREMENTAL,
+		.strategy = ODB_OPTIMIZE_GC,
 		OPTIMIZE_FIELDS_FROM_GC_CONFIG(cfg, 0),
 	};
 	return odb_optimize_required(the_repository->objects, &opts);
