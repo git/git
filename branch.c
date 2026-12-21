@@ -1007,9 +1007,10 @@ static int check_branch_commit(const char *branchname, const char *refname,
 		if (!(flags & DELETE_BRANCH_SKIP_UNMERGED)) {
 			error(_("the branch '%s' is not fully merged"),
 			      branchname);
-			advise_if_enabled(ADVICE_FORCE_DELETE_BRANCH,
-					  _("If you are sure you want to delete it, "
-					  "run 'git branch -D %s'"), branchname);
+			if (!(flags & DELETE_BRANCH_REMOVE_WORKTREES))
+				advise_if_enabled(ADVICE_FORCE_DELETE_BRANCH,
+						  _("If you are sure you want to delete it, "
+						  "run 'git branch -D %s'"), branchname);
 		}
 		return -1;
 	}
@@ -1023,6 +1024,46 @@ static void delete_branch_config(const char *branchname)
 	if (repo_config_rename_section(the_repository, buf.buf, NULL) < 0)
 		warning(_("update of config-file failed"));
 	strbuf_release(&buf);
+}
+
+static struct worktree *removable_worktree(struct worktree **worktrees,
+					   const char *refname)
+{
+	struct worktree *found = NULL;
+
+	for (; *worktrees; worktrees++) {
+		struct worktree *wt = *worktrees;
+
+		if (!is_shared_symref(wt, "HEAD", refname))
+			continue;
+		if (found || is_main_worktree(wt) || wt->is_current ||
+		    is_worktree_being_rebased(wt, refname) ||
+		    is_worktree_being_bisected(wt, refname))
+			return NULL;
+		found = wt;
+	}
+	return found;
+}
+
+static int remove_worktree(const struct worktree *wt, unsigned int flags)
+{
+	struct child_process cp = CHILD_PROCESS_INIT;
+	bool dry_run = flags & DELETE_BRANCH_DRY_RUN;
+
+	if (!dry_run) {
+		cp.git_cmd = 1;
+		strvec_pushl(&cp.args, "worktree", "remove", NULL);
+		if (flags & DELETE_BRANCH_FORCE_WORKTREES)
+			strvec_pushl(&cp.args, "--force", "--force", NULL);
+		strvec_pushl(&cp.args, "--", wt->path, NULL);
+		if (run_command(&cp))
+			return -1;
+	}
+	if (!(flags & DELETE_BRANCH_QUIET))
+		printf(dry_run ? _("Would remove worktree '%s'.\n") :
+				 _("Removed worktree '%s'.\n"),
+		       wt->path);
+	return 0;
 }
 
 int delete_branches(int argc, const char **argv, int kinds,
@@ -1039,6 +1080,7 @@ int delete_branches(int argc, const char **argv, int kinds,
 	enum interpret_branch_kind allowed_interpret;
 	struct string_list refs_to_delete = STRING_LIST_INIT_DUP;
 	struct string_list_item *item;
+	struct worktree **worktrees = NULL;
 	int branch_name_pos;
 	const char *fmt_remotes = "refs/remotes/%s";
 	static const char *const msg_templates[2][3] = {
@@ -1079,9 +1121,13 @@ int delete_branches(int argc, const char **argv, int kinds,
 	    !refs_read_ref(get_main_ref_store(the_repository), "HEAD", &head_oid))
 		head_rev = lookup_commit_reference(the_repository, &head_oid);
 
+	if (flags & DELETE_BRANCH_REMOVE_WORKTREES)
+		worktrees = get_worktrees(the_repository);
+
 	for (i = 0; i < argc; i++, strbuf_reset(&bname)) {
 		char *target = NULL;
 		int ref_flags = 0;
+		struct worktree *wt = NULL;
 
 		copy_branchname(the_repository, &bname,
 				argv[i], allowed_interpret);
@@ -1098,11 +1144,15 @@ int delete_branches(int argc, const char **argv, int kinds,
 				continue;
 			}
 			if ((path = branch_checked_out(name))) {
-				error(_("cannot delete branch '%s' "
-					"used by worktree at '%s'"),
-				      bname.buf, path);
-				ret = 1;
-				continue;
+				if (worktrees)
+					wt = removable_worktree(worktrees, name);
+				if (!wt) {
+					error(_("cannot delete branch '%s' "
+						"used by worktree at '%s'"),
+					      bname.buf, path);
+					ret = 1;
+					continue;
+				}
 			}
 		}
 
@@ -1148,6 +1198,11 @@ int delete_branches(int argc, const char **argv, int kinds,
 			goto next;
 		}
 
+		if (wt && remove_worktree(wt, flags)) {
+			ret = 1;
+			goto next;
+		}
+
 		item = string_list_append(&refs_to_delete, name);
 		item->util = xstrdup((ref_flags & REF_ISBROKEN) ? "broken"
 				    : (ref_flags & REF_ISSYMREF) ? target
@@ -1187,6 +1242,8 @@ int delete_branches(int argc, const char **argv, int kinds,
 		free(describe_ref);
 	}
 	string_list_clear(&refs_to_delete, 0);
+	if (worktrees)
+		free_worktrees(worktrees);
 
 	free(name);
 	strbuf_release(&bname);

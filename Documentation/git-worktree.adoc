@@ -15,7 +15,7 @@ git worktree list [-v | --porcelain [-z]]
 git worktree lock [--reason <string>] <worktree>
 git worktree move <worktree> <new-path>
 git worktree prune [-n] [-v] [--expire <expire>]
-git worktree remove [-f] <worktree>
+git worktree remove [-f] [-n] [-q] [--delete-branch] <worktree>
 git worktree repair [<path>...]
 git worktree unlock <worktree>
 
@@ -208,6 +208,12 @@ To remove a locked worktree, specify `--force` twice.
 	exists. `-B` overrides this safeguard, resetting _<new-branch>_ to
 	_<commit-ish>_.
 
+`--delete-branch`::
+	With `remove`, also delete the branch checked out in the worktree,
+	as `git branch -d` would. If the branch is not fully merged, both
+	the branch and the worktree are kept, even with `--force`. This is
+	the reverse of `add -b`.
+
 `-d`::
 `--detach`::
 	With `add`, detach `HEAD` in the new worktree. See "DETACHED HEAD"
@@ -256,8 +262,8 @@ mismatch, even if the links are correct.
 
 `-n`::
 `--dry-run`::
-	With `prune`, do not remove anything; just report what it would
-	remove.
+	With `prune` and `remove`, do not remove anything; just report what
+	it would remove.
 
 `--orphan`::
 	With `add`, make the new worktree and index empty, associating
@@ -277,7 +283,7 @@ mismatch, even if the links are correct.
 
 `-q`::
 `--quiet`::
-	With `add`, suppress feedback messages.
+	With `add` and `remove`, suppress feedback messages.
 
 `-v`::
 `--verbose`::

@@ -184,6 +184,8 @@ enum delete_branch_flags {
 	DELETE_BRANCH_NO_HEAD_FALLBACK = (1 << 3),
 	DELETE_BRANCH_DRY_RUN = (1 << 4),
 	DELETE_BRANCH_INTEGRATED = (1 << 5),
+	DELETE_BRANCH_REMOVE_WORKTREES = (1 << 6),
+	DELETE_BRANCH_FORCE_WORKTREES = (1 << 7),
 };
 
 /*
@@ -194,6 +196,11 @@ enum delete_branch_flags {
  * 'landed_commits' maps the name of a branch whose changes are already
  * upstream to the commit they landed as. Such a branch is deleted even if it
  * is not merged. It can be NULL.
+ *
+ * With DELETE_BRANCH_REMOVE_WORKTREES, the linked worktree that has a branch
+ * checked out is removed before the branch is deleted, with
+ * DELETE_BRANCH_FORCE_WORKTREES even if it is unclean or locked. The main and
+ * the current worktree are never removed.
  *
  * Returns 0 on success, or 1 if any of the branches could not be deleted.
  */

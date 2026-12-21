@@ -17,6 +17,7 @@
 #include "path.h"
 #include "strvec.h"
 #include "branch.h"
+#include "ref-filter.h"
 #include "read-cache-ll.h"
 #include "refs.h"
 #include "remote.h"
@@ -42,7 +43,7 @@
 #define BUILTIN_WORKTREE_PRUNE_USAGE \
 	N_("git worktree prune [-n] [-v] [--expire <expire>]")
 #define BUILTIN_WORKTREE_REMOVE_USAGE \
-	N_("git worktree remove [-f] <worktree>")
+	N_("git worktree remove [-f] [-n] [-q] [--delete-branch] <worktree>")
 #define BUILTIN_WORKTREE_REPAIR_USAGE \
 	N_("git worktree repair [<path>...]")
 #define BUILTIN_WORKTREE_UNLOCK_USAGE \
@@ -1455,11 +1456,16 @@ static int delete_git_work_tree(struct worktree *wt)
 static int remove_worktree(int ac, const char **av, const char *prefix,
 			   struct repository *repo UNUSED)
 {
-	int force = 0;
+	int force = 0, dry_run = 0, quiet = 0, delete_branch = 0;
+	unsigned int flags = DELETE_BRANCH_REMOVE_WORKTREES;
 	struct option options[] = {
 		OPT__FORCE(&force,
 			 N_("force removal even if worktree is dirty or locked"),
 			 PARSE_OPT_NOCOMPLETE),
+		OPT__DRY_RUN(&dry_run, N_("do not remove, show only")),
+		OPT__QUIET(&quiet, N_("suppress informational messages")),
+		OPT_BOOL(0, "delete-branch", &delete_branch,
+			 N_("also delete the branch checked out in the worktree")),
 		OPT_END()
 	};
 	struct worktree **worktrees, *wt;
@@ -1468,6 +1474,12 @@ static int remove_worktree(int ac, const char **av, const char *prefix,
 	int ret = 0;
 
 	ac = parse_options(ac, av, prefix, options, git_worktree_remove_usage, 0);
+	if (quiet)
+		flags |= DELETE_BRANCH_QUIET;
+	if (force)
+		flags |= DELETE_BRANCH_FORCE_WORKTREES;
+	if (dry_run)
+		flags |= DELETE_BRANCH_DRY_RUN;
 	if (ac != 1)
 		usage_with_options(git_worktree_remove_usage, options);
 
@@ -1489,15 +1501,29 @@ static int remove_worktree(int ac, const char **av, const char *prefix,
 		die(_("validation failed, cannot remove working tree: %s"),
 		    errmsg.buf);
 	strbuf_release(&errmsg);
-
-	if (file_exists(wt->path)) {
-		if (!force) {
-			check_no_operation_in_progress(wt, av[0]);
-			check_clean_worktree(wt, av[0]);
-		}
-
-		ret |= delete_git_work_tree(wt);
+	if (!force && file_exists(wt->path)) {
+		check_no_operation_in_progress(wt, av[0]);
+		check_clean_worktree(wt, av[0]);
 	}
+
+	if (delete_branch) {
+		const char *branch;
+
+		if (!wt->head_ref ||
+		    !skip_prefix(wt->head_ref, "refs/heads/", &branch))
+			die(_("'%s' has no branch checked out"), av[0]);
+		ret = delete_branches(1, &branch, FILTER_REFS_BRANCHES, flags,
+				      NULL);
+		goto out;
+	}
+	if (dry_run) {
+		if (!quiet)
+			printf(_("Would remove worktree '%s'.\n"), wt->path);
+		goto out;
+	}
+
+	if (file_exists(wt->path))
+		ret |= delete_git_work_tree(wt);
 	/*
 	 * continue on even if ret is non-zero, there's no going back
 	 * from here.
@@ -1505,6 +1531,7 @@ static int remove_worktree(int ac, const char **av, const char *prefix,
 	ret |= delete_git_dir(wt->id);
 	delete_worktrees_dir_if_empty();
 
+out:
 	free_worktrees(worktrees);
 	return ret;
 }
