@@ -20,6 +20,9 @@
 #define OBJECTS_UNPACK_USAGE \
 	N_("git objects unpack [--verify] [-n | --dry-run] [--max-input-size=<size>]")
 
+#define OBJECTS_OPTIMIZE_USAGE \
+	N_("git objects optimize [--strategy=<strategy>] [--[no-]progress] [--auto]")
+
 static void read_pack_boundaries(struct repository *repo,
 				 struct odb_generate_pack_options *opts)
 {
@@ -245,18 +248,81 @@ out:
 	return ret;
 }
 
+static int parse_optimization_strategy(const struct option *opt,
+				       const char *value, int unset)
+{
+	struct odb_optimize_options *opts = opt->value;
+
+	BUG_ON_OPT_NEG(unset);
+
+	if (!strcmp(value, "gc")) {
+		opts->strategy = ODB_OPTIMIZE_GC;
+	} else if (!strcmp(value, "geometric")) {
+		opts->strategy = ODB_OPTIMIZE_GEOMETRIC;
+	} else {
+		return error(_("unknown optimization strategy '%s'"), value);
+	}
+
+	return 0;
+}
+
+static int cmd_objects_optimize(int argc,
+				const char **argv,
+				const char *prefix,
+				struct repository *repo)
+{
+	const char * const objects_optimize_usage[] = {
+		OBJECTS_OPTIMIZE_USAGE,
+		NULL,
+	};
+	struct odb_optimize_options optimize_opts;
+	struct option opts[] = {
+		OPT_BIT(0, "auto", &optimize_opts.flags,
+			N_("only optimize objects as needed"), ODB_OPTIMIZE_AUTO),
+		OPT_BIT(0, "progress", &optimize_opts.flags,
+			N_("whether progress should be reported"), ODB_OPTIMIZE_VERBOSE),
+		OPT_CALLBACK_F(0, "strategy", &optimize_opts, N_("strategy"),
+			       N_("strategy to use for optimizing objects"),
+			       PARSE_OPT_NONEG, parse_optimization_strategy),
+		OPT_END(),
+	};
+	int ret;
+
+	odb_optimize_options_init(&optimize_opts, repo);
+	optimize_opts.flags = ODB_OPTIMIZE_VERBOSE;
+	optimize_opts.strategy = ODB_OPTIMIZE_GEOMETRIC;
+
+	argc = parse_options(argc, argv, prefix, opts, objects_optimize_usage, 0);
+	if (argc)
+		usage(_("command does not accept positional parameters"));
+
+	if ((optimize_opts.flags & ODB_OPTIMIZE_AUTO) &&
+	    !odb_optimize_required(repo->objects, &optimize_opts)) {
+		ret = 0;
+		goto out;
+	}
+
+	ret = odb_optimize(repo->objects, &optimize_opts);
+
+out:
+	odb_optimize_options_release(&optimize_opts);
+	return ret;
+}
+
 int cmd_objects(int argc,
 		const char **argv,
 		const char *prefix,
 		struct repository *repo)
 {
 	const char * const objects_usage[] = {
+		OBJECTS_OPTIMIZE_USAGE,
 		OBJECTS_PACK_USAGE,
 		OBJECTS_UNPACK_USAGE,
 		NULL,
 	};
 	parse_opt_subcommand_fn *fn = NULL;
 	struct option opts[] = {
+		OPT_SUBCOMMAND("optimize", &fn, cmd_objects_optimize),
 		OPT_SUBCOMMAND("pack", &fn, cmd_objects_pack),
 		OPT_SUBCOMMAND("unpack", &fn, cmd_objects_unpack),
 		OPT_END(),
