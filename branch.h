@@ -3,6 +3,7 @@
 
 struct repository;
 struct strbuf;
+struct strvec;
 
 enum branch_track {
 	BRANCH_TRACK_UNSPECIFIED = -1,
@@ -174,5 +175,34 @@ int read_branch_desc(struct strbuf *, const char *branch_name);
  * it is.
  */
 void die_if_checked_out(const char *branch, int ignore_current_worktree);
+
+enum delete_branch_flags {
+	DELETE_BRANCH_FORCE = (1 << 0),
+	DELETE_BRANCH_QUIET = (1 << 1),
+	DELETE_BRANCH_SKIP_UNMERGED = (1 << 2),
+	DELETE_BRANCH_NO_HEAD_FALLBACK = (1 << 3),
+	DELETE_BRANCH_DRY_RUN = (1 << 4),
+};
+
+/*
+ * Delete the branches named in 'argv'. 'kinds' says whether they are local
+ * branches (FILTER_REFS_BRANCHES) or remote-tracking ones
+ * (FILTER_REFS_REMOTES). 'flags' is a combination of delete_branch_flags.
+ *
+ * Returns 0 on success, or 1 if any of the branches could not be deleted.
+ */
+int delete_branches(int argc, const char **argv, int kinds,
+		    unsigned int flags);
+
+/*
+ * Delete the local branches that are merged to their upstream, for the
+ * branches whose upstream matches one of the patterns in 'upstreams'. 'argv'
+ * is a NULL-terminated list of patterns that limits which branches are
+ * looked at.
+ *
+ * Returns 0 on success, or 1 if any of the branches could not be deleted.
+ */
+int delete_merged_branches(const struct strvec *upstreams,
+			   const char **argv, unsigned int flags);
 
 #endif
