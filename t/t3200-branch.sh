@@ -2682,6 +2682,206 @@ test_expect_success '--delete-merged names the worktree that keeps a merged bran
 	)
 '
 
+test_expect_success 'worktree remove --delete-merged removes clean worktrees' '
+	test_when_finished "rm -rf clean-wt dirty-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch clean &&
+	create_merged_branch dirty &&
+	create_merged_branch no-worktree &&
+	create_merged_branch current &&
+	(
+		cd repo &&
+		git worktree add ../clean-wt clean &&
+		git worktree add ../dirty-wt dirty &&
+		echo work >../dirty-wt/untracked &&
+		repo=$(git rev-parse --show-toplevel) &&
+		clean_wt=$(git -C ../clean-wt rev-parse --show-toplevel) &&
+		dirty_wt=$(git -C ../dirty-wt rev-parse --show-toplevel) &&
+		clean=$(git rev-parse --short clean) &&
+		cat >expect.err <<-EOF &&
+		Skipping ${SQ}current${SQ} (checked out in ${SQ}$repo${SQ})
+		Skipping ${SQ}dirty${SQ} (worktree ${SQ}$dirty_wt${SQ} contains modified or untracked files)
+		EOF
+
+		git worktree remove --dry-run --delete-merged origin/next >actual 2>err &&
+		cat >expect <<-EOF &&
+		Would remove worktree ${SQ}$clean_wt${SQ}.
+		Would delete branch clean (was $clean).
+		EOF
+		test_cmp expect actual &&
+		test_cmp expect.err err &&
+		test_path_is_dir ../clean-wt &&
+
+		git worktree remove --delete-merged origin/next >actual 2>err &&
+		cat >expect <<-EOF &&
+		Removed worktree ${SQ}$clean_wt${SQ}.
+		Deleted branch clean (was $clean).
+		EOF
+		test_cmp expect actual &&
+		test_cmp expect.err err &&
+		test_path_is_missing ../clean-wt &&
+		test_path_is_file ../dirty-wt/untracked &&
+		check_branches <<-\EOF
+		current
+		dirty
+		main
+		no-worktree
+		EOF
+	)
+'
+
+test_expect_success 'worktree remove --delete-integrated removes the worktree of a squashed branch' '
+	test_when_finished "rm -rf squashed-wt" &&
+	setup_repo_for_delete_merged &&
+	push_topic squashed-in-wt squashed-in-wt-one squashed-in-wt-two &&
+	squash_merge_upstream squashed-in-wt &&
+	(
+		cd repo &&
+		git fetch origin &&
+		git worktree add ../squashed-wt squashed-in-wt &&
+		squashed_wt=$(git -C ../squashed-wt rev-parse --show-toplevel) &&
+		squashed=$(git rev-parse --short squashed-in-wt) &&
+		landed=$(git rev-parse --short origin/next) &&
+
+		git worktree remove --delete-merged origin/next >actual 2>&1 &&
+		test_must_be_empty actual &&
+
+		git worktree remove --delete-integrated origin/next >actual 2>&1 &&
+		cat >expect <<-EOF &&
+		Removed worktree ${SQ}$squashed_wt${SQ}.
+		Deleted branch squashed-in-wt (was $squashed, landed as $landed).
+		EOF
+		test_cmp expect actual &&
+		test_path_is_missing ../squashed-wt &&
+		check_branches <<-\EOF
+		main
+		EOF
+	)
+'
+
+test_expect_success 'worktree remove --delete-merged keeps a worktree in the middle of a rebase' '
+	test_when_finished "rm -rf rebasing-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch rebasing &&
+	(
+		cd repo &&
+		git checkout --detach &&
+		git worktree add ../rebasing-wt rebasing &&
+		rebasing_wt=$(git -C ../rebasing-wt rev-parse --show-toplevel) &&
+		test_must_fail git -C ../rebasing-wt rebase --exec false HEAD~1 &&
+
+		git worktree remove --delete-merged origin/next >actual 2>&1 &&
+
+		echo "Skipping ${SQ}rebasing${SQ} (checked out in ${SQ}$rebasing_wt${SQ})" >expect &&
+		test_cmp expect actual &&
+		test_path_is_dir ../rebasing-wt &&
+		check_branches <<-\EOF
+		main
+		rebasing
+		EOF
+	)
+'
+
+test_expect_success 'worktree remove --delete-merged keeps a worktree in the middle of a bisect' '
+	test_when_finished "rm -rf bisecting-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch bisecting &&
+	(
+		cd repo &&
+		git checkout --detach &&
+		git worktree add ../bisecting-wt bisecting &&
+		bisecting_wt=$(git -C ../bisecting-wt rev-parse --show-toplevel) &&
+		git -C ../bisecting-wt bisect start --no-checkout &&
+
+		git worktree remove --delete-merged origin/next >actual 2>&1 &&
+
+		echo "Skipping ${SQ}bisecting${SQ} (checked out in ${SQ}$bisecting_wt${SQ})" >expect &&
+		test_cmp expect actual &&
+		test_path_is_dir ../bisecting-wt &&
+		check_branches <<-\EOF
+		bisecting
+		main
+		EOF
+	)
+'
+
+test_expect_success 'worktree remove --delete-merged keeps a worktree in the middle of a cherry-pick' '
+	test_when_finished "rm -rf picking-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch picking &&
+	(
+		cd repo &&
+		git checkout --detach &&
+		git worktree add ../picking-wt picking &&
+		picking_wt=$(git -C ../picking-wt rev-parse --show-toplevel) &&
+		test_must_fail git -C ../picking-wt cherry-pick HEAD &&
+		echo "Skipping ${SQ}picking${SQ} (worktree ${SQ}$picking_wt${SQ} is in the middle of a cherry-pick)" >expect &&
+
+		git worktree remove --dry-run --delete-merged origin/next >actual 2>&1 &&
+		test_cmp expect actual &&
+
+		git worktree remove --delete-merged origin/next >actual 2>&1 &&
+		test_cmp expect actual &&
+		test_path_is_dir ../picking-wt &&
+		check_branches <<-\EOF
+		main
+		picking
+		EOF
+	)
+'
+
+test_expect_success 'worktree remove --delete-merged keeps a branch that is checked out twice' '
+	test_when_finished "rm -rf twice-wt twice-wt2" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch twice &&
+	(
+		cd repo &&
+		git checkout --detach &&
+		git worktree add ../twice-wt twice &&
+		git worktree add --force ../twice-wt2 twice &&
+
+		git worktree remove --delete-merged origin/next 2>err &&
+
+		test_grep "^Skipping ${SQ}twice${SQ} (checked out in " err &&
+		test_path_is_dir ../twice-wt &&
+		test_path_is_dir ../twice-wt2 &&
+		check_branches <<-\EOF
+		main
+		twice
+		EOF
+	)
+'
+
+test_expect_success 'worktree remove --delete-merged keeps the base of a branch with a locked worktree' '
+	test_when_finished "rm -rf lower-wt upper-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch lower &&
+	(
+		cd repo &&
+		git checkout --detach &&
+		git branch --track upper lower &&
+		git worktree add ../lower-wt lower &&
+		git worktree add --lock ../upper-wt upper &&
+		upper_wt=$(git -C ../upper-wt rev-parse --show-toplevel) &&
+
+		git worktree remove --delete-merged origin/next \
+			--delete-merged lower >actual 2>&1 &&
+
+		echo "Skipping ${SQ}upper${SQ} (worktree ${SQ}$upper_wt${SQ} is locked)" >expect &&
+		test_cmp expect actual &&
+		test_path_is_dir ../lower-wt &&
+		check_branches <<-\EOF
+		lower
+		main
+		upper
+		EOF
+	)
+'
+
+test_expect_success 'worktree remove --delete-merged does not take a worktree' '
+	test_expect_code 129 git -C forked worktree remove --delete-merged origin wt
+'
+
 test_expect_success "branch -d still deletes a deleteMerged=false branch" '
 	setup_repo_for_delete_merged &&
 	create_merged_branch kept &&

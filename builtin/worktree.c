@@ -40,7 +40,9 @@
 #define BUILTIN_WORKTREE_PRUNE_USAGE \
 	N_("git worktree prune [-n] [-v] [--expire <expire>]")
 #define BUILTIN_WORKTREE_REMOVE_USAGE \
-	N_("git worktree remove [-f] [-n] [-q] [--delete-branch] <worktree>")
+	N_("git worktree remove [-f] [-n] [-q] [--delete-branch] <worktree>"), \
+	N_("git worktree remove [-n] [-q] (--delete-merged <pattern>)..."), \
+	N_("git worktree remove [-n] [-q] (--delete-integrated <pattern>)...")
 #define BUILTIN_WORKTREE_REPAIR_USAGE \
 	N_("git worktree repair [<path>...]")
 #define BUILTIN_WORKTREE_UNLOCK_USAGE \
@@ -1387,6 +1389,8 @@ static int remove_worktree(int ac, const char **av, const char *prefix,
 			   struct repository *repo UNUSED)
 {
 	int force = 0, dry_run = 0, quiet = 0, delete_branch = 0;
+	struct strvec delete_merged = STRVEC_INIT;
+	struct strvec delete_integrated = STRVEC_INIT;
 	unsigned int flags = DELETE_BRANCH_REMOVE_WORKTREES;
 	struct option options[] = {
 		OPT__FORCE(&force,
@@ -1396,6 +1400,12 @@ static int remove_worktree(int ac, const char **av, const char *prefix,
 		OPT__QUIET(&quiet, N_("suppress informational messages")),
 		OPT_BOOL(0, "delete-branch", &delete_branch,
 			 N_("also delete the branch checked out in the worktree")),
+		OPT_CALLBACK_F(0, "delete-merged", &delete_merged, N_("pattern"),
+			N_("remove worktrees together with their merged branches whose upstream matches <pattern> (repeatable)"),
+			PARSE_OPT_NONEG, parse_opt_strvec),
+		OPT_CALLBACK_F(0, "delete-integrated", &delete_integrated, N_("pattern"),
+			N_("like --delete-merged, but also for branches whose changes landed upstream (repeatable)"),
+			PARSE_OPT_NONEG, parse_opt_strvec),
 		OPT_END()
 	};
 	struct worktree **worktrees, *wt;
@@ -1404,13 +1414,28 @@ static int remove_worktree(int ac, const char **av, const char *prefix,
 	int ret = 0;
 
 	ac = parse_options(ac, av, prefix, options, git_worktree_remove_usage, 0);
+	die_for_incompatible_opt3(delete_branch, "--delete-branch",
+				  !!delete_merged.nr, "--delete-merged",
+				  !!delete_integrated.nr, "--delete-integrated");
 	if (quiet)
 		flags |= DELETE_BRANCH_QUIET;
 	if (force)
 		flags |= DELETE_BRANCH_FORCE_WORKTREES;
 	if (dry_run)
 		flags |= DELETE_BRANCH_DRY_RUN;
-	if (ac != 1)
+
+	if (!ac && delete_merged.nr) {
+		ret = delete_merged_branches(&delete_merged, av, flags);
+		strvec_clear(&delete_merged);
+		return ret;
+	}
+	if (!ac && delete_integrated.nr) {
+		ret = delete_merged_branches(&delete_integrated, av,
+					     flags | DELETE_BRANCH_INTEGRATED);
+		strvec_clear(&delete_integrated);
+		return ret;
+	}
+	if (ac != 1 || delete_merged.nr || delete_integrated.nr)
 		usage_with_options(git_worktree_remove_usage, options);
 
 	worktrees = get_worktrees(the_repository);

@@ -221,7 +221,8 @@ A branch is not deleted when:
 +
 --
 * its configured upstream ref no longer exists,
-* it is checked out in any worktree,
+* it is checked out in any worktree (`git worktree remove` has an option
+  with the same name for those, see linkgit:git-worktree[1]),
 * pushing it to the remote configured by
   `branch.<name>.remote` would update its upstream, so it cannot be
   distinguished from a branch that just looks fully merged right

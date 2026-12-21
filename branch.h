@@ -214,6 +214,10 @@ int delete_branches(int argc, const char **argv, int kinds,
  * another form. 'argv' is a NULL-terminated list of patterns that limits
  * which branches are looked at.
  *
+ * With DELETE_BRANCH_REMOVE_WORKTREES, only look at branches that are checked
+ * out in a worktree, and remove that worktree together with the branch. A
+ * branch is kept if its worktree is unclean, locked or has submodules.
+ *
  * Returns 0 on success, or 1 if any of the branches could not be deleted.
  */
 int delete_merged_branches(const struct strvec *upstreams,

@@ -8,6 +8,7 @@
 #include "commit-slab.h"
 #include "diff.h"
 #include "diffcore.h"
+#include "dir.h"
 #include "environment.h"
 #include "gettext.h"
 #include "hex.h"
@@ -1613,19 +1614,75 @@ static bool opted_out_of_delete_merged(struct strbuf *key,
 	return true;
 }
 
-static bool kept_by_worktree(const char *branch_name,
-			     unsigned int flags)
+static bool worktree_blocks_removal(struct worktree *wt, struct strbuf *reason)
+{
+	static const char *const operation_reasons[] = {
+		[WORKTREE_OPERATION_REBASE] =
+			N_("worktree '%s' is in the middle of a rebase"),
+		[WORKTREE_OPERATION_AM] =
+			N_("worktree '%s' is in the middle of an am session"),
+		[WORKTREE_OPERATION_BISECT] =
+			N_("worktree '%s' is in the middle of a bisect"),
+		[WORKTREE_OPERATION_CHERRY_PICK] =
+			N_("worktree '%s' is in the middle of a cherry-pick"),
+		[WORKTREE_OPERATION_REVERT] =
+			N_("worktree '%s' is in the middle of a revert"),
+		[WORKTREE_OPERATION_CHERRY_PICK_OR_REVERT] =
+			N_("worktree '%s' is in the middle of a cherry-pick or revert"),
+	};
+	enum worktree_operation operation;
+
+	if (worktree_lock_reason(wt)) {
+		strbuf_addf(reason, _("worktree '%s' is locked"), wt->path);
+		return true;
+	}
+	if (validate_worktree(wt, reason, WT_VALIDATE_WORKTREE_MISSING_OK))
+		return true;
+	if (!file_exists(wt->path))
+		return false;
+	operation = worktree_operation_in_progress(wt);
+	if (operation) {
+		strbuf_addf(reason, _(operation_reasons[operation]), wt->path);
+		return true;
+	}
+	if (worktree_has_submodules(wt)) {
+		strbuf_addf(reason, _("worktree '%s' contains submodules"),
+			    wt->path);
+		return true;
+	}
+	if (worktree_has_changes(wt)) {
+		strbuf_addf(reason,
+			    _("worktree '%s' contains modified or untracked files"),
+			    wt->path);
+		return true;
+	}
+	return false;
+}
+
+static bool kept_by_worktree(struct worktree **worktrees,
+			     const char *branch_name, unsigned int flags)
 {
 	char *refname = xstrfmt("refs/heads/%s", branch_name);
 	const char *path = branch_checked_out(refname);
+	struct worktree *wt = NULL;
+	struct strbuf reason = STRBUF_INIT;
+	bool kept = false;
 
+	if (path && worktrees)
+		wt = removable_worktree(worktrees, refname);
+	if (wt) {
+		kept = worktree_blocks_removal(wt, &reason);
+	} else if (path) {
+		strbuf_addf(&reason, _("checked out in '%s'"), path);
+		kept = true;
+	}
+	if (kept && !(flags & DELETE_BRANCH_QUIET))
+		fprintf(stderr, _("Skipping '%s' (%s)\n"),
+			branch_name, reason.buf);
+
+	strbuf_release(&reason);
 	free(refname);
-	if (!path)
-		return false;
-	if (!(flags & DELETE_BRANCH_QUIET))
-		fprintf(stderr, _("Skipping '%s' (checked out in '%s')\n"),
-			branch_name, path);
-	return true;
+	return kept;
 }
 
 int delete_merged_branches(const struct strvec *upstreams,
@@ -1641,7 +1698,11 @@ int delete_merged_branches(const struct strvec *upstreams,
 	size_t searches_nr = 0, searches_alloc = 0;
 	struct strvec branches_to_delete = STRVEC_INIT;
 	struct strbuf key = STRBUF_INIT;
+	struct worktree **worktrees = NULL;
 	int ret = 0;
+
+	if (flags & DELETE_BRANCH_REMOVE_WORKTREES)
+		worktrees = get_worktrees(the_repository);
 
 	for (size_t i = 0; i < upstreams->nr; i++)
 		if (ref_filter_forked_add(&filter, upstreams->v[i]) < 0)
@@ -1660,6 +1721,8 @@ int delete_merged_branches(const struct strvec *upstreams,
 
 		if (!skip_prefix(branch_refname, "refs/heads/", &branch_name))
 			BUG("filter returned non-branch ref '%s'", branch_refname);
+		if (worktrees && !branch_checked_out(branch_refname))
+			continue;
 
 		branch = branch_get(branch_name);
 		upstream_refname = branch_get_upstream(branch, NULL);
@@ -1690,7 +1753,7 @@ int delete_merged_branches(const struct strvec *upstreams,
 		}
 
 		if (!opted_out_of_delete_merged(&key, branch_name, flags) &&
-		    !kept_by_worktree(branch_name, flags))
+		    !kept_by_worktree(worktrees, branch_name, flags))
 			strset_add(&deletable_branch_names, branch_name);
 	}
 
@@ -1700,7 +1763,7 @@ int delete_merged_branches(const struct strvec *upstreams,
 
 		if (strmap_contains(&landed_commits, branch_name) &&
 		    !opted_out_of_delete_merged(&key, branch_name, flags) &&
-		    !kept_by_worktree(branch_name, flags))
+		    !kept_by_worktree(worktrees, branch_name, flags))
 			strset_add(&deletable_branch_names, branch_name);
 	}
 
@@ -1738,6 +1801,8 @@ int delete_merged_branches(const struct strvec *upstreams,
 	strmap_clear(&landed_commits, 0);
 	strset_clear(&protected_branch_names);
 	strset_clear(&deletable_branch_names);
+	if (worktrees)
+		free_worktrees(worktrees);
 	ref_array_clear(&candidates);
 	ref_filter_clear(&filter);
 	return ret;
