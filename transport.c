@@ -891,6 +891,12 @@ int transport_summary_width(const struct ref *refs)
 	return (2 * maxw + 3);
 }
 
+static bool is_push_of_head(const struct ref *ref, const char *head)
+{
+	return ref->peer_ref && (!strcmp(ref->peer_ref->name, "HEAD") ||
+				 !strcmp(ref->peer_ref->name, head));
+}
+
 void transport_print_push_status(const char *dest, struct ref *refs,
 				  int verbose, int porcelain, unsigned int *reject_reasons)
 {
@@ -925,7 +931,8 @@ void transport_print_push_status(const char *dest, struct ref *refs,
 			n += print_one_push_status(ref, dest, n,
 						   porcelain, summary_width);
 		if (ref->status == REF_STATUS_REJECT_NONFASTFORWARD) {
-			if (head != NULL && !strcmp(head, ref->name))
+			if (head != NULL && !strcmp(head, ref->name) &&
+			    is_push_of_head(ref, head))
 				*reject_reasons |= REJECT_NON_FF_HEAD;
 			else
 				*reject_reasons |= REJECT_NON_FF_OTHER;
