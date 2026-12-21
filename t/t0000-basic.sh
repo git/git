@@ -771,9 +771,11 @@ EOT
 
 test_expect_success 'subtest: EXPENSIVE lock carrying our own PID is taken over' - <<\EOT
 	write_sub_test_lib_test expensive-lock-own-pid <<-\EOF &&
-	mkdir -p "$TEST_RESULTS_DIR" &&
-	echo $$ >"$TEST_RESULTS_DIR/expensive.lock" &&
-	echo $$ >"$TEST_RESULTS_DIR/pid"
+	test_expect_success 'setup' '
+		mkdir -p "$TEST_RESULTS_DIR" &&
+		echo $$ >"$TEST_RESULTS_DIR/expensive.lock" &&
+		echo $$ >"$TEST_RESULTS_DIR/pid"
+	'
 	test_expect_success EXPENSIVE "takes the lock" "true"
 	test_done
 	EOF
@@ -781,9 +783,10 @@ test_expect_success 'subtest: EXPENSIVE lock carrying our own PID is taken over'
 	pid=$(cat expensive-lock-own-pid/test-results/pid) &&
 	check_sub_test_lib_test_err expensive-lock-own-pid \
 		<<-\EOF_OUT 3<<-EOF_ERR &&
-	> ok 1 - takes the lock
-	> # passed all 1 test(s)
-	> 1..1
+	> ok 1 - setup
+	> ok 2 - takes the lock
+	> # passed all 2 test(s)
+	> 1..2
 	EOF_OUT
 	> # removed stale EXPENSIVE lock left by PID $pid
 	EOF_ERR
