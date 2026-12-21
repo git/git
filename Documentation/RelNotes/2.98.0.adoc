@@ -748,6 +748,11 @@ Performance, Internal Implementation, Development Support etc.
    read_in_full_or_error(), changing write_in_full() to return status,
    and preventing overflow in relative date parsing.
 
+ * The CI dependency installation script 'ci/install-dependencies.sh' has
+   been updated to download JGit from Google's copy of Maven Central first,
+   falling back to 'repo1.maven.org' if the mirror download fails, to avoid
+   HTTP 429 rate limits on GitHub Actions runners.
+
 
 Fixes since v2.56
 -----------------
