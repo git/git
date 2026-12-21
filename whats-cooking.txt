@@ -1,10 +1,10 @@
 To: git@vger.kernel.org
-Subject: What's cooking in git.git (Dec 2026, #04)
-X-master-at: 2b8f67cf026274450a444a363100d33b45040298
-X-next-at: 53c45e8dc260e03e3fce593dad8e9140fe79c23f
+Subject: What's cooking in git.git (Dec 2026, #05)
+X-master-at: dec13ab65fd1479d0d70a320aeac692fd289dcf2
+X-next-at: 4bc28cfb24f1399d60b7b9ca8c15fca5075cbee6
 Bcc: lwn@lwn.net, gitster@pobox.com
 
-What's cooking in git.git (Dec 2026, #04)
+What's cooking in git.git (Dec 2026, #05)
 -----------------------------------------
 
 Here are the topics that have been cooking in my tree.  Commits
@@ -19,9 +19,11 @@ A topic without enough support may be discarded after a long period
 of inactivity (of course, it can be resubmitted when new interest
 arises).
 
-Git 2.98-rc2 has been tagged.  Since -rc1, notable additions are a fix
-for t1600 (while running --long tests), a few low-risk & high-payoff
-documentation updates, and various integer overflow fixes by Dscho.
+Git 2.98 has been tagged.  There are too many "Needs review" topics
+still left in 'seen'.  Unless we see the situation improve before
+mid-January, I should probably kick them out and stop taking any new
+topics that haven't received positive reviews on the list (and no, a
+one-liner "Looks good to me" is not a review).
 
 Copies of the source code to Git live in many repositories, and the
 following is a list of the ones I push into or their mirrors.  Some
@@ -52,7 +54,117 @@ Release tarballs are available at:
 	https://www.kernel.org/pub/software/scm/git/
 
 --------------------------------------------------
+[Graduated to 'master']
+
+* js/ci-jgit-google-mirror (2026-12-10) 1 commit
+ + ci: download JGit from Google's copy of Maven Central first
+
+ The CI dependency installation script 'ci/install-dependencies.sh' has
+ been updated to download JGit from Google's copy of Maven Central first,
+ falling back to 'repo1.maven.org' if the mirror download fails, to avoid
+ HTTP 429 rate limits on GitHub Actions runners.
+
+ Graduated to 'master'.
+ cf. <xmqqy09wfv37.fsf@gitster.g>
+ source: <pull.2359.git.1796920484833.gitgitgadget@gmail.com>
+
+--------------------------------------------------
 [New Topics]
+
+* pw/remote-curl-i18n-use-q (2026-12-15) 1 commit
+ - remote-curl: use Q_() for messages with byte counts
+
+ Two error messages in post_rpc() that report byte counts have been
+ updated to use Q_() instead of _(), allowing proper singular grammar
+ in English and correct plural forms in translations.
+
+ Will merge to 'next'?
+ cf. <DNNS2RI3OOS2.13M5NG1W030S8@lfurio.us>
+ source: <pull.2364.git.1797353182653.gitgitgadget@gmail.com>
+
+
+* dl/grep-function-context-eof (2026-12-19) 1 commit
+ - grep: avoid hanging on trailing whitespace with -W
+
+ A bug in 'git grep -W' where peeking past trailing empty lines
+ could hang on an unterminated whitespace-only line, or show trailing
+ lines as function context after a blank line, has been fixed.
+
+ Will merge to 'next'?
+ cf. <xmqqwlp3nu6c.fsf@gitster.g>
+ source: <pull.2377.git.1797675098571.gitgitgadget@gmail.com>
+
+
+* pm/credential-cache-expiry (2026-12-19) 1 commit
+ - credential-cache: do not return expired credentials
+
+ The credential-cache daemon has been updated so lookup_credential()
+ skips entries whose expiration timestamp is already in the past,
+ preventing expired credentials from being returned after a
+ suspend/resume cycle before check_expirations() removes them.
+
+ Will merge to 'next'?
+ cf. <20261220230513.GA2789069@coredump.intra.peff.net>
+ cf. <xmqqecbbqtsk.fsf@gitster.g>
+ source: <pull.2522.v3.git.git.1797717339639.gitgitgadget@gmail.com>
+
+
+* sr/upload-pack-wait-for-done-without-haves (2026-12-18) 1 commit
+ - upload-pack: acknowledge a wait-for-done request without haves
+
+ Protocol v2 'upload-pack' has been fixed to send an acknowledgments
+ section for 'wait-for-done' requests that carry no 'have' lines,
+ preventing 'git fetch --negotiate-only' and 'push.negotiate' from
+ failing when negotiation runs out of commits.
+
+ Will merge to 'next'?
+ cf. <xmqqcxqvf5ic.fsf@gitster.g>
+ cf. <aykf5vyuKiZv8H2T@pks.im>
+ source: <pull.2375.git.1797609123818.gitgitgadget@gmail.com>
+
+
+* jc/sideband-sanitize-split-lines (2026-12-19) 2 commits
+ - sideband: sanitize split lines as a whole
+ - sideband: use size_t for text lengths
+
+ Sideband progress messages split across pkt-line boundaries had
+ control sequences and leading keywords processed one packet at a
+ time.  demultiplex_sideband() has been updated to buffer raw
+ incomplete lines in 'scratch' and sanitize them once complete.
+
+ Waiting for response.
+ cf. <xmqq8q1jf51o.fsf@gitster.g>
+ cf. <xmqq1p7bdkgk.fsf@gitster.g>
+ source: <20261219121330.366956-1-jim.carreer@gmail.com>
+
+
+* tj/apply-check-11-byte-diff-git (2026-12-19) 1 commit
+ - apply: also check a "diff --git " line of exactly 11 bytes
+
+ 'git apply' has been updated to also inspect a trailing 'diff --git '
+ line of exactly 11 bytes without a newline at the end of the input,
+ instead of skipping it and applying preceding patches without an error.
+
+ Will merge to 'next'?
+ cf. <xmqqo6afi3oc.fsf@gitster.g>
+ source: <20261220021916.1602688-1-tangajoris@gmail.com>
+
+
+* vb/refuse-no-forms-that-crash (2026-12-20) 2 commits
+ - diff: refuse --no-ignore-matching-lines
+ - apply: refuse --no-directory and --no-whitespace
+
+ The '--whitespace', '--directory' options of 'git apply', and the
+ '--ignore-matching-lines' option of 'git diff' have been marked with
+ 'PARSE_OPT_NONEG' so their negated '--no-' forms are refused with an
+ error message instead of triggering a BUG().
+
+ Will merge to 'next'?
+ cf. <20261220182111.GC2782574@coredump.intra.peff.net>
+ source: <20261220163930.666956-1-vanshambhatia66@gmail.com>
+
+--------------------------------------------------
+[Cooking]
 
 * aa/fsmonitor-linux-rename (2026-12-10) 5 commits
  - fsmonitor: remember the watch of a pending rename on Linux
@@ -66,8 +178,9 @@ Release tarballs are available at:
  subdirectories of renamed directories, watch directories moved into the
  worktree, and handle rename watch failures cleanly.
 
- Needs review.
+ Expecting a reroll.
  cf. <295e342d-f7e1-4555-abc0-32d5f6a2494c@adamatec.com>
+ cf. <20261215051942.9122-1-agab0323@gmail.com>
  source: <20261210145455.1460923-1-agab0323@gmail.com>
 
 
@@ -79,14 +192,13 @@ Release tarballs are available at:
  blame origin references held by final blame entries beforehand so
  origins can still unlink cleanly.
 
- Will merge to 'next'?
+ Will merge to 'next'.
  cf. <ax-u4VvkVQxNH8sW@pks.im>
  source: <pull.2330.v4.git.1796990736543.gitgitgadget@gmail.com>
 
 
-* pl/commit-graph-missing-parent (2026-12-14) 3 commits
+* pl/commit-graph-missing-parent (2026-12-18) 2 commits
  - commit-graph: don’t write stale parent positions when merging layers
- - t5324: demonstrate wrong parent edges after merging layers
  - commit-graph: die instead of BUG() on a missing parent
 
  Merging split commit-graph layers with a missing parent could trigger
@@ -94,17 +206,12 @@ Release tarballs are available at:
  The fatal check has been changed to die(), and cached positions outside
  retained base layers are now rejected.
 
- Expecting a reroll.
- cf. <98da8869-28d8-45a3-a70d-a8c76b2463bb@gmail.com>
- cf. <CABPp-BG=+JYFO8iBc5aRFzY8BFH4C03=YHOnXn80x44M_Gc4sA@mail.gmail.com>
- cf. <ayEFrQrnNOkaXrqi@pks.im>
- cf. <ayEFwNmbhxNDbbS0@pks.im>
- cf. <ayEFx6dMADYsmY0f@pks.im>
- cf. <dacc1f49-23f8-4742-bc8e-08a93e89da1f@gmail.com>
- cf. <0cdf2c62-f2fa-4dfb-9547-304fa11ff49a@luehne.de>
- cf. <ea784d3b-d5aa-4550-b6fe-544e261a8477@luehne.de>
- cf. <ffcd02a4-35be-4161-be18-c578560988f5@luehne.de>
- source: <pull.2361.git.1797264867.gitgitgadget@gmail.com>
+ Will merge to 'next'?
+ cf. <CABPp-BHyhsRaqLXS=8+vPu4LrcMrnb+NkP=TBKAfBxsSum33=g@mail.gmail.com>
+ cf. <xmqqcxqxlszi.fsf@gitster.g>
+ cf. <xmqqpkuxlw85.fsf@gitster.g>
+ cf. <aykV3gKhOpVog4oa@pks.im>
+ source: <pull.2361.v2.git.1797623296.gitgitgadget@gmail.com>
 
 
 * tc/init-experimental-sha256 (2026-12-15) 2 commits
@@ -116,9 +223,10 @@ Release tarballs are available at:
  it is enabled, unless overridden by command-line options, environment
  variables, or 'init.defaultObjectFormat'.
 
- Needs review.
+ Will merge to 'next'?
  cf. <xmqq1p7i2qre.fsf@gitster.g>
  cf. <xmqqy09pzpij.fsf@gitster.g>
+ cf. <xmqqa4m1if0m.fsf@gitster.g>
  source: <20261215-toon-init-experimental-sha256-v4-0-78836556858f@iotcl.com>
 
 
@@ -128,7 +236,7 @@ Release tarballs are available at:
  A test script ('t6407') has been updated to avoid piping the output of
  'git ls-files' into 'sed', which would hide the exit code of 'git'.
 
- Will merge to 'next'?
+ Will merge to 'next'.
  cf. <xmqqse00fq5u.fsf@gitster.g>
  source: <20261213214408.605485-1-vanshambhatia66@gmail.com>
 
@@ -141,7 +249,8 @@ Release tarballs are available at:
  auto-maintenance triggered by server-side Git processes runs
  synchronously instead of racing with subsequent test steps.
 
- Needs review.
+ Will merge to 'next'?
+ cf. <xmqqwlp5k4vp.fsf@gitster.g>
  source: <20261211-b4-pks-t-apache-fix-racy-maintenance-v1-1-1dbcd89d3081@pks.im>
 
 
@@ -153,7 +262,7 @@ Release tarballs are available at:
  and a duplicate lookup in single-pack bitmap reuse, while narrowing
  'base_pos' to the single-pack branch that uses it.
 
- Will merge to 'next'?
+ Will merge to 'next'.
  cf. <ayE9Jx0rjFfC3Nln@pks.im>
  source: <pull.2369.v2.git.1797339747609.gitgitgadget@gmail.com>
 
@@ -168,7 +277,9 @@ Release tarballs are available at:
  and drop the 'LONG_MAX' guard in xdl_do_merge(), enabling merges over 2
  GiB on 64-bit Windows on top of 'ep/size_t-object-and-buffer-sizes'.
 
- Needs review.
+ Will merge to 'next'?
+ cf. <ayPrlD197AuxpLaM@pks.im>
+ cf. <xmqq4ic9jvwd.fsf@gitster.g>
  source: <20261215130518.2584405-5-christian.couder@gmail.com>
 
 
@@ -178,7 +289,7 @@ Release tarballs are available at:
  The documentation for 'maintenance.auto' has been updated to describe
  its fallback to 'gc.auto' when unset.
 
- Will merge to 'next'?
+ Will merge to 'next'.
  cf. <ayJO3_q6dfaVtBwp@pks.im>
  source: <eedebc2f-cde0-4eb9-902e-e75f81ae0da8@slotsi03m44>
 
@@ -206,9 +317,9 @@ Release tarballs are available at:
  '--force', matching the behavior introduced in Git 2.20, accompanied by
  tests for both '--force' and '--prune-tags'.
 
- Needs review.
- (a newer iteration v5 exists as <cover.1797522525.git.orgads@gmail.com>)
- source: <cover.1797497491.git.orgads@gmail.com>
+ Will merge to 'next'.
+ cf. <ayTuYKp0upwa_Klf@pks.im>
+ source: <cover.1797522525.git.orgads@gmail.com>
 
 
 * aa/tree-walk-pathlen-followup (2026-12-14) 3 commits
@@ -221,12 +332,12 @@ Release tarballs are available at:
  adding a test for negative 'fsck.largePathname' limits, and clarifying
  the Linux 'NAME_MAX' wording in gitdatamodel(7).
 
- Needs review.
+ Waiting for response.
  cf. <xmqqy09osd8k.fsf@gitster.g>
  source: <pull.2523.git.git.1797244412.gitgitgadget@gmail.com>
 
 
-* ps/objects-builtin (2026-12-15) 9 commits
+* ps/objects-builtin (2026-12-21) 9 commits
  - builtin/objects: introduce command to verify objects
  - builtin/objects: introduce command to optimize objects
  - odb: introduce function to initialize optimization options
@@ -242,23 +353,23 @@ Release tarballs are available at:
  with the 'pack', 'unpack', 'optimize', and 'verify' subcommands.
 
  Needs review.
- source: <20261215-pks-objects-builtin-v2-0-c5b31a759bc2@pks.im>
+ source: <20261221-pks-objects-builtin-v3-0-756c807fd16a@pks.im>
 
 
-* ps/agents-guardrails (2026-12-17) 1 commit
+* ps/agents-guardrails (2026-12-21) 2 commits
  - Introduce guardrails for agents
+ - SubmittingPatches: simplify guidance on recommended use of AI
 
- A root-level 'AGENTS.md' file has been introduced to steer AI coding
- agents toward project guidelines and security boundaries while
- prohibiting them from authoring patches, commit messages, or
- mailing-list submissions on a contributor's behalf.
+ A root-level 'AGENTS.md' file has been introduced to steer AI agents
+ toward project guidelines and security boundaries while barring them
+ from authoring prose or unguided changes on a user's behalf, and AI
+ guidance in 'SubmittingPatches' has been simplified.
 
- Waiting for response.
- cf. <xmqqjyl7pgj1.fsf@gitster.g>
- source: <20261217-pks-agents-file-v1-1-23270b5811c9@pks.im>
+ Needs review.
+ source: <20261221-pks-agents-file-v2-0-b8ad8c767ff9@pks.im>
 
 
-* mv/log-follow-merges-m-fix (2026-12-10) 1 commit
+* mv/log-follow-merges-m-fix (2026-12-18) 1 commit
  - log: fix -m --follow=merges losing the history of later parents
 
  'git log -m --follow=merges' has been fixed not to lose history on later
@@ -266,8 +377,9 @@ Release tarballs are available at:
  saving and restoring the merge's followed path around each parent diff
  in log_tree_diff().
 
- Needs review.
- source: <axqDHI6KRQs7Qqm_@collabora.com>
+ Will merge to 'next'.
+ cf. <xmqqjyl6p8ft.fsf@gitster.g>
+ source: <ayWfKQ3s99bHtJGo@collabora.com>
 
 
 * ps/index-pack-deferred-fsck (2026-12-17) 2 commits
@@ -279,7 +391,10 @@ Release tarballs are available at:
  reading queued blobs from an ad-hoc packed source instead of assuming
  the 'files' backend.
 
- Needs review.
+ Expecting a reroll.
+ cf. <xmqq1p7dhwym.fsf@gitster.g>
+ cf. <xmqqsdztgf5i.fsf@gitster.g>
+ cf. <ayjr2q9VBS9V9Ncj@pks.im>
  source: <20261217-pks-index-pack-fix-deferred-checks-v1-0-ccdca1b1d3a6@pks.im>
 
 
@@ -295,7 +410,7 @@ Release tarballs are available at:
  source: <CAFsHQ-aCKKgwamS4mUhAf29syWXS79VU7HGj8ppy5FZ+uqSYCQ@mail.gmail.com>
 
 
-* dl/diff-delta-match-length (2026-12-17) 1 commit
+* dl/diff-delta-match-length (2026-12-18) 1 commit
  - diff-delta: extend candidate matches 16 bytes at a time
 
  Candidate match comparison in create_delta() has been extracted into a
@@ -303,8 +418,10 @@ Release tarballs are available at:
  before falling back to a byte-by-byte tail loop, speeding up delta
  generation without changing the resulting packfiles.
 
- Needs review.
- source: <pull.2367.v2.git.1797535751600.gitgitgadget@gmail.com>
+ Will merge to 'next'?
+ cf. <xmqq7bh6nml6.fsf@gitster.g>
+ cf. <ayka7ErmZrsQ7T9l@pks.im>
+ source: <pull.2367.v3.git.1797609863263.gitgitgadget@gmail.com>
 
 
 * bw/diff-sparse-directory (2026-12-17) 1 commit
@@ -317,20 +434,6 @@ Release tarballs are available at:
 
  Needs review.
  source: <pull.2360.git.1797551262279.gitgitgadget@gmail.com>
-
---------------------------------------------------
-[Cooking]
-
-* js/ci-jgit-google-mirror (2026-12-10) 1 commit
- - ci: download JGit from Google's copy of Maven Central first
-
- The CI dependency installation script 'ci/install-dependencies.sh' has
- been updated to download JGit from Google's copy of Maven Central first,
- falling back to 'repo1.maven.org' if the mirror download fails, to avoid
- HTTP 429 rate limits on GitHub Actions runners.
-
- Needs review.
- source: <pull.2359.git.1796920484833.gitgitgadget@gmail.com>
 
 
 * og/refs-debug-free-iterator (2026-12-08) 1 commit
@@ -385,19 +488,21 @@ Release tarballs are available at:
  input streams has been dropped, as command-line parsing now uses
  parse_options() and no longer needs the stub in parse_one_option().
 
- Needs review.
+ Will merge to 'next'.
+ cf. <ayU_GTB92LpwLyzC@pks.im>
  source: <20261215023247.GA1531991@coredump.intra.peff.net>
 
 
 * os/doc-update-index-formatting (2026-12-14) 1 commit
- - doc: update-index: update options and section formatting
+  (merged to 'next' on 2026-12-18 at af8dd3d1d7)
+ + doc: update-index: update options and section formatting
 
  The documentation for 'git update-index' has been updated to use modern
  AsciiDoc formatting, converting the synopsis block, quoting option terms
  and commands, adding section cross-references, and normalizing
  indentation and terminology.
 
- Will merge to 'next'.
+ Will cook in 'next'.
  source: <20261214143518.27046-1-omri.sarig13@gmail.com>
 
 
@@ -414,7 +519,7 @@ Release tarballs are available at:
  'object-file.c' into 'odb/source-loose.c', and 'object-file.h' no longer
  includes 'odb/source-loose.h' or 'git-zlib.h'.
 
- Needs review.
+ Will merge to 'next'?
  cf. <76329912-7dab-433d-8c6c-c38d6be2a162@gmail.com>
  source: <20261207-pks-odb-loose-cleanups-v2-0-7783957b8d65@pks.im>
 
@@ -430,7 +535,7 @@ Release tarballs are available at:
  as one job.  'git clone', 'git fetch', and 'git submodule update' have
  been updated to use it.
 
- Will merge to 'next'?
+ Will merge to 'next'.
  cf. <xmqq4iccs7ok.fsf@gitster.g>
  source: <20261215081001.838503-1-agab0323@gmail.com>
 
@@ -449,10 +554,11 @@ Release tarballs are available at:
  options, and honor kept packs and '--local', while adding pack-order
  scanning and '--filter=blob:none' support.
 
- Needs review.
- cf. <xmqqy09siw9e.fsf@gitster.g>
- cf. <xmqq5wwwithe.fsf@gitster.g>
+ Will merge to 'next'?
  cf. <xmqq1p7kit0q.fsf@gitster.g>
+ cf. <xmqq5wwwithe.fsf@gitster.g>
+ cf. <xmqqy09siw9e.fsf@gitster.g>
+ cf. <xmqqfqvqdgah.fsf@gitster.g>
  source: <pull.2352.v2.git.1797014251.gitgitgadget@gmail.com>
 
 
@@ -571,7 +677,8 @@ Release tarballs are available at:
  to be stable, and a test has been added to verify that the
  description goes to stdout and the trace to stderr.
 
- Needs review.
+ Will merge to 'next'
+ cf. <xmqqo6aransm.fsf@gitster.g>
  source: <e80a7838ebb2f239114a0b590ae252e13f80be62.1796972048.git.gitter.spiros@gmail.com>
 
 
@@ -647,7 +754,7 @@ Release tarballs are available at:
  have a non-empty lowercase hex source ID and a target of only lowercase
  hex digits and spaces, preventing path traversal.
 
- Will merge to 'next'?
+ Will merge to 'next'.
  cf. <xmqqh5gcyjcy.fsf@gitster.g>
  source: <20261216135211.24676-1-dmnk@google.com>
 
@@ -672,7 +779,9 @@ Release tarballs are available at:
  skip missing objects (such as omitted trees of promisor commits) as
  promisor objects instead of triggering BUG().
 
- Needs review.
+ Will merge to 'next'.
+ cf. <93d7a7e9-0b25-456f-9f7d-7ced5d5185b0@gmail.com>
+ cf. <xmqqqzfensth.fsf@gitster.g>
  source: <20261214-b4-pks-pack-objects-repack-links-with-missing-objects-v4-1-da40a079ad3f@pks.im>
 
 
@@ -788,7 +897,7 @@ Release tarballs are available at:
  source: <20261122140347.41990-1-gitster@pobox.com>
 
 
-* ps/packfile-lifecycle (2026-12-02) 7 commits
+* ps/packfile-lifecycle (2026-12-18) 7 commits
  - packfile: skip closing packs marked as do-not-close
  - packfile: maintain process-wide limits globally
  - packfile: introduce function to free a packfile
@@ -802,9 +911,10 @@ Release tarballs are available at:
  failure. Process-wide limits now track all packs globally while skipping
  'do_not_close' packs, and 'git fast-import' drops pack stats.
 
- Needs review.
- cf. <877bhar2jg.fsf@dev.null.iotcl.com.invalid>
- source: <20261202-pks-packfile-global-statistics-v2-0-bb8be4aa552d@pks.im>
+ Will merge to 'next'?
+ cf. <xmqqv74qnsum.fsf@gitster.g>
+ cf. <87tsk6q560.fsf@dev.null.iotcl.com.invalid>
+ source: <20261218-pks-packfile-global-statistics-v3-0-73a9df1f9d33@pks.im>
 
 
 * ag/mktree-bisect-remote-default-config (2026-12-14) 1 commit
@@ -815,7 +925,7 @@ Release tarballs are available at:
  such as 'core.fsync' and 'core.fsyncMethod' are honored when these
  commands write loose objects or update references.
 
- Will merge to 'next'?
+ Will merge to 'next'.
  cf. <ayDf5hkIxK4fVPc7@pks.im>
  source: <20261214191951.33044-1-amanganapathy@gmail.com>
 
@@ -875,7 +985,10 @@ Release tarballs are available at:
  submodule remote that 'git submodule sync' would update appears to be
  locally customized.
 
- Needs review.
+ Waiting for response.
+ cf. <xmqqzetzdpjw.fsf@gitster.g>
+ cf. <xmqqik0ndomg.fsf@gitster.g>
+ cf. <xmqqecbbdo5w.fsf@gitster.g>
  source: <pull.2509.v6.git.git.1796389090.gitgitgadget@gmail.com>
 
 
@@ -1022,10 +1135,7 @@ Release tarballs are available at:
  validation, and writing interfaces have been refactored in preparation
  for pluggable object database backends.
 
- Needs review.
- cf. <8a28a9d9-deba-414b-b451-dca1e4734088@gmail.com>
- cf. <axnXbeuzPYno3OZj@denethor>
- cf. <dd265fb2-86d1-4604-bb8c-ed47c494ff85@gmail.com>
+ Will merge to 'next'.
  cf. <8f2bb91e-2c6e-471b-bb93-5ac74d2b5cb0@gmail.com>
  source: <20261209-pks-odb-pluggable-commit-graphs-v4-0-1ba9a154d865@pks.im>
 
@@ -1094,7 +1204,7 @@ Release tarballs are available at:
  use the parse-options API, bringing its error reporting and usage
  string generation in line with other built-ins.
 
- Needs review.
+ Will merge to 'next'?
  cf. <20261123014412.35076-1-laveeshb@laveeshbansal.com>
  cf. <CAKrRMNreGdjSdqaFCe+U=dZRdRoVceUd66b4PEMLovrDMWzHUw@mail.gmail.com>
  cf. <20261123165231.58660-1-laveeshb@laveeshbansal.com>
@@ -1139,38 +1249,6 @@ Release tarballs are available at:
  source: <20261202072850.1555-1-me@jaspermayone.com>
 
 
-* kn/fast-import-tests (2026-11-12) 20 commits
- - t93xx: drop the series letter from the moved test names
- - t9300: move self-contained tests into dedicated files
- - t9300: make the get-mark and encoding tests self-contained
- - t9300: make the stream tests self-contained
- - t9300: make the feature and option tests self-contained
- - t9300: make the cat-blob tests self-contained
- - t9300: make the series Y tests self-contained
- - t9300: make the marks tests self-contained
- - t9300: make the pack edges test self-contained
- - t9300: make the date format tests self-contained
- - t9300: make the ref update tests self-contained
- - t9300: make the big blob tests self-contained
- - t9300: make the series O tests self-contained
- - t9300: make the series P tests self-contained
- - t9300: make the series Q tests self-contained
- - t9300: make the series V tests self-contained
- - t9300: make the series S tests self-contained
- - t9300: make the series T tests self-contained
- - t9300: make the series B tests self-contained
- - t9300: move 'fastimport.unpackLimit' to the required test
- - Merge branches 'cc/early-scan-options' and 'tj/drop-no-parseopt' into kn/fast-import-tests
-
- The 't9300-fast-import.sh' test script has been refactored to make
- individual tests self-contained, encapsulating setup and state into
- subshells. The tests have also been split into several new test files
- to improve parallel execution and maintainability.
-
- Needs review.
- source: <20261112-kn-fast-import-tests-1-v2-0-b8c3a0ab27e8@gmail.com>
-
-
 * tc/push-multiple-force-with-lease (2026-11-04) 1 commit
  - push: fix --force-with-lease forwarding in push_multiple()
 
@@ -1206,7 +1284,7 @@ Release tarballs are available at:
  without relying on external references to the fnmatch(3) or glob(7)
  manuals.
 
- Waiting for response.
+ Waiting for response for too long, stalled.
  cf. <DN89Z5SM4TOZ.1O2FW6P94MMPS@lfurio.us>
  source: <xmqqcxrowzjn.fsf_-_@gitster.g>
 
@@ -1305,7 +1383,7 @@ Release tarballs are available at:
 
  Needs review.
  cf. <20261123230229.4545-1-aniketgupta3001@gmail.com>
- source: <20261024152931.440-1-aniketgupta3001@gmail.com>
+ source: <20261025061222.382-1-aniketgupta3001@gmail.com>
 
 
 * sp/diff-delta-safe-arithmetic (2026-10-27) 1 commit
@@ -1339,13 +1417,15 @@ Release tarballs are available at:
  - negotiator/skipping.c: parse parents before queueing
  - negotiator/default.c: mark commits seen only after parsing
 
- The default and skipping fetch negotiators have been updated to parse
- parent commits before adding them to the priority queue.  This ensures
- they are sorted by actual commit date rather than being delayed as old
- commits, and leaves unparsable commits out of the priority queue
- without incorrectly marking them as seen.
+ The default and skipping fetch negotiators have been updated to mark
+ commits as seen only after parsing succeeds, leaving unparsable commits
+ out of the priority queue.  The skipping negotiator also parses commits
+ before queueing so parents sort by actual commit date.
 
- Needs review.
+ Looking good.
+ cf. <xmqqo6aedh7w.fsf@gitster.g>
+ cf. <xmqqjyl2dgak.fsf@gitster.g>
+ cf. <xmqqbj6edftw.fsf@gitster.g>
  source: <cover.1793058562.git.ttaylorr@openai.com>
 
 
@@ -1373,7 +1453,8 @@ Release tarballs are available at:
  visit each commit exactly once, preventing hangs on repositories
  with long histories.
 
- Needs review.
+ Looking good.
+ cf. <xmqqsdzqdi58.fsf@gitster.g>
  source: <pull.2455.v2.git.git.1792503631364.gitgitgadget@gmail.com>
 
 
@@ -1382,7 +1463,8 @@ Release tarballs are available at:
 
  Basic tests for the batch mode of 'git mktree' have been added.
 
- Needs review.
+ Will merge to 'next'?
+ cf. <xmqqmrrfm418.fsf@gitster.g>
  source: <pull.2270.v2.git.1794348807240.gitgitgadget@gmail.com>
 
 
@@ -1421,7 +1503,9 @@ Release tarballs are available at:
  Cross-remote '@{push}' with 'push.default=upstream' has also been
  rejected.
 
- Needs review.
+ Looking good.
+ cf. <xmqq5wwndldw.fsf@gitster.g>
+ cf. <xmqqwlp3c5w2.fsf@gitster.g>
  source: <cover.1796726864.git.gitter.spiros@gmail.com>
 
 
@@ -1441,10 +1525,11 @@ Release tarballs are available at:
  deleted branches.  The '--dry-run' option also works with '-d' and
  '-D'.
 
- Needs review.
- cf. <xmqqjylhmyie.fsf@gitster.g>
- cf. <CAHwyqnVMBQrSocXSdHQ+=D7T3mX514rmZxDWt8JYBAmcfDK3hA@mail.gmail.com>
+ Waiting for response.
  cf. <CAHwyqnVFzgXN3CBuWAg5DJ_+_JWOYxFU6hCYethubQ7hXwbRTQ@mail.gmail.com>
+ cf. <CAHwyqnVMBQrSocXSdHQ+=D7T3mX514rmZxDWt8JYBAmcfDK3hA@mail.gmail.com>
+ cf. <xmqqjylhmyie.fsf@gitster.g>
+ cf. <xmqqa4lzdn8k.fsf@gitster.g>
  source: <pull.2425.v12.git.git.1796837344.gitgitgadget@gmail.com>
 
 
@@ -1472,7 +1557,9 @@ Release tarballs are available at:
  corrupting unrelated '.git' files and gitdirs when repositories and
  their linked worktrees are moved or swapped.
 
- Needs review.
+ Waiting for response.
+ cf. <xmqq7bh7tbl4.fsf@gitster.g>
+ cf. <xmqqy09nrw5g.fsf@gitster.g>
  source: <pull.2225.v4.git.1797521669.gitgitgadget@gmail.com>
 
 
@@ -1483,7 +1570,7 @@ Release tarballs are available at:
  been updated and moved to a standalone guide to make it easier  for
  users to understand and reference.
 
- Needs review.
+ Waiting for response.
  cf. <CALnO6CDDQ9o0CBKLSyBOu+PN3ugyApiLevYjxmjn3_gw1S-XLw@mail.gmail.com>
  source: <pull.2250.v7.git.1794843180501.gitgitgadget@gmail.com>
 
@@ -1531,7 +1618,13 @@ Release tarballs are available at:
  a newer upstream, and now correctly suggest force-pushing instead of
  pulling.
 
- Needs review.
+ Expecting a reroll.
+ cf. <xmqqfqvrtobg.fsf@gitster.g>
+ cf. <xmqqy09js9ac.fsf@gitster.g>
+ cf. <xmqqqzfbs8to.fsf@gitster.g>
+ cf. <20261221120554.24020-1-haraldnordgren@gmail.com>
+ cf. <20261221121220.24160-1-haraldnordgren@gmail.com>
+ cf. <20261221121947.24316-1-haraldnordgren@gmail.com>
  source: <pull.2437.git.git.1791270504.gitgitgadget@gmail.com>
 
 
@@ -1549,25 +1642,14 @@ Release tarballs are available at:
  'remote.<name>.fetchUpstreams' instead of 'remote.<name>.fetch' so
  only tracked upstream branches are fetched.
 
- Needs review.
+ Expecting a reroll.
+ cf. <xmqq1p7bwo05.fsf@gitster.g>
+ cf. <xmqqpkuvv7ik.fsf@gitster.g>
+ cf. <xmqqwlp3v8fw.fsf@gitster.g>
+ cf. <20261221104857.51817-1-haraldnordgren@gmail.com>
+ cf. <20261221110208.53141-1-haraldnordgren@gmail.com>
+ cf. <20261221111028.53553-1-haraldnordgren@gmail.com>
  source: <pull.2412.v17.git.git.1796046376.gitgitgadget@gmail.com>
-
-
-* td/ls-files-untracked-cache (2026-10-23) 3 commits
- - ls-files: use and update the untracked cache
- - dir: share untracked caches across output modes
- - dir: hash ignore files before appending newline
-
- The git ls-files command has been optimized to reuse and populate
- the untracked cache for the working tree, and untracked cache
- implementations have been updated to share identical caches across
- -unormal and -uall outputs, avoiding redundant filesystem
- traversals.
-
- Expecting a reroll for too long, stalled.
- cf. <20261120172420.47728-1-aniketgupta3001@gmail.com>
- cf. <nh-380eecfb-f3df-4a96-ba13-0622899cdda6@google.com>
- source: <20261023-ls-files-untracked-cache-v3-0-292260e95f53@gmail.com>
 
 
 * tc/push-force-if-includes-fixes (2026-10-18) 3 commits
@@ -1601,7 +1683,11 @@ Release tarballs are available at:
  hexadecimal characters when running in the breaking changes mode, in
  preparation for Git 3.0.
 
- Needs review.
+ Waiting for response.
+ cf. <xmqqik0nwtho.fsf@gitster.g>
+ cf. <xmqqecbbwrn0.fsf@gitster.g>
+ cf. <xmqqa4lzwr6c.fsf@gitster.g>
+ cf. <xmqq5wwnwqj8.fsf@gitster.g>
  source: <20260907195941.1024289-1-sandals@crustytoothpaste.net>
 
 --------------------------------------------------
@@ -1612,6 +1698,56 @@ for inclusion.  Others received review comments but then left unattended
 for a long time without making much progress.  Either way, they may be
 discarded shortly.  They can be resubmit if they gained enough interest
 and showed good fit to the system in the future, unless noted otherwise.
+
+* td/ls-files-untracked-cache (2026-10-23) 3 commits
+ . ls-files: use and update the untracked cache
+ . dir: share untracked caches across output modes
+ . dir: hash ignore files before appending newline
+
+ The git ls-files command has been optimized to reuse and populate
+ the untracked cache for the working tree, and untracked cache
+ implementations have been updated to share identical caches across
+ -unormal and -uall outputs, avoiding redundant filesystem
+ traversals.
+
+ Expecting a reroll for too long, stalled.
+ cf. <20261120172420.47728-1-aniketgupta3001@gmail.com>
+ cf. <nh-380eecfb-f3df-4a96-ba13-0622899cdda6@google.com>
+ source: <20261023-ls-files-untracked-cache-v3-0-292260e95f53@gmail.com>
+
+
+* kn/fast-import-tests (2026-11-12) 20 commits
+ . t93xx: drop the series letter from the moved test names
+ . t9300: move self-contained tests into dedicated files
+ . t9300: make the get-mark and encoding tests self-contained
+ . t9300: make the stream tests self-contained
+ . t9300: make the feature and option tests self-contained
+ . t9300: make the cat-blob tests self-contained
+ . t9300: make the series Y tests self-contained
+ . t9300: make the marks tests self-contained
+ . t9300: make the pack edges test self-contained
+ . t9300: make the date format tests self-contained
+ . t9300: make the ref update tests self-contained
+ . t9300: make the big blob tests self-contained
+ . t9300: make the series O tests self-contained
+ . t9300: make the series P tests self-contained
+ . t9300: make the series Q tests self-contained
+ . t9300: make the series V tests self-contained
+ . t9300: make the series S tests self-contained
+ . t9300: make the series T tests self-contained
+ . t9300: make the series B tests self-contained
+ . t9300: move 'fastimport.unpackLimit' to the required test
+ . Merge branches 'cc/early-scan-options' and 'tj/drop-no-parseopt' into kn/fast-import-tests
+
+ The 't9300-fast-import.sh' test script has been refactored to make
+ individual tests self-contained, encapsulating setup and state into
+ subshells. The tests have also been split into several new test files
+ to improve parallel execution and maintainability.
+
+ Retracted.
+ cf. <CAOLa=ZS1jnEfGD6NCVYmAFpAk2nCNJaRcC-B_DaLb1VtObYhQA@mail.gmail.com>
+ source: <20261112-kn-fast-import-tests-1-v2-0-b8c3a0ab27e8@gmail.com>
+
 
 * hn/reflog-operations (2026-11-07) 2 commits
  . pretty: add %gb to name the branch of each reflog entry
