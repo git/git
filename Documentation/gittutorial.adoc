@@ -8,6 +8,11 @@ gittutorial - Introduction to Git for beginners
 DESCRIPTION
 -----------
 
+This is part of a series introducing Git for beginners:
+
+- Part 1 (this document): Introduction to commits and `git push`
+- Part 2 (linkgit:gittutorial-branches[7]): Introduction to branches
+
 Git is a program that lets you collaborate with others on code, back up
 your code, roll back to an earlier version of your project, track how
 your project has changed over time, and much more.
@@ -778,8 +783,10 @@ Then <<step_14,Step 14>> should work.
 More useful Git commands
 ------------------------
 
-We're not going to cover collaboration at all in this tutorial, but here are a
-few more commands that might be useful when using Git on your own:
+To learn more about how to collaborate with Git, see
+linkgit:gittutorial-branches[7] (`git help tutorial-branches`).
+
+Here are a few more commands that might be useful when using Git on your own:
 
 * To download a Git repository to use on your computer you can run
   `git clone https://example.com/some/repo` (linkgit:git-clone[1]).
