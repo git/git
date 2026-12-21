@@ -9,44 +9,80 @@ SYNOPSIS
 --------
 [synopsis]
 git xfile add [--dry-run] [--to=<device>...] [--serve-via=<device>...] [--local-only] [--ttl=<duration>] -- <path>
+git xfile config [(stun | turn) [<host>:<port> | off]]
 git xfile id
 git xfile del -- <path>
 git xfile clean
+git xfile link (--dir=<path> | --file=<path>) [--to=<paired-device>]
 git xfile link [--dir=<path> | --all | --auto] [--name=<alias>] [--foreground] | --stop
 git xfile link --file=<path> --to=<device-id-or-paired-alias> [--name=<alias>] [--foreground]
-git xfile clone [--host=<name-or-address>] [--dir=<path> | --all] [--sealed-only]
-git xfile list [--available] [--json]
+git xfile clone [--timeout=<seconds>] [--host=<name-or-address>] [--dir=<path> | --all] [--sealed-only]
+git xfile list [--available [--timeout=<seconds>]] [--json]
 git xfile invite (--dir=<path> | --all) [--name=<alias>] [--interface=<IPv4-or-none>] [--port=<port>] [--data-port=<port>] [--code]
-git xfile clone [--interactive] [--connect=tcp:<IPv4>:<port>] [--name=<alias>] [--interface=<IPv4-or-none>] [--code]
-git xfile clone [--host=<name-or-address>] [--dir=<name> | --file=<path>] [--sealed-only]
+git xfile clone [--timeout=<seconds>] [--interactive] [--connect=tcp:<IPv4>:<port>] [--name=<alias>] [--interface=<IPv4-or-none>] [--code]
+git xfile clone [--timeout=<seconds>] [--host=<name-or-address>] [--dir=<name> | --file=<path>] [--sealed-only]
 
 DESCRIPTION
 -----------
-XFile moves registered working files between devices. The Git origin carries
-encrypted announcements and grants. Data travels between authenticated peers.
-The local ignore rules protect registered paths in this XFile-enabled Git.
+XFile exchanges untracked files and directories between authenticated
+devices. By default the devices connect using their local pairing profiles.
+No Git hosting service is needed for the exchange. Git checks a local
+protection record in addition to the worktree's ignore rules. Other Git
+installations may ignore both XFile records.
 
 FIRST USE
 ---------
-Install the XFile-enabled Git on each device and use working trees with the same
-origin URL. Both devices need their usual Git credentials with permission to
-write the project's XFile refs. On the source, choose an untracked directory:
+Install Git with the XFile engine on both devices. In two checkouts with
+the same origin URL on a reachable local network, no XFile configuration,
+profile import or write access to the Git remote is needed. Register an
+untracked directory and leave the link running in a terminal:
 
 ------------
 git xfile add xfdoc
 git xfile link
 ------------
 
-On the receiving device, run this in its checkout, then choose a source and item:
+For a single file, use this pair of commands instead:
+
+------------
+git xfile add -- model.step
+git xfile link --file=model.step
+------------
+
+Check the displayed paths. On the receiving device, run:
 
 ------------
 git xfile clone
-git xfile list --json
 ------------
 
-Registration creates a local snapshot. The first plain Git-origin link publishes
-all eligible ordinary directories without prompting. Keep the publisher online.
-The receiving entry becomes `ready` after the verified files are materialized.
+Choose the invitation. Compare the entire fingerprint on both terminals
+using a trusted channel. Only if they match, type `yes` on both devices.
+Select the item number and confirm the size. Pairing saves the device
+profiles locally. The link grants access only for this session. Stop it
+with Ctrl-C. If multicast is unavailable, see `invite` for `--connect`.
+
+For subsequent transfers you can name a paired device explicitly. For
+example, on `alpha` run `git xfile link --file=model.step --to=beta`. On
+`beta`, run `git xfile list --available` and then
+`git xfile clone --host=alpha --file=model.step`.
+
+During a direct TCP `link`, the publisher shows the paired device and
+the path of each item the receiver selects. Progress counts verified
+snapshot blocks across all connections, including resumed blocks.
+`100%` means the blocks have arrived. Only `Confirmed: ready in worktree`
+means the receiver has verified and installed the snapshot. The final
+line also distinguishes cached items, encrypted-only storage and
+worktree conflicts. A lost status connection leaves the result
+unconfirmed. Sharing stays active until interrupted.
+
+Reports use a separate authenticated connection and require support on
+both devices and a threaded publisher. Older peers and relayed sessions
+can still transfer files without reports.
+
+The receiving entry becomes `ready` after verification and materialization.
+Use `--sealed-only` to receive it without writing a working file.
+Withdrawing a grant cannot recall
+data already delivered to the recipient.
 
 On first use, even for a local listing, XFile prepares a private device
 identity for the current OS account. A new account sees `[]` for the first
@@ -55,23 +91,74 @@ listing. On Linux and macOS the usual state directory is
 root-owned with mode 0755 and there is no XFile state there, a new
 device uses `$HOME/.git-xfile-state` automatically. Both locations use
 mode 0700. The chosen directory continues to hold this device's
-identity on subsequent runs. On Linux XFile creates a separate
-32-byte unlock file at
-`$HOME/.xfile-device-unlock` (mode 0600). On a fresh macOS account it
-uses the user's Keychain. An existing dev.2 installation using the
-standard file or Keychain can keep its identity. Continue to supply
-the original overrides for a custom installation.
+identity on subsequent runs. On both Linux and macOS, XFile creates a separate 32-byte unlock file
+at `$HOME/.xfile-device-unlock` (mode 0600). It does not access a system
+keychain. Keep the unlock file and encrypted state private and back them
+up separately. See linkgit:git-xfile--service[1] before upgrading a device
+that used a different unlock method.
 
 Installation and packaging do not enroll the installer or bake secrets
 into an image. No shell setup is required. To read the public key, run
-`git xfile id`. A fresh device can use the Git-origin workflow above.
+`git xfile id`. Verify public IDs on an independent channel.
 For an explicit local pairing, open an invitation in the publishing
 checkout. The interactive exchange creates both private profiles and grants
 the selected peer access to the listed directories. Manually imported
 profiles also work.
 
+NETWORK SETTINGS
+----------------
+Direct pairing needs no configuration. To inspect both optional servers,
+run `git xfile config`. To set a server, supply a host and a decimal port
+from 1 to 65535. Enclose IPv6 literals in brackets. For example:
+
+------------
+git xfile config stun stun.example.org:3478
+git xfile config turn turn.example.org:3478
+git xfile config turn off
+git xfile config stun off
+------------
+
+STUN observes an address for Git-origin discovery. TURN is an independent
+outbound route for a paired peer with a numeric IPv4 TCP endpoint. It
+does not relay pairing, provide inbound allocations, or select the Git
+backend. The TURN server must be able to reach the peer. Only TCP
+allocations (RFC 6062) with SHA-256 long-term credentials (RFC 8489) are
+supported. The relay sees endpoint addresses and traffic volume. Device
+authentication and file authorization remain mandatory. A failed TURN
+connection does not retry that TCP endpoint directly.
+
+A stale TURN nonce allows one new transaction within the same deadline.
+If a TURN data stream closes during a range download, XFile can reconnect
+once, authenticate the peer again and verify completed blocks before
+resuming the same revision. Authentication failures, access denials and
+expired deadlines do not trigger this retry. After a second disconnect,
+check the network and local files before repeating the command.
+
+For TURN only, place a private regular file called `turn` in this
+account's XFile state directory, outside the worktree. Use mode 0600
+and a single link. Supply four LF-terminated lines, in order: the exact
+configured server including port, realm, username, and password. Use
+1 to 127 printable non-space ASCII characters for each credential field
+and no colon in the username. Use a strong, dedicated random password.
+Keep this file out of Git and do not include credentials in the address.
+
+Use `--timeout=<seconds>` (1 to 65535) on `clone` or `list --available`
+to bound the entire foreground request including user input. Expiry
+terminates the request with SIGTERM. Ctrl-C cancels it. By default
+only protocol operations have deadlines. An ordinary peer handshake
+and each ordinary frame have separate 15-second budgets. After sending a
+complete range block the publisher allows up to 60 seconds for the next
+command, including time for a relay to drain queued data. Partial reads
+do not restart these budgets. Check local changes before retrying an
+interrupted transfer. An already installed file is not rolled back.
+
 COMMANDS
 --------
+config::
+	Show both effective servers, or name `stun` or `turn` to show one.
+	Supply a value to update the global Git configuration. Only protected
+	settings apply. Reading settings neither creates an identity nor
+	contacts a server.
 add::
 	Register a regular file or directory. A newly registered ordinary directory
 	is eligible for a subsequent bare Git-origin link. Standalone files and
@@ -79,7 +166,15 @@ add::
 	scope. Repeating add refreshes a snapshot and preserves its scope.
 	One or more
 	`--to` options replace the entire recipient list. Use `--local-only`
-	to remove all grants. A duration is a positive integer followed by
+	to remove all grants. It cannot be combined with `--to` or `--serve-via`.
+	To grant access again, run `git xfile add --to=beta -- model.step`
+	with the paired recipient and the registered path. A plain refresh
+	keeps the entry private.
+	Each `--serve-via` names a recipient permitted to serve a cached
+	snapshot to another authorized recipient. The delegate must also
+	be in the recipient list. The owner must be reachable to authorize
+	the transfer. Revoking a grant cannot erase a copy already received.
+	A duration is a positive integer followed by
 	`h` or `d`. A tracked file conflicts. Back up and review any separate
 	migration of a file that already occurs in project history.
 del::
@@ -94,8 +189,24 @@ id::
 	Print this account's full public device ID. Only give it to a publisher
 	after verifying that it belongs to the intended recipient.
 link::
-	Publish an encrypted offer on this checkout's origin. A plain link starts a
-	background publisher; use `--foreground` to see its progress and `--stop`
+	In direct mode, omit `--to` to pair interactively. A bare link offers
+	only unexpired, eligible local directories. Use `--file` or `--dir`
+	to select one registered path explicitly, including a local-only
+	snapshot. The invitation uses the discovery and fingerprint checks
+	described under `invite`. Without a terminal, specify one path
+	and a paired recipient with `--to`.
++
+In either case the device must satisfy any protected `xfile.allowedDevice`
+restriction. Only the confirmed device can fetch the displayed snapshots.
+A refresh, expiry, withdrawal or stopping the foreground link ends access
+through that link. The stored recipient list does not change. Use
+`git xfile invite --dir=xfdoc` for a persistent directory grant.
++
+For Git-origin compatibility, explicitly select `xfile.linkBackend=git`
+in protected configuration on both devices. This mode writes encrypted
+control records to the origin and requires permission to write the
+project's XFile refs. In this mode a plain link starts a
+background publisher; use `--foreground` to see its progress and `--stop`
 	to take it offline. Automatic scope includes new ordinary directory
 	registrations. An explicit saved directory selection is restored exactly.
 	Use `--auto` to switch back to eligible directories. Stop an active service
@@ -103,9 +214,10 @@ link::
 +
 A dev.6 registration does not contain a reliable automatic sharing preference.
 Select an existing directory explicitly with `--dir=<path>`. An explicit
-`--all` grants access to all current unexpired local directory snapshots,
-including individually scoped or local-only directories. Use these overrides
-only for a deliberate grant. A changed device admission policy needs explicit
+`--all` freezes the current set of eligible unexpired directories. Unlike
+earlier versions, broad selection excludes local-only directories, individual
+grants and old records without a sharing preference. Use `--dir=<path>` to
+authorize one such directory deliberately. A changed device admission policy needs explicit
 scope confirmation where a prior policy is recorded.
 +
 To publish a single file for one recipient through the Git origin, get the
@@ -117,7 +229,7 @@ per device and project. Both endpoints need dev.7 for single-file Git offers.
 +
 ------------
 git xfile add --local-only -- model.step
-git xfile link --file=model.step --to=<receiver-id>
+git -c xfile.linkBackend=git xfile link --file=model.step --to=<receiver-id>
 ------------
 +
 In a fresh receiving checkout, use `git xfile clone --file=model.step` or
@@ -127,22 +239,24 @@ for an origin offer in such a checkout.
 +
 Both endpoints need permission to update the repository's `refs/xfile/v6/`
 namespace with noninteractive Git credentials, and must use identical origin
-URLs. Each requester proves possession of its device key. By default, choosing
-the scope admits writers to the request namespace. Set one or more protected
-`xfile.allowedDevice` values (64-digit hexadecimal public keys) before linking
-to restrict that policy. A regular Git clone does not request a grant on origin.
+URLs. Each requester proves possession of its device key. Earlier versions admitted
+writers to the request namespace by default. Directory links now require
+one or more `xfile.allowedDevice` values in protected configuration.
+A repository-local setting cannot grant access. For single-file links,
+`--to` supplies the recipient and must respect any configured restriction. A regular Git clone does not request a grant on origin.
 +
 The ref names disclose device public keys and relationships. Host labels, TCP
 candidates, directory names and per-device grants are encrypted. File bytes
 travel on authenticated peer streams. Direct TCP can run in either direction.
-UDP STUN observes an egress address; a TCP connection must succeed independently.
-Protected `xfile.stun` accepts `off` or an observer host and port. Two networks
-that block both TCP directions require a relay. An existing enrolled deployment
+No STUN server is contacted by default. Setting `xfile.stun` in protected
+configuration to an observer host and port discloses the client's egress
+address to that server. TCP reachability is checked independently.
+Two networks that block both TCP directions require a relay. An existing enrolled deployment
 can select protected `xfile.linkBackend=coordinator` on both devices.
 invite::
 	Open a five-minute invitation for one peer. Use `--dir` for an
-	exact published directory or `--all` for all current, unexpired,
-	locally published directories (up to 128). The publisher prints the
+	exact published directory or `--all` for current, unexpired directories
+	eligible for automatic sharing (up to 128). The publisher prints the
 	grant scope. Both devices must have the same exact Git origin URL.
 	Select the invitation on the receiver, compare all six fingerprint
 	groups on both devices, and type `yes` on each if they match. Use
@@ -168,21 +282,31 @@ address and forward both ports. Keep the advertised data port number
 on the receiver-facing side. During an invitation, discovery reveals
 the device label and lets observers test guesses of the Git origin.
 clone::
-	On a Git-linked project, fetch the available advertisements, request device
+	In direct mode, request a named file or directory, or choose
+	interactively. The `--all` option requires an explicit discovery backend.
+	In Git-origin mode, fetch the available advertisements, request device
 	access, then select a publisher and directory in the terminal. Use
 	`--host=<name> --all` for one publisher or `--all` for all authorized
 	publishers. The publisher must remain online during transfer.
 +
 	Fetch from an authenticated peer in the current tree. A host or IP
 	selects an endpoint, while the paired public key establishes identity.
-	In a terminal, omitting path selectors opens a directory menu.
+	In a terminal, omitting path selectors opens an item menu.
 	A new peer can be discovered or reached via `--connect`. Previously
 	paired peers can be selected while they are serving. Choose a
-	directory number or `all` for the chosen source, then confirm the byte
+	file or directory by number, or choose `all` for directories only. Confirm the byte
 	count. Each directory is verified and applied separately. A failure
 	stops the batch and reports progress. File selectors and noninteractive
 	explicit fetches retain their existing behavior.
 	Use `--sealed-only` to retain encrypted content without materializing it.
+
+WORKTREE PROTECTION
+-------------------
+If the candidates include an XFile-protected path, both `git clean`
+and its dry run refuse the whole selection before listing or deleting
+any candidate. Withdrawing a publication leaves the file and its
+protection in place. See linkgit:git-xfile--service[1] for how to
+release an unused rule.
 
 SECURITY AND AVAILABILITY
 -------------------------
@@ -191,25 +315,6 @@ trust. Revocation controls new reads. A device that already obtained a
 plaintext copy or version key can retain it. If the only remaining source is
 offline, pending items cannot be fetched. Native device services require
 a supported POSIX build, such as Linux or macOS.
-
-AFTER GIT CLONE
----------------
-A regular interactive clone performs a short invitation lookup after
-checkout. Without a matching invitation or target profile the checkout
-finishes without enrolling a device. Quiet, nonterminal, bare, and
-no-checkout clones skip the default interactive lookup.
-Set `xfile.autoClone=off` in protected configuration to disable it,
-or `GIT_TERMINAL_PROMPT=0` to suppress interactive terminal prompts.
-A transfer failure leaves the ordinary checkout available.
-
-For preapproved noninteractive selections, set `xfile.autoClone` to
-`approved` and `xfile.autoOrigin` to the exact trusted Git remote URL
-in protected Git configuration. Add xfile.autoPick
-values such as file=private/demo or dir=CAD. Optionally set xfile.autoHost.
-Automatic transfers require the corresponding locally paired worktree,
-device keys and explicit item grants. Initialization of the new repository
-cannot enable this option for the user. An incomplete XFile transfer
-reports a warning and leaves the ordinary Git checkout available.
 
 TRANSFER COMPATIBILITY
 ----------------------

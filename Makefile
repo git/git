@@ -1362,31 +1362,9 @@ LIB_OBJS += wildmatch.o
 LIB_OBJS += worktree.o
 LIB_OBJS += wrapper.o
 LIB_OBJS += write-or-die.o
-LIB_OBJS += xfile/protect.o
-LIB_OBJS += xfile/xfunicode.o
-ifeq ($(filter Windows MINGW,$(uname_S)),)
-LIB_OBJS += xfile/xfaudit.o
-LIB_OBJS += xfile/xfcrypto.o
-LIB_OBJS += xfile/xfkeychain.o
-LIB_OBJS += xfile/xfrange.o
-LIB_OBJS += xfile/xfrate.o
-LIB_OBJS += xfile/xfgrant.o
-LIB_OBJS += xfile/xfhub.o
-LIB_OBJS += xfile/xfinvite.o
-LIB_OBJS += xfile/xflink-config.o
-LIB_OBJS += xfile/xflink-transport.o
-LIB_OBJS += xfile/xflink-service.o
-LIB_OBJS += xfile/xfbulletin.o
-LIB_OBJS += xfile/xfrgit.o
-LIB_OBJS += xfile/xfrnet.o
-LIB_OBJS += xfile/xfrpublish.o
-LIB_OBJS += xfile/xflan.o
-LIB_OBJS += xfile/xfnoise.o
-LIB_OBJS += xfile/xfpeer.o
-LIB_OBJS += xfile/xfprofile.o
-LIB_OBJS += xfile/xfrelay.o
-LIB_OBJS += xfile/xfvault.o
-endif
+LIB_OBJS += xfile/protect/path.o
+LIB_OBJS += xfile/protect/protect.o
+LIB_OBJS += xfile/protect/xfunicode.o
 LIB_OBJS += ws.o
 LIB_OBJS += wt-status.o
 LIB_OBJS += xdiff-interface.o
@@ -1621,6 +1599,55 @@ GIT_VERSION_OVERRIDE := $(GIT_VERSION)
 
 # what 'all' will build and 'install' will install in gitexecdir,
 # excluding programs for built-in commands
+# The device service is optional. Git always retains local protection.
+ifeq ($(filter Windows MINGW,$(uname_S)),)
+ifndef NO_XFILE_ENGINE
+PROGRAMS += xfile-engine$X
+XFILE_ENGINE_OBJS = xfile/cli/engine.o
+XFILE_ENGINE_OBJS += xfile/cli/options.o
+XFILE_ENGINE_OBJS += xfile/core/core.o
+XFILE_ENGINE_OBJS += xfile/core/discovery.o
+XFILE_ENGINE_OBJS += xfile/core/pairing.o
+XFILE_ENGINE_OBJS += xfile/core/session.o
+XFILE_ENGINE_OBJS += xfile/core/xflink-config.o
+XFILE_ENGINE_OBJS += xfile/core/xflink-service.o
+XFILE_ENGINE_OBJS += xfile/crypto/xfcrypto.o
+XFILE_ENGINE_OBJS += xfile/crypto/xfnoise.o
+XFILE_ENGINE_OBJS += xfile/identity/identity.o
+XFILE_ENGINE_OBJS += xfile/identity/xfprofile.o
+XFILE_ENGINE_OBJS += xfile/protect/registry.o
+XFILE_ENGINE_OBJS += xfile/transport/xfbulletin.o
+XFILE_ENGINE_OBJS += xfile/transport/xfgrant.o
+XFILE_ENGINE_OBJS += xfile/transport/xfhub.o
+XFILE_ENGINE_OBJS += xfile/transport/xfinvite.o
+XFILE_ENGINE_OBJS += xfile/transport/xflan.o
+XFILE_ENGINE_OBJS += xfile/transport/xflink-transport.o
+XFILE_ENGINE_OBJS += xfile/transport/xfpeer.o
+XFILE_ENGINE_OBJS += xfile/transport/xfrange.o
+XFILE_ENGINE_OBJS += xfile/transport/xfrate.o
+XFILE_ENGINE_OBJS += xfile/transport/xfrelay.o
+XFILE_ENGINE_OBJS += xfile/transport/xfturn.o
+XFILE_ENGINE_OBJS += xfile/transport/xfrgit.o
+XFILE_ENGINE_OBJS += xfile/transport/xfrnet.o
+XFILE_ENGINE_OBJS += xfile/transport/xfrpublish.o
+XFILE_ENGINE_OBJS += xfile/vault/apply.o
+XFILE_ENGINE_OBJS += xfile/vault/gc.o
+XFILE_ENGINE_OBJS += xfile/vault/parts.o
+XFILE_ENGINE_OBJS += xfile/vault/recovery.o
+XFILE_ENGINE_OBJS += xfile/vault/snapshot.o
+XFILE_ENGINE_OBJS += xfile/vault/stream.o
+XFILE_ENGINE_OBJS += xfile/vault/xfaudit.o
+XFILE_ENGINE_OBJS += xfile/vault/xfvault.o
+ifdef XFILE_OPENSSL_PREFIX
+XFILE_ENGINE_OBJS += xfile/crypto/xfopenssl.o
+xfile/crypto/xfopenssl.o: EXTRA_CPPFLAGS += -I$(XFILE_OPENSSL_PREFIX)/include
+XFILE_LIBS = -L$(XFILE_OPENSSL_PREFIX)/lib -lcrypto
+else
+XFILE_ENGINE_OBJS += xfile/crypto/xfportable.o
+endif
+endif
+endif
+
 ALL_PROGRAMS = $(PROGRAMS) $(SCRIPTS)
 ALL_COMMANDS_TO_INSTALL = $(ALL_PROGRAMS)
 ifeq (,$(SKIP_DASHED_BUILT_INS))
@@ -1888,10 +1915,6 @@ else
 		EXTLIBS += $(call libpath_template,$(ZLIB_PATH)/$(lib))
         endif
 	EXTLIBS += -lz
-endif
-
-ifeq ($(uname_S),Darwin)
-	EXTLIBS += -framework Security -framework CoreFoundation
 endif
 
 ifndef NO_OPENSSL
@@ -2711,6 +2734,13 @@ git.sp git.s git.o: EXTRA_CPPFLAGS = \
 	'-DGIT_MAN_PATH="$(mandir_relative_SQ)"' \
 	'-DGIT_INFO_PATH="$(infodir_relative_SQ)"'
 
+ifdef XFILE_ENGINE_OBJS
+git$X: | xfile-engine$X
+xfile-engine$X: $(XFILE_ENGINE_OBJS) GIT-LDFLAGS $(GITLIBS)
+	$(QUIET_LINK)$(CC) $(ALL_CFLAGS) -o $@ $(ALL_LDFLAGS) \
+		$(filter %.o,$^) $(XFILE_LIBS) $(LIBS)
+endif
+
 git$X: git.o GIT-LDFLAGS $(BUILTIN_OBJS) $(GITLIBS)
 	$(QUIET_LINK)$(CC) $(ALL_CFLAGS) -o $@ $(ALL_LDFLAGS) \
 		$(filter %.o,$^) $(LIBS)
@@ -2905,6 +2935,11 @@ GIT_OBJS += $(LIB_OBJS)
 GIT_OBJS += $(BUILTIN_OBJS)
 GIT_OBJS += common-main.o
 GIT_OBJS += git.o
+OBJECTS += $(XFILE_ENGINE_OBJS)
+ifdef XFILE_ENGINE_OBJS
+OBJECTS += xfile/tests/core.o
+OBJECTS += xfile/tests/stream.o
+endif
 .PHONY: git-objs
 git-objs: $(GIT_OBJS)
 
@@ -2939,7 +2974,7 @@ PRECOMPILED_HEADER_GCH := $(addsuffix .gch,$(PRECOMPILED_HEADER))
 ifndef NO_PRECOMPILED_HEADER
 # The XFile storage engine handles raw POSIX names. Git's Darwin directory
 # wrappers cannot be mixed with native fdopendir() handles.
-PRECOMPILED_HEADER_USERS := $(filter-out xfile/xf%.o $(COMPAT_OBJS) $(REFTABLE_OBJS) $(patsubst %.c,%.o,$(THIRD_PARTY_SOURCES)),$(OBJECTS))
+PRECOMPILED_HEADER_USERS := $(filter-out xfile/%.o $(COMPAT_OBJS) $(REFTABLE_OBJS) $(patsubst %.c,%.o,$(THIRD_PARTY_SOURCES)),$(OBJECTS))
 endif
 
 dep_files := $(foreach f,$(OBJECTS) $(PRECOMPILED_HEADER_GCH),$(dir $f).depend/$(notdir $f).d)
@@ -3349,7 +3384,7 @@ GIT-PREFIX: FORCE
 		echo "$$FLAGS" >GIT-PREFIX; \
 	fi
 
-TRACK_CFLAGS = $(CC):$(subst ','\'',$(ALL_CFLAGS)):$(USE_GETTEXT_SCHEME)
+TRACK_CFLAGS = $(CC):$(subst ','\'',$(ALL_CFLAGS)):$(USE_GETTEXT_SCHEME):$(XFILE_OPENSSL_PREFIX)
 
 GIT-CFLAGS: FORCE
 	@FLAGS='$(TRACK_CFLAGS)'; \
@@ -3411,6 +3446,7 @@ GIT-BUILD-OPTIONS: FORCE
 		-e "s|@NO_PYTHON@|\'$(NO_PYTHON)\'|" \
 		-e "s|@NO_REGEX@|\'$(NO_REGEX)\'|" \
 		-e "s|@NO_UNIX_SOCKETS@|\'$(NO_UNIX_SOCKETS)\'|" \
+		-e "s|@NO_XFILE_ENGINE@|\'$(if $(XFILE_ENGINE_OBJS),,YesPlease)\'|" \
 		-e "s|@PAGER_ENV@|\'$(PAGER_ENV)\'|" \
 		-e "s|@PERL_LOCALEDIR@|\'$(perl_localedir_SQ)\'|" \
 		-e "s|@PERL_PATH@|\'$(PERL_PATH_SQ)\'|" \
@@ -3478,6 +3514,18 @@ perf: all
 .PHONY: test perf
 
 .PRECIOUS: $(TEST_OBJS)
+
+ifdef XFILE_ENGINE_OBJS
+all:: test-xfile-core$X test-xfile-stream$X
+
+test-xfile-core$X: xfile/tests/core.o $(filter xfile/core/core.o xfile/protect/registry.o xfile/identity/%.o xfile/vault/%.o xfile/crypto/%.o,$(XFILE_ENGINE_OBJS)) GIT-LDFLAGS $(GITLIBS)
+	$(QUIET_LINK)$(CC) $(ALL_CFLAGS) -o $@ $(ALL_LDFLAGS) \
+		$(filter %.o,$^) $(XFILE_LIBS) $(LIBS)
+
+test-xfile-stream$X: xfile/tests/stream.o $(filter xfile/vault/%.o xfile/crypto/%.o,$(XFILE_ENGINE_OBJS)) GIT-LDFLAGS $(GITLIBS)
+	$(QUIET_LINK)$(CC) $(ALL_CFLAGS) -o $@ $(ALL_LDFLAGS) \
+		$(filter %.o,$^) $(XFILE_LIBS) $(LIBS)
+endif
 
 t/helper/test-tool$X: $(patsubst %,t/helper/%,$(TEST_BUILTINS_OBJS)) $(UNIT_TEST_DIR)/test-lib.o
 
@@ -3955,7 +4003,7 @@ clean: profile-clean coverage-clean cocciclean
 	$(RM) headless-git.o
 	$(RM) $(LIB_FILE)
 	$(RM) $(ALL_PROGRAMS) $(SCRIPT_LIB) $(BUILT_INS) $(OTHER_PROGRAMS)
-	$(RM) $(TEST_PROGRAMS)
+	$(RM) $(TEST_PROGRAMS) test-xfile-core$X test-xfile-stream$X
 	$(RM) $(FUZZ_PROGRAMS)
 	$(RM) $(SP_OBJ)
 	$(RM) $(HCC)
@@ -4007,7 +4055,8 @@ endif
 
 ### Check documentation
 #
-ALL_COMMANDS = $(ALL_COMMANDS_TO_INSTALL) $(SCRIPT_LIB)
+# The XFile engine is a private helper, with no public command name.
+ALL_COMMANDS = $(filter-out xfile-engine$X,$(ALL_COMMANDS_TO_INSTALL)) $(SCRIPT_LIB)
 ALL_COMMANDS += git
 ALL_COMMANDS += git-citool
 ALL_COMMANDS += git-gui

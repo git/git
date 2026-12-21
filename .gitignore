@@ -195,6 +195,9 @@
 /git-write-tree
 /git-xfile
 /git-xfile--service
+/xfile-engine
+/test-xfile-core
+/test-xfile-stream
 /scalar
 /git-core-*/?*
 /git.res

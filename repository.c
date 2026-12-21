@@ -18,6 +18,7 @@
 #include "trace2.h"
 #include "promisor-remote.h"
 #include "refs.h"
+#include "xfile/protect/protect.h"
 
 /*
  * We do not define `USE_THE_REPOSITORY_VARIABLE` in this file because we do
@@ -385,6 +386,7 @@ void repo_clear(struct repository *repo)
 	struct hashmap_iter iter;
 	struct strmap_entry *e;
 
+	xfile_clear_rules(repo);
 	free(repo->gitdir);
 	free(repo->commondir);
 	free(repo->prefix);
@@ -484,7 +486,14 @@ int repo_hold_locked_index(struct repository *repo,
 			   struct lock_file *lf,
 			   int flags)
 {
+	int fd;
+
 	if (!repo->index_file)
 		BUG("the repo hasn't been setup");
-	return repo_hold_lock_file_for_update(repo, lf, repo->index_file, flags);
+	fd = repo_hold_lock_file_for_update(repo, lf, repo->index_file, flags);
+	/* Registration and release take this lock too. Never carry rules
+	 * read before acquisition into a new index transaction. */
+	if (fd >= 0)
+		xfile_clear_rules(repo);
+	return fd;
 }

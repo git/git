@@ -579,8 +579,9 @@ libgit_sources = [
   'worktree.c',
   'wrapper.c',
   'write-or-die.c',
-  'xfile/protect.c',
-  'xfile/xfunicode.c',
+  'xfile/protect/path.c',
+  'xfile/protect/protect.c',
+  'xfile/protect/xfunicode.c',
   'ws.c',
   'wt-status.c',
   'xdiff-interface.c',
@@ -601,28 +602,42 @@ libgit_sources += custom_target(
 )
 
 if host_machine.system() != 'windows'
-  libgit_sources += [
-    'xfile/xfaudit.c',
-    'xfile/xfcrypto.c',
-    'xfile/xfkeychain.c',
-    'xfile/xfrange.c',
-    'xfile/xfrate.c',
-    'xfile/xfgrant.c',
-    'xfile/xfhub.c',
-    'xfile/xfinvite.c',
-    'xfile/xflink-config.c',
-    'xfile/xflink-transport.c',
-    'xfile/xflink-service.c',
-    'xfile/xfbulletin.c',
-    'xfile/xfrgit.c',
-    'xfile/xfrnet.c',
-    'xfile/xfrpublish.c',
-    'xfile/xflan.c',
-    'xfile/xfnoise.c',
-    'xfile/xfpeer.c',
-    'xfile/xfprofile.c',
-    'xfile/xfrelay.c',
-    'xfile/xfvault.c',
+  xfile_engine_sources = [
+    'xfile/cli/engine.c',
+    'xfile/cli/options.c',
+    'xfile/core/core.c',
+    'xfile/core/discovery.c',
+    'xfile/core/pairing.c',
+    'xfile/core/session.c',
+    'xfile/core/xflink-config.c',
+    'xfile/core/xflink-service.c',
+    'xfile/crypto/xfcrypto.c',
+    'xfile/crypto/xfnoise.c',
+    'xfile/identity/identity.c',
+    'xfile/identity/xfprofile.c',
+    'xfile/protect/registry.c',
+    'xfile/transport/xfbulletin.c',
+    'xfile/transport/xfgrant.c',
+    'xfile/transport/xfhub.c',
+    'xfile/transport/xfinvite.c',
+    'xfile/transport/xflan.c',
+    'xfile/transport/xflink-transport.c',
+    'xfile/transport/xfpeer.c',
+    'xfile/transport/xfrange.c',
+    'xfile/transport/xfrate.c',
+    'xfile/transport/xfrelay.c',
+    'xfile/transport/xfturn.c',
+    'xfile/transport/xfrgit.c',
+    'xfile/transport/xfrnet.c',
+    'xfile/transport/xfrpublish.c',
+    'xfile/vault/apply.c',
+    'xfile/vault/gc.c',
+    'xfile/vault/parts.c',
+    'xfile/vault/recovery.c',
+    'xfile/vault/snapshot.c',
+    'xfile/vault/stream.c',
+    'xfile/vault/xfaudit.c',
+    'xfile/vault/xfvault.c',
   ]
 endif
 
@@ -1618,7 +1633,7 @@ sha1_backend = get_option('sha1_backend')
 sha1_unsafe_backend = get_option('sha1_unsafe_backend')
 sha256_backend = get_option('sha256_backend')
 
-security_framework = dependency('Security', required: host_machine.system() == 'darwin' or 'CommonCrypto' in [https_backend, sha1_backend, sha1_unsafe_backend])
+security_framework = dependency('Security', required: 'CommonCrypto' in [https_backend, sha1_backend, sha1_unsafe_backend])
 core_foundation_framework = dependency('CoreFoundation', required: security_framework.found())
 if https_backend == 'auto' and security_framework.found()
   https_backend = 'CommonCrypto'
@@ -1632,10 +1647,6 @@ openssl = dependency('openssl',
 )
 if https_backend == 'auto' and openssl.found()
   https_backend = 'openssl'
-endif
-
-if host_machine.system() == 'darwin' and https_backend != 'CommonCrypto'
-  libgit_dependencies += [security_framework, core_foundation_framework]
 endif
 
 if https_backend == 'CommonCrypto'
@@ -1921,6 +1932,43 @@ git_builtin = executable('git',
   install_dir: git_exec_path,
 )
 bin_wrappers += git_builtin
+
+if host_machine.system() != 'windows' and get_option('xfile_engine')
+  build_options_config.set('NO_XFILE_ENGINE', '')
+  xfile_dependencies = [libgit_commonmain]
+  if get_option('xfile_openssl')
+    xfile_dependencies += dependency('libcrypto', version: '>=3.0')
+    xfile_engine_sources += ['xfile/crypto/xfopenssl.c']
+  else
+    xfile_engine_sources += ['xfile/crypto/xfportable.c']
+  endif
+  xfile_core_test_sources = ['xfile/tests/core.c']
+  xfile_stream_test_sources = ['xfile/tests/stream.c']
+  foreach source : xfile_engine_sources
+    if source.startswith('xfile/vault/') or source.startswith('xfile/crypto/')
+      xfile_stream_test_sources += [source]
+      xfile_core_test_sources += [source]
+    elif source.startswith('xfile/identity/') or source in ['xfile/core/core.c', 'xfile/protect/registry.c']
+      xfile_core_test_sources += [source]
+    endif
+  endforeach
+  test_dependencies += executable('test-xfile-core',
+    sources: xfile_core_test_sources,
+    dependencies: xfile_dependencies,
+  )
+  test_dependencies += executable('test-xfile-stream',
+    sources: xfile_stream_test_sources,
+    dependencies: xfile_dependencies,
+  )
+  test_dependencies += executable('xfile-engine',
+    sources: xfile_engine_sources,
+    dependencies: xfile_dependencies,
+    install: true,
+    install_dir: git_exec_path,
+  )
+else
+  build_options_config.set('NO_XFILE_ENGINE', '1')
+endif
 
 test_dependencies += executable('git-daemon',
   sources: 'daemon.c',

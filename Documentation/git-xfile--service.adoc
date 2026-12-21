@@ -13,7 +13,6 @@ git xfile--service hub init --origin=<url> --endpoint=tcp:<host>:<port> --bundle
 git xfile--service hub enroll --bundle=<file>
 git xfile--service hub run --listen=tcp:<address>:<port>
 git xfile--service identity show
-git xfile--service keychain import
 git xfile--service audit [--json]
 git xfile--service config check --file <profile>
 git xfile--service config import --file <profile>
@@ -45,6 +44,25 @@ lines containing alias, 64-digit public key and endpoint. Both sides must
 agree on workspace. Endpoints include tcp:HOST:PORT, tcp:[IPV6]:PORT,
 and unix:/absolute/path. A listener is enabled only by explicit command.
 
+For example, create this file outside the checkout with mode 0600,
+substituting a shared random workspace ID, the actual absolute path
+and the verified public ID from `git xfile id` on the other device:
+
+------------
+workspace <32-hex-digit-workspace>
+name alpha
+root /absolute/path/to/project
+listen tcp:127.0.0.1:47370
+peer beta <64-hex-digit-id> tcp:127.0.0.1:47371
+------------
+
+For a loopback test, use a second account and swap the names, public
+IDs, checkout paths and ports on the other side. For two computers
+use reachable interface addresses. Check and import each local profile
+with `git xfile--service config check --file <profile>` and
+`git xfile--service config import --file <profile>`. An imported peer
+still needs an item grant.
+
 SERVING AND RECOVERY
 --------------------
 The relay command takes a TCP listening endpoint. All three participants
@@ -71,22 +89,23 @@ directories exist, set `XFILE_HOME` to the known original directory.
 If access to an existing identity is lost, restore its directory and
 unlock material before retrying.
 
-Linux creates `$HOME/.xfile-device-unlock` with 32 random bytes
-and mode 0600. A fresh macOS installation uses the user Keychain.
-An existing Keychain enrollment is reused. A dev.2 file-backed device
-using the default file path can keep that file on macOS as well.
+XFile creates `$HOME/.xfile-device-unlock` with 32 random bytes and mode
+0600 on first use. The regular file must belong to the current user
+and have only one link. Keep the unlock file outside the worktree,
+device state and vault. Back up the encrypted state and unlock file
+separately. Anyone who has both can use the identity.
 
-To keep a custom dev.2 installation, supply its original `XFILE_HOME`
-and, for file-backed use, its original `XFILE_UNLOCK_FILE`. Both paths
-must be absolute, private and outside the worktree. Keep the unlock
-file separate from the state directory and vault. `XFILE_UNLOCK_BACKEND`
-can explicitly select `file` or, on supported macOS builds, `keychain`.
-Use `keychain import` with the original file to enroll an existing
-file-backed identity in the Keychain. A locked or unavailable enrolled
-Keychain, an invalid file, or missing original unlock material for an
-existing identity requires recovery. Restore access to the original key
-and retry. Keep a protected backup of both the unlock material and the
-encrypted state.
+For a custom installation, keep the original absolute paths specified by
+`XFILE_HOME` and `XFILE_UNLOCK_FILE`. XFile never creates a caller-specified
+unlock file. The legacy `XFILE_UNLOCK_BACKEND=file` setting is redundant.
+Other backend selections are rejected.
+
+Older macOS installations may have stored the unlock material only in
+Keychain. This version neither accesses Keychain nor imports keys into it.
+Before upgrading, verify that you have the matching original 32-byte
+unlock file. If it is unavailable, retain the old installation and state.
+A public device ID or a keychain-id file cannot recover the secret.
+Never substitute a new file for a lost key.
 
 The audit subcommand reads up to 256 encrypted local lifecycle events.
 The JSON output contains the local path, version, sequence, operation and

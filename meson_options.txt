@@ -139,3 +139,8 @@ option('fuzzers', type: 'boolean', value: false,
   description: 'Enable building fuzzers.')
 option('fuzzers_link_args', type: 'array', value: [],
   description: 'Linker arguments used to link fuzzers. Use -fsanitize=fuzzer for fuzzing.')
+
+option('xfile_engine', type: 'boolean', value: true,
+  description: 'Build the optional XFile device process on supported platforms')
+option('xfile_openssl', type: 'boolean', value: false,
+  description: 'Use OpenSSL 3 for XFile ChaCha20-Poly1305')

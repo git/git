@@ -1,7 +1,7 @@
 #define USE_THE_REPOSITORY_VARIABLE
 
 #include "git-compat-util.h"
-#include "xfile/protect.h"
+#include "xfile/protect/protect.h"
 #include "odb.h"
 #include "odb/streaming.h"
 #include "dir.h"

@@ -1,0 +1,26 @@
+xfile.linkBackend::
+	Select `direct` (the default), `git` or `coordinator` in protected
+	configuration. A direct link pairs one device interactively or
+	serves one item to a named, previously paired device.
+	The Git backend uses the origin for encrypted control records under
+	`refs/xfile/v6/`. The coordinator backend requires enrollment.
+	Neither backend stores working file contents on the Git server.
+	Repository-local configuration cannot enable either service.
+
+xfile.allowedDevice::
+	Public device ID (64 hexadecimal digits) authorized to request a
+	direct or Git-origin publication. Repeat for multiple devices. Only protected
+	configuration is honored. Git-origin directory links require at least one ID.
+	A single-file recipient selected by `--to` must be on this list if
+	it is configured. Verify IDs independently before granting access.
+
+xfile.turn::
+	Optional TURN TCP server (`host:port`) for outbound transfers to a
+	paired IPv4 TCP peer. The default is `off`. This requires separate
+	TURN credentials and does not select the XFile relay protocol.
+	Only protected configuration is honored. See linkgit:git-xfile[1].
+
+xfile.stun::
+	Optional STUN server (`host:port`) for Git-origin address discovery.
+	The default is `off`. Enabling it discloses the public network address
+	to the selected observer. Only protected configuration is honored.

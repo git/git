@@ -6,6 +6,7 @@
 #include "branch.h"
 #include "cache-tree.h"
 #include "checkout.h"
+#include "xfile/protect/protect.h"
 #include "commit.h"
 #include "config.h"
 #include "diff.h"
@@ -477,6 +478,15 @@ static int checkout_worktree(const struct checkout_opts *opts,
 	state.force = 1;
 	state.refresh_cache = 1;
 	state.istate = the_repository->index;
+
+	/* Pathspec restores bypass unpack-trees' update preflight. Check
+	 * the entire selection before writing even an unrelated path. */
+	for (pos = 0; pos < state.istate->cache_nr; pos++) {
+		const struct cache_entry *ce = state.istate->cache[pos];
+
+		if ((ce->ce_flags & CE_MATCHED) && xfile_protected(the_repository, ce->name))
+			die(_("refusing to overwrite XFile-protected path: %s"), ce->name);
+	}
 
 	mem_pool_init(&ce_mem_pool, 0);
 	get_parallel_checkout_configs(&pc_workers, &pc_threshold);

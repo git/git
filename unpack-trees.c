@@ -1,7 +1,7 @@
 #define DISABLE_SIGN_COMPARE_WARNINGS
 
 #include "git-compat-util.h"
-#include "xfile/protect.h"
+#include "xfile/protect/protect.h"
 #include "advice.h"
 #include "strvec.h"
 #include "repository.h"

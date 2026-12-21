@@ -8,7 +8,7 @@
 #define DISABLE_SIGN_COMPARE_WARNINGS
 
 #include "builtin.h"
-#include "xfile/protect.h"
+#include "xfile/protect/protect.h"
 #include "config.h"
 #include "environment.h"
 #include "gettext.h"

@@ -3496,6 +3496,7 @@ int remove_dir_recursively(struct strbuf *path, int flag)
 }
 
 static GIT_PATH_FUNC(git_path_info_exclude, "info/exclude")
+static GIT_PATH_FUNC(git_path_xfile_exclude, "xfile-exclude")
 
 void setup_standard_excludes(struct dir_struct *dir)
 {
@@ -3514,6 +3515,11 @@ void setup_standard_excludes(struct dir_struct *dir)
 		if (!access_or_warn(path, R_OK, 0))
 			add_patterns_from_file_1(dir, path,
 						 dir->untracked ? &dir->internal.ss_info_exclude : NULL);
+
+		/* XFile registrations are private to this worktree. */
+		path = git_path_xfile_exclude();
+		if (!access_or_warn(path, R_OK, 0))
+			add_patterns_from_file(dir, path);
 	}
 }
 
