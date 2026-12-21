@@ -45,7 +45,7 @@ UI, Workflows & Features
    passed in place of a file.
 
  * The @{upstream} notation had short-hand @{u} from the beginning,
-   and @{push} learned corresponding @{p} to match.
+   and @{push} learned the corresponding @{p} to match.
 
  * The 'format-patch' command has been updated with options to
    configure notes specifically for range-diff output, allowing them to
@@ -55,14 +55,14 @@ UI, Workflows & Features
    has been deferred to when it is actually used, preventing irrelevant
    warnings during 'git fetch' invocations that do not consult it.
 
- * "git status" now suggests to use 'git merge --continue', not 'git commit',
+ * "git status" now suggests using 'git merge --continue', not 'git commit',
    when done with conflicts during a 'git merge'.
 
  * A new 'uploadpack.lazyFetchTrusted' configuration variable has been
    introduced to allow 'upload-pack' to lazily fetch missing objects from
    configured promisor remotes when serving trusted repositories.
 
- * Unicode character width table has been updated to match
+ * The Unicode character width table has been updated to match
    Unicode 18 announced on 2026-09-16.
 
  * When recreating a merge conflict using 'git checkout -m', the
@@ -123,7 +123,7 @@ UI, Workflows & Features
    introduced, and other commands that could encounter conflicts have
    been updated to link to it.
 
- * The error message given when pathname is too long has been updated
+ * The error message given when a pathname is too long has been updated
    to use the pluralized translation function, Q_().
 
  * The obsolete 'gittutorial-2' documentation and all references to it
@@ -225,7 +225,7 @@ UI, Workflows & Features
    handshake, helping to identify the object format of empty
    repositories.
 
- * A few API around a tree object have been upgraded to use size_t
+ * A few APIs around a tree object have been upgraded to use size_t
    instead of unsigned long to express its size.
 
  * The "files" object database transaction backend has been updated to
@@ -270,7 +270,7 @@ UI, Workflows & Features
    single-argument disambiguation with '--', and making the short-option
    splitting rule imperative.
 
- * When 'git cherry-pick' picks multiple commits onto an unborn branch,
+ * When 'git cherry-pick' picked multiple commits onto an unborn branch,
    it left the saved HEAD OID uninitialized and wrote an empty
    abort-safety file.  Both '.git/sequencer/head' and
    '.git/sequencer/abort-safety' now record the null OID instead.
@@ -331,10 +331,6 @@ Performance, Internal Implementation, Development Support etc.
    creation time during clone, which drops the unused ad-hoc alternate
    writing API, simplifying the object database backend interface.
 
- * Updates to Coccinelle semantic patches to correctly handle the
-   'FREE_AND_NULL()' macro and avoid generating broken transformations
-   for negated pointer checks.
-
  * The 'Makefile' has been taught to precompile 'git-compat-util.h' to
    speed up overall compilation, while excluding sources that do not
    include the compatibility header.
@@ -387,20 +383,20 @@ Performance, Internal Implementation, Development Support etc.
    subcommands, and the 'git refs' command has been updated to use this
    new feature to categorize its subcommands in its help output.
 
- * Fix definition for the "--all" option to use symbolic constant
-   in the options[] array passed to parse_options API.
+ * Fix the definition of the "--all" option to use a symbolic constant
+   in the options[] array passed to the parse_options API.
 
- * The shell quoting of a lazy prereq script was quoted incorrectly and
-   allowed variables dereferenced at the wrong moment, breaking the
-   curl version detection.
+ * A lazy prereq script was quoted incorrectly, allowing variables to
+   be dereferenced at the wrong moment and breaking curl version
+   detection.
 
  * The requirement for a 'SYNOPSIS' section in section 7 manual pages
    has been relaxed by updating the linter script, and dummy
    'SYNOPSIS' sections from existing section 7 documentation have been
-   removed to improve the rendered output
+   removed to improve the rendered output.
 
  * A test script (t0450) has been updated to use the test_path_is_file
-   and test_path_is_missing helper functions, which provides better
+   and test_path_is_missing helper functions, providing better
    diagnostic output on failure.
 
  * The routine that rewrites the packed-refs file has been optimized to
@@ -544,8 +540,8 @@ Performance, Internal Implementation, Development Support etc.
    subsequent incremental midx writes using the '--bitmap' option to fail
    when attempting to load the missing reverse index.
 
- * Use of "test -e" and "! test -e" in t5402 have been updated
-   to use test_path_exists and test_path_missing.
+ * Use of "test -e" and "! test -e" in t5402 has been updated
+   to use test_path_exists and test_path_is_missing.
 
  * The prune_packed_objects() API and its callbacks have been updated to
    take a 'struct repository' pointer instead of relying on the global
@@ -596,11 +592,6 @@ Performance, Internal Implementation, Development Support etc.
    explicitly discourage adding new members to it, pending a wider
    cleanup of repository configuration and settings.
 
- * The code in 'git pack-objects' used to truncate object sizes on
-   platforms where 'long' is 32-bit but 'size_t' is larger (like 64-bit
-   Windows) when handling large objects exceeding 4GiB, which has been
-   corrected by using 'size_t' and 'off_t' appropriately.
-
  * The index loading and refreshing logic in 'git stash create' and 'git
    stash push' has been optimized by eliminating redundant change
    detection checks and preload_index() calls, saving several lstat()
@@ -618,7 +609,7 @@ Performance, Internal Implementation, Development Support etc.
  * The 'SubmittingPatches' document has been updated to discourage the
    anti-pattern of adding a failing test in one commit and fixing it in
    a subsequent one, advising contributors to combine the test and fix
-   into a single commit for easier review
+   into a single commit for easier review.
 
  * The object database alternate iteration code has been updated to avoid
    listing the repository's own refs as alternate refs.  This fixes a
@@ -631,7 +622,7 @@ Performance, Internal Implementation, Development Support etc.
    backends.
 
  * CodingGuidelines has been updated to state that Perl 5.26.0 is
-   required these days, which is the case since late 2024.
+   required these days, which has been the case since late 2024.
 
  * The 'NO_PARSEOPT' macro has been removed from a few commands that have
    migrated to use the parse_options() API, so that they will be included
@@ -693,7 +684,7 @@ Performance, Internal Implementation, Development Support etc.
  * The GitLab CI and testing frameworks have been optimized to reduce
    execution time, bypassing some intermediate artifact extraction and
    redundant processes, and utilizing reftables to speed up tests
-   dealing with large number of references.
+   dealing with a large number of references.
 
  * The test for 'git worktree prune' in 't2401' has been updated to
    avoid using 'sed' string substitution to mutate worktree paths,
@@ -724,7 +715,7 @@ Performance, Internal Implementation, Development Support etc.
    object names.
 
  * The unique_tracking_name() function in checkout.c was the only
-   function that still assumed it works on 'the_repository'; the function
+   function that still assumed it worked on 'the_repository'; the function
    and its dependencies have been updated to take an instance of 'struct
    repository' to work on an arbitrary repository.
 
@@ -767,7 +758,7 @@ Fixes since v2.56
    (merge 32814b69d0 jc/cocci-free-updates later to maint).
 
  * The files backend has been updated to avoid unconditionally locking
-   the 'packed-refs' file when deleting a root ref (which are never
+   the 'packed-refs' file when deleting root refs (which are never
    packed).
    (merge d8e4585822 ak/refs-files-root-ref-lock later to maint).
 
@@ -884,7 +875,7 @@ Fixes since v2.56
    the delta base cache, which could lead to data corruption when a
    newly allocated packfile happened to reuse the same memory address.
    The cache eviction logic has been updated to remove these stale
-   entries upon closing a pack
+   entries upon closing a pack.
    (merge 8d596ea8e7 ps/packfile-stale-delta-base-cache-fix later to maint).
 
  * A boundary check in 'git fsck' against the big file threshold has
@@ -1012,7 +1003,7 @@ Fixes since v2.56
  * Various corner cases in the cruft-less MIDX feature have been fixed
    to ensure reachability closure when writing reachability bitmaps,
    such as properly retaining cruft packs after incremental repacks or
-   when containing kept packs.
+   when kept packs are present.
    (merge 407e999528 tb/repack-cruft-less-midx-corner-cases later to maint).
 
  * Error handling in the object file writing paths has been polished to
@@ -1100,9 +1091,9 @@ Fixes since v2.56
    'git ls-files --format' and the documented behavior.
    (merge 70da19118c nc/ls-tree-format-z later to maint).
 
- * Teach t1501 test script that object names for EMPTY_BLOB and EMPTY_TREE
-   are already available from the test framework and it should not have to
-   define its own.
+ * Teach the t1501 test script that object names for EMPTY_BLOB and
+   EMPTY_TREE are already available from the test framework and it should
+   not have to define its own.
    (merge f8fde77c97 rs/t1501-use-lib-supplied-empty-object-names later to maint).
 
  * When running under '-W', 'git cvsexportcommit' has been updated to chomp
