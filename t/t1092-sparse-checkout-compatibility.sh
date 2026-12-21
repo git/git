@@ -144,7 +144,9 @@ test_expect_success 'setup' '
 test_expect_success 'setup template repositories' '
 	cp -r initial-repo full-checkout.template &&
 	cp -r initial-repo sparse-checkout.template &&
+	git -C sparse-checkout.template reset --hard &&
 	cp -r initial-repo sparse-index.template &&
+	git -C sparse-index.template reset --hard &&
 
 	# initialize sparse-checkout definitions
 	git -C sparse-checkout.template sparse-checkout init --cone &&
