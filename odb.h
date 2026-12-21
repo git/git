@@ -672,6 +672,12 @@ enum odb_generate_pack_flags {
 
 	/* Do not use bitmap indices when computing reachability. */
 	ODB_GENERATE_PACK_DISABLE_BITMAPS = (1 << 5),
+
+	/*
+	 * Do not perform an object walk and instead treat the wants as the
+	 * exact set of objects that shall be packed.
+	 */
+	ODB_GENERATE_PACK_NO_WALK = (1 << 6),
 };
 
 /*

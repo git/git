@@ -775,6 +775,19 @@ int odb_generate_pack(struct object_database *odb,
 {
 	if (!odb->source->generate_pack)
 		return error(_("primary object source does not support generating packfiles"));
+
+	if (opts->flags & ODB_GENERATE_PACK_NO_WALK) {
+		if (opts->flags & (ODB_GENERATE_PACK_THIN | ODB_GENERATE_PACK_SHALLOW))
+			return error(_("cannot generate thin or shallow packs "
+				       "without an object walk"));
+		if (opts->haves.nr || opts->shallows.nr)
+			return error(_("cannot limit the packed objects "
+				       "without an object walk"));
+		if (opts->filter_spec)
+			return error(_("cannot filter objects "
+				       "without an object walk"));
+	}
+
 	return odb_source_generate_pack(odb->source, out, opts);
 }
 
