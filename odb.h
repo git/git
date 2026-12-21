@@ -143,8 +143,8 @@ enum odb_optimize_flags {
 struct odb_optimize_options {
 	enum odb_optimize_strategy strategy;
 	enum odb_optimize_flags flags;
-	const char *prune_expire;
-	const char *expire_to;
+	char *prune_expire;
+	char *expire_to;
 	int depth;
 	int window;
 
@@ -153,6 +153,10 @@ struct odb_optimize_options {
 	int cruft_packs;
 	unsigned long max_cruft_size;
 };
+
+void odb_optimize_options_init(struct odb_optimize_options *opts,
+			       struct repository *repo);
+void odb_optimize_options_release(struct odb_optimize_options *opts);
 
 /*
  * Optimize the object database. Returns 0 on success, a negative error code
