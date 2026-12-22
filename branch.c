@@ -1633,7 +1633,8 @@ static bool worktree_blocks_removal(struct worktree *wt, unsigned int flags,
 	};
 	enum worktree_operation operation;
 
-	if (worktree_lock_reason(wt)) {
+	if (!(flags & DELETE_BRANCH_FORCE_LOCKED_WORKTREES) &&
+	    worktree_lock_reason(wt)) {
 		strbuf_addf(reason, _("worktree '%s' is locked"), wt->path);
 		return true;
 	}

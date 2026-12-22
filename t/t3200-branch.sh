@@ -2923,6 +2923,37 @@ test_expect_success 'worktree remove --force --delete-merged removes a worktree 
 	)
 '
 
+test_expect_success 'worktree remove --delete-merged removes a locked worktree with --force twice' '
+	test_when_finished "rm -rf locked-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch locked &&
+	(
+		cd repo &&
+		git checkout --detach &&
+		git worktree add --lock ../locked-wt locked &&
+		locked_wt=$(git -C ../locked-wt rev-parse --show-toplevel) &&
+		locked=$(git rev-parse --short locked) &&
+
+		git worktree remove --force --delete-merged origin/next >actual 2>&1 &&
+
+		echo "Skipping ${SQ}locked${SQ} (worktree ${SQ}$locked_wt${SQ} is locked)" >expect &&
+		test_cmp expect actual &&
+		test_path_is_dir ../locked-wt &&
+
+		git worktree remove --force --force --delete-merged origin/next >actual 2>&1 &&
+
+		cat >expect <<-EOF &&
+		Removed worktree ${SQ}$locked_wt${SQ}.
+		Deleted branch locked (was $locked).
+		EOF
+		test_cmp expect actual &&
+		test_path_is_missing ../locked-wt &&
+		check_branches <<-\EOF
+		main
+		EOF
+	)
+'
+
 test_expect_success 'worktree remove --delete-merged does not take a worktree' '
 	test_expect_code 129 git -C forked worktree remove --delete-merged origin wt
 '

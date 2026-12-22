@@ -186,6 +186,7 @@ enum delete_branch_flags {
 	DELETE_BRANCH_INTEGRATED = (1 << 5),
 	DELETE_BRANCH_REMOVE_WORKTREES = (1 << 6),
 	DELETE_BRANCH_FORCE_WORKTREES = (1 << 7),
+	DELETE_BRANCH_FORCE_LOCKED_WORKTREES = (1 << 8),
 };
 
 /*
@@ -216,7 +217,8 @@ int delete_branches(int argc, const char **argv, int kinds,
  *
  * With DELETE_BRANCH_REMOVE_WORKTREES, only look at branches that are checked
  * out in a worktree, and remove that worktree together with the branch. A
- * branch is kept if its worktree is locked. It is also kept if its worktree
+ * branch is kept if its worktree is locked, unless
+ * DELETE_BRANCH_FORCE_LOCKED_WORKTREES is set. It is also kept if its worktree
  * is unclean or has submodules, unless DELETE_BRANCH_FORCE_WORKTREES is set.
  *
  * Returns 0 on success, or 1 if any of the branches could not be deleted.

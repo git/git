@@ -1421,6 +1421,8 @@ static int remove_worktree(int ac, const char **av, const char *prefix,
 		flags |= DELETE_BRANCH_QUIET;
 	if (force)
 		flags |= DELETE_BRANCH_FORCE_WORKTREES;
+	if (force > 1)
+		flags |= DELETE_BRANCH_FORCE_LOCKED_WORKTREES;
 	if (dry_run)
 		flags |= DELETE_BRANCH_DRY_RUN;
 
