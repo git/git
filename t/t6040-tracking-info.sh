@@ -809,4 +809,28 @@ test_expect_success 'status.compareBranches after a clean rebase of the push bra
 	test_cmp expect actual
 '
 
+test_expect_success 'push of another branch to the name of the current branch' '
+	(
+		cd test &&
+		git checkout -b feature22 origin/main &&
+		advance work22 &&
+		git push origin feature22 &&
+		git checkout -b other22 origin/main &&
+		advance mine22 &&
+		git checkout feature22 &&
+		test_must_fail git push origin other22:feature22 2>../actual
+	) &&
+	url=$(git -C test config remote.origin.url) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        other22 -> feature22 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because a pushed branch tip is behind its remote
+	hint: counterpart. If you want to integrate the remote changes, use ${SQ}git pull${SQ}
+	hint: before pushing again.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
+	EOF
+	test_cmp expect actual
+'
+
 test_done
