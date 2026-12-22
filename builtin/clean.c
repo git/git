@@ -10,6 +10,7 @@
 #define DISABLE_SIGN_COMPARE_WARNINGS
 
 #include "builtin.h"
+#include "xfile/protect/protect.h"
 #include "abspath.h"
 #include "config.h"
 #include "dir.h"
@@ -919,7 +920,7 @@ static void correct_untracked_entries(struct dir_struct *dir)
 int cmd_clean(int argc,
 	      const char **argv,
 	      const char *prefix,
-	      struct repository *repo UNUSED)
+	      struct repository *repo)
 {
 	int i, res;
 	int dry_run = 0, remove_directories = 0, quiet = 0, ignored = 0;
@@ -1041,14 +1042,29 @@ int cmd_clean(int argc,
 		if (S_ISDIR(st.st_mode) && !remove_directories)
 			continue;
 
+		if (xfile_protected(repo, ent->name))
+			die(_("refusing to clean XFile-protected path: %s"), ent->name);
 		rel = relative_path(ent->name, prefix, &buf);
-		string_list_append(&del_list, rel);
+		string_list_append(&del_list, rel)->util = ent;
 	}
 
-	dir_clear(&dir);
-
-	if (interactive && del_list.nr > 0)
+	if (interactive && del_list.nr > 0) {
 		interactive_main_loop();
+
+		/*
+		 * A different process may have registered a path while we
+		 * waited for input. Check all selected names before removing
+		 * any of them. The displayed names can be prefix-relative.
+		 */
+		xfile_clear_rules(repo);
+		for_each_string_list_item(item, &del_list) {
+			const struct dir_entry *ent = item->util;
+
+			if (xfile_protected(repo, ent->name))
+				die(_("refusing to clean XFile-protected path: %s"), ent->name);
+		}
+	}
+	dir_clear(&dir);
 
 	for_each_string_list_item(item, &del_list) {
 		struct stat st;

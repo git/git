@@ -164,6 +164,9 @@ struct repository {
 	 */
 	struct index_state *index;
 
+	/* Per-worktree protection snapshot, owned by this repository. */
+	struct xfile_rules *xfile_rules;
+
 	/* Repository's remotes and associated structures. */
 	struct remote_state *remote_state;
 

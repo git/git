@@ -146,6 +146,11 @@ test_expect_success 'setup template repositories' '
 	cp -r initial-repo sparse-checkout.template &&
 	cp -r initial-repo sparse-index.template &&
 
+	# The copies can have different stat data from the original index.
+	# Refresh it before sparse-checkout decides which files it can remove.
+	git -C sparse-checkout.template update-index --refresh &&
+	git -C sparse-index.template update-index --refresh &&
+
 	# initialize sparse-checkout definitions
 	git -C sparse-checkout.template sparse-checkout init --cone &&
 	git -C sparse-checkout.template sparse-checkout set deep &&

@@ -633,3 +633,5 @@ include::config/versionsort.adoc[]
 include::config/web.adoc[]
 
 include::config/worktree.adoc[]
+
+include::config/xfile.adoc[]
