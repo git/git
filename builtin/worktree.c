@@ -41,8 +41,8 @@
 	N_("git worktree prune [-n] [-v] [--expire <expire>]")
 #define BUILTIN_WORKTREE_REMOVE_USAGE \
 	N_("git worktree remove [-f] [-n] [-q] [--delete-branch] <worktree>"), \
-	N_("git worktree remove [-n] [-q] (--delete-merged <pattern>)..."), \
-	N_("git worktree remove [-n] [-q] (--delete-integrated <pattern>)...")
+	N_("git worktree remove [-f] [-n] [-q] (--delete-merged <pattern>)..."), \
+	N_("git worktree remove [-f] [-n] [-q] (--delete-integrated <pattern>)...")
 #define BUILTIN_WORKTREE_REPAIR_USAGE \
 	N_("git worktree repair [<path>...]")
 #define BUILTIN_WORKTREE_UNLOCK_USAGE \

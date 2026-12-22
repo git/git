@@ -16,8 +16,8 @@ git worktree lock [--reason <string>] <worktree>
 git worktree move <worktree> <new-path>
 git worktree prune [-n] [-v] [--expire <expire>]
 git worktree remove [-f] [-n] [-q] [--delete-branch] <worktree>
-git worktree remove [-n] [-q] (--delete-merged <pattern>)...
-git worktree remove [-n] [-q] (--delete-integrated <pattern>)...
+git worktree remove [-f] [-n] [-q] (--delete-merged <pattern>)...
+git worktree remove [-f] [-n] [-q] (--delete-integrated <pattern>)...
 git worktree repair [<path>...]
 git worktree unlock <worktree>
 
@@ -225,12 +225,13 @@ To remove a locked worktree, specify `--force` twice.
 	branches that have no upstream configured. This option can be
 	given more than once.
 +
-A worktree with modified or untracked files, a locked worktree and a
-worktree with submodules are kept, and so is their branch. So are the main
-worktree, the worktree the command runs in and a worktree in the middle of
-a `git rebase`, `git am`, `git bisect`, `git cherry-pick` or `git revert`.
-The reason is printed for each of them. Files that are ignored by Git, such
-as build output, are deleted with the worktree.
+A worktree with modified or untracked files, a worktree with submodules
+and a worktree in the middle of a `git am`, `git cherry-pick` or
+`git revert` are kept, and so is their branch, unless `--force` is given.
+A locked worktree is kept. So are the main worktree, the worktree the
+command runs in and a worktree in the middle of a `git rebase` or
+`git bisect`. The reason is printed for each of them. Files that are
+ignored by Git, such as build output, are deleted with the worktree.
 
 `-d`::
 `--detach`::

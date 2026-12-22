@@ -2878,6 +2878,51 @@ test_expect_success 'worktree remove --delete-merged keeps the base of a branch 
 	)
 '
 
+test_expect_success 'worktree remove --force --delete-merged removes an unclean worktree' '
+	test_when_finished "rm -rf unclean-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch unclean &&
+	(
+		cd repo &&
+		git checkout --detach &&
+		git worktree add ../unclean-wt unclean &&
+		echo work >../unclean-wt/untracked &&
+		unclean_wt=$(git -C ../unclean-wt rev-parse --show-toplevel) &&
+		unclean=$(git rev-parse --short unclean) &&
+
+		git worktree remove --force --delete-merged origin/next >actual 2>&1 &&
+
+		cat >expect <<-EOF &&
+		Removed worktree ${SQ}$unclean_wt${SQ}.
+		Deleted branch unclean (was $unclean).
+		EOF
+		test_cmp expect actual &&
+		test_path_is_missing ../unclean-wt &&
+		check_branches <<-\EOF
+		main
+		EOF
+	)
+'
+
+test_expect_success 'worktree remove --force --delete-merged removes a worktree in the middle of a cherry-pick' '
+	test_when_finished "rm -rf picking-wt" &&
+	setup_repo_for_delete_merged &&
+	create_merged_branch picking &&
+	(
+		cd repo &&
+		git checkout --detach &&
+		git worktree add ../picking-wt picking &&
+		test_must_fail git -C ../picking-wt cherry-pick HEAD &&
+
+		git worktree remove --force --delete-merged origin/next &&
+
+		test_path_is_missing ../picking-wt &&
+		check_branches <<-\EOF
+		main
+		EOF
+	)
+'
+
 test_expect_success 'worktree remove --delete-merged does not take a worktree' '
 	test_expect_code 129 git -C forked worktree remove --delete-merged origin wt
 '

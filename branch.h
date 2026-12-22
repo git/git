@@ -216,7 +216,8 @@ int delete_branches(int argc, const char **argv, int kinds,
  *
  * With DELETE_BRANCH_REMOVE_WORKTREES, only look at branches that are checked
  * out in a worktree, and remove that worktree together with the branch. A
- * branch is kept if its worktree is unclean, locked or has submodules.
+ * branch is kept if its worktree is locked. It is also kept if its worktree
+ * is unclean or has submodules, unless DELETE_BRANCH_FORCE_WORKTREES is set.
  *
  * Returns 0 on success, or 1 if any of the branches could not be deleted.
  */
