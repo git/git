@@ -478,4 +478,27 @@ test_expect_success 'POST /git-receive-pack (git push) is not retried on 429 or 
 	test_grep "RPC failed; HTTP 502" err
 '
 
+test_expect_success 'Trace2 logs triggering HTTP status code on retryable responses' '
+	test_when_finished "rm -f trace-code-429.event trace-code-502.event trace-code-post.event" &&
+	test_when_finished "rm -rf clone-trace-502" &&
+	test_config http.maxRetries 0 &&
+	test_must_fail env GIT_TRACE2_EVENT="$(pwd)/trace-code-429.event" \
+		git ls-remote "$HTTPD_URL/http_429/trace-status-429/none/repo.git" 2>err &&
+	test_grep "\"key\":\"http/retry-status-code\",\"value\":\"429\"" trace-code-429.event &&
+	test_config http.maxRetries 2 &&
+	test_config http.retryAfter 0 &&
+	test_config http.retryStatusCodes "429,502" &&
+	GIT_TRACE2_EVENT="$(pwd)/trace-code-502.event" \
+		git ls-remote "$HTTPD_URL/http_429/trace-status-502/none/repo.git" >output 2>err &&
+	test_grep "\"key\":\"http/retry-status-code\",\"value\":\"502\"" trace-code-502.event &&
+	test_config_global protocol.version 2 &&
+	test_config_global http.maxRetries 2 &&
+	test_config_global http.retryAfter 0 &&
+	test_config_global http.retryStatusCodes "429,502" &&
+	GIT_TRACE2_EVENT="$(pwd)/trace-code-post.event" \
+		git clone "$HTTPD_URL/http_429/trace-post-only-status-502/none/repo.git" \
+			clone-trace-502 2>err &&
+	test_grep "\"key\":\"http/retry-status-code\",\"value\":\"502\"" trace-code-post.event
+'
+
 test_done

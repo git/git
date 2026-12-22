@@ -2052,6 +2052,9 @@ static int handle_curl_result(struct slot_results *results)
 	} else if (is_retryable_http_code(results->http_code)) {
 		trace2_data_intmax("http", the_repository, "http/429-retry-after",
 			results->retry_after);
+		trace2_data_intmax("http", the_repository,
+				   "http/retry-status-code",
+				   results->http_code);
 		return HTTP_RATE_LIMITED;
 	} else {
 		if (results->http_connectcode == 407)
