@@ -37,7 +37,7 @@ struct rename_entry {
 	struct hashmap_entry ent;
 	time_t whence;
 	uint32_t cookie;
-	const char *dir;
+	int wd;
 };
 
 struct fsm_listen_data {
@@ -284,7 +284,7 @@ static void add_dir_rename(uint32_t cookie, const char *path,
 
 	/* add the pending rename to match against later */
 	CALLOC_ARRAY(re, 1);
-	re->dir = w->dir;
+	re->wd = w->wd;
 	re->cookie = w->cookie;
 	re->whence = time(NULL);
 	hashmap_entry_init(&re->ent, memhash(&re->cookie, sizeof(uint32_t)));
@@ -311,9 +311,9 @@ static int rename_dir(uint32_t cookie, const char *path,
 	hashmap_entry_init(&rek.ent, memhash(&rek.cookie, sizeof(uint32_t)));
 	re = hashmap_get_entry(&data->renames, &rek, ent, NULL);
 	if (re) {
-		k.dir = re->dir;
-		hashmap_entry_init(&k.ent, strhash(k.dir));
-		w = hashmap_get_entry(&data->revwatches, &k, ent, NULL);
+		k.wd = re->wd;
+		hashmap_entry_init(&k.ent, memhash(&k.wd, sizeof(int)));
+		w = hashmap_get_entry(&data->watches, &k, ent, NULL);
 		if (w) {
 			w->cookie = 0; /* rename handled */
 			remove_watch(w, data);
