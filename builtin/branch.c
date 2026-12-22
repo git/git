@@ -815,7 +815,7 @@ static int branch_pushes_to_upstream(struct branch *branch,
 	else
 		push_refname = xstrdup(branch->refname);
 	if (push_refname)
-		tracking = apply_refspecs(&remote->fetch, push_refname);
+		tracking = remote_tracking_refname(remote, push_refname);
 	if (tracking && !strcmp(tracking, upstream))
 		ret = 1;
 
