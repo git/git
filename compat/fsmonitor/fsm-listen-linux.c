@@ -329,6 +329,9 @@ static void rename_dir(uint32_t cookie, const char *path,
 		/* Directory was moved from outside the watch tree */
 		trace_printf_key(&trace_fsmonitor,
 				 "no matching cookie for rename to '%s'", path);
+		if (add_watch(path, data))
+			trace_printf_key(&trace_fsmonitor,
+					 "failed to add watch for '%s'", path);
 	}
 }
 

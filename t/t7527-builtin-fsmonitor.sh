@@ -1506,4 +1506,17 @@ test_expect_success 'edits below a renamed directory are reported' '
 	check_fsmonitor_status below
 '
 
+test_expect_success 'edits in a directory moved in from outside are seen' '
+	test_when_finished "stop_daemon_delete_repo into && rm -rf outside" &&
+	start_watching into &&
+	mkdir -p outside/pkg/sub &&
+	echo a >outside/pkg/top &&
+	echo a >outside/pkg/sub/file &&
+	mv outside/pkg into/pkg &&
+	git -C into add pkg &&
+	git -C into commit -q -m add &&
+	echo b >>into/pkg/top &&
+	check_fsmonitor_status into
+'
+
 test_done
