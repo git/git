@@ -296,12 +296,15 @@ static void add_dir_rename(uint32_t cookie, const char *path,
  *
  * Once an IN_MOVED_TO event is received, lookup the rename tracking information
  * via the event cookie and use this information to update the watch.
+ *
+ * Returns -1 if the directory cannot be watched under its new path.
  */
-static void rename_dir(uint32_t cookie, const char *path,
-		       struct fsm_listen_data *data)
+static int rename_dir(uint32_t cookie, const char *path,
+		      struct fsm_listen_data *data)
 {
 	struct rename_entry rek, *re;
 	struct watch_entry k, *w;
+	int ret = 0;
 
 	/* lookup a pending rename to match */
 	rek.cookie = cookie;
@@ -314,10 +317,12 @@ static void rename_dir(uint32_t cookie, const char *path,
 		if (w) {
 			w->cookie = 0; /* rename handled */
 			remove_watch(w, data);
-			if (add_watch(path, data))
+			if (add_watch(path, data)) {
 				trace_printf_key(&trace_fsmonitor,
 						 "failed to add watch for renamed dir '%s'",
 						 path);
+				ret = -1;
+			}
 		} else {
 			/* Directory was moved out of watch tree */
 			trace_printf_key(&trace_fsmonitor,
@@ -329,10 +334,13 @@ static void rename_dir(uint32_t cookie, const char *path,
 		/* Directory was moved from outside the watch tree */
 		trace_printf_key(&trace_fsmonitor,
 				 "no matching cookie for rename to '%s'", path);
-		if (add_watch(path, data))
+		if (add_watch(path, data)) {
 			trace_printf_key(&trace_fsmonitor,
 					 "failed to add watch for '%s'", path);
+			ret = -1;
+		}
 	}
+	return ret;
 }
 
 /*
@@ -629,7 +637,10 @@ static int process_event(const char *path,
 
 		/* received IN_MOVE_TO, update watch to reflect new path */
 		if (em_rename_dir_to(event->mask)) {
-			rename_dir(event->cookie, path, state->listen_data);
+			if (rename_dir(event->cookie, path, state->listen_data)) {
+				state->listen_data->shutdown = SHUTDOWN_ERROR;
+				goto done;
+			}
 			if (register_inotify(path, state, *batch)) {
 				state->listen_data->shutdown = SHUTDOWN_ERROR;
 				goto done;

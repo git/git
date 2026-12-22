@@ -1519,4 +1519,47 @@ test_expect_success 'edits in a directory moved in from outside are seen' '
 	check_fsmonitor_status into
 '
 
+# Since Linux 4.11, each user namespace has its own inotify limits.
+test_lazy_prereq USERNS_INOTIFY_LIMIT '
+	unshare -Ur sh -c "echo 0 >/proc/sys/user/max_inotify_watches"
+'
+
+# Restart the daemon in its own user namespace, where any new watch fails.
+forbid_new_watches () {
+	git -C "$1" fsmonitor--daemon stop &&
+	unshare -Ur sh -c '
+		git -C "$1" fsmonitor--daemon start &&
+		echo 0 >/proc/sys/user/max_inotify_watches
+	' sh "$1"
+}
+
+# No subdirectories here: failing to watch one of those stops the daemon, too.
+test_expect_success USERNS_INOTIFY_LIMIT 'renamed directory that cannot be watched' '
+	test_when_finished "stop_daemon_delete_repo nowatch" &&
+	start_watching nowatch old &&
+	forbid_new_watches nowatch &&
+	mv nowatch/old nowatch/new &&
+	git -C nowatch add . &&
+	git -C nowatch commit -q -m rename &&
+	echo b >>nowatch/new/file &&
+	git -C nowatch status --porcelain >actual &&
+	echo " M new/file" >expect &&
+	test_cmp expect actual
+'
+
+test_expect_success USERNS_INOTIFY_LIMIT 'moved-in directory that cannot be watched' '
+	test_when_finished "stop_daemon_delete_repo nowatch && rm -rf outside" &&
+	start_watching nowatch &&
+	mkdir -p outside/pkg &&
+	echo a >outside/pkg/file &&
+	forbid_new_watches nowatch &&
+	mv outside/pkg nowatch/pkg &&
+	git -C nowatch add pkg &&
+	git -C nowatch commit -q -m add &&
+	echo b >>nowatch/pkg/file &&
+	git -C nowatch status --porcelain >actual &&
+	echo " M pkg/file" >expect &&
+	test_cmp expect actual
+'
+
 test_done
