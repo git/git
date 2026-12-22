@@ -1497,4 +1497,13 @@ test_expect_success 'rename a directory again after its old path came back' '
 	check_fsmonitor_status back
 '
 
+test_expect_success 'edits below a renamed directory are reported' '
+	test_when_finished "stop_daemon_delete_repo below" &&
+	start_watching below old old/sub &&
+	git -C below mv old new &&
+	git -C below commit -q -m rename &&
+	echo b >>below/new/sub/file &&
+	check_fsmonitor_status below
+'
+
 test_done
