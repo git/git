@@ -97,6 +97,10 @@ then
 	cat >/dev/null
 fi
 
+case "$test_context" in
+*-sleep-2*) sleep 2 ;;
+esac
+
 # Output HTTP 429 (or configured status) response
 status_line="429 Too Many Requests"
 case "$test_context" in

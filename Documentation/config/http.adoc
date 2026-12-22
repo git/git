@@ -354,8 +354,8 @@ http.retryAfter::
 	`Retry-After` headers are ignored and `http.retryAfter` is always
 	used. Can be overridden by the
 	`GIT_HTTP_RETRY_AFTER` environment variable.
-	See also `http.maxRetries`, `http.maxRetryTime`, and
-	`http.retryStatusCodes`.
+	See also `http.maxRetries`, `http.maxRetryTime`,
+	`http.maxTotalRetryTime`, and `http.retryStatusCodes`.
 
 http.maxRetries::
 	Maximum number of times to retry after receiving a retryable HTTP
@@ -365,8 +365,8 @@ http.maxRetries::
 	read-only smart-HTTP POST requests (`git-upload-pack` and
 	`git-upload-archive`). Set to 0 (the default) to disable retries.
 	Can be overridden by the `GIT_HTTP_MAX_RETRIES` environment variable.
-	See also `http.retryAfter`, `http.maxRetryTime`, and
-	`http.retryStatusCodes`.
+	See also `http.retryAfter`, `http.maxRetryTime`,
+	`http.maxTotalRetryTime`, and `http.retryStatusCodes`.
 
 http.maxRetryTime::
 	Maximum time in seconds to wait for a single retry attempt when
@@ -380,8 +380,21 @@ http.maxRetryTime::
 	capped at this maximum rather than causing an immediate failure.
 	Default is 300 seconds (5 minutes).
 	Can be overridden by the `GIT_HTTP_MAX_RETRY_TIME` environment
-	variable. See also `http.retryAfter`, `http.maxRetries`, and
-	`http.retryStatusCodes`.
+	variable. See also `http.retryAfter`, `http.maxRetries`,
+	`http.maxTotalRetryTime`, and `http.retryStatusCodes`.
+
+http.maxTotalRetryTime::
+	Maximum total time in seconds to spend retrying a single HTTP request,
+	measured from the start of the initial attempt (excluding initial
+	authentication), before giving up on a retryable HTTP status code.
+	Before each retry, Git checks the elapsed time since the first attempt
+	began plus the planned delay; if that sum exceeds this limit, Git fails
+	immediately without retrying. This does not abort an attempt that is
+	already in flight. Set to 0 or a negative value (the default is 0) to
+	disable this limit.
+	Can be overridden by the `GIT_HTTP_MAX_TOTAL_RETRY_TIME` environment
+	variable. See also `http.retryAfter`, `http.maxRetries`,
+	`http.maxRetryTime`, and `http.retryStatusCodes`.
 
 http.retryStatusCodes::
 	Comma- or whitespace-separated list of HTTP status codes (in the
@@ -393,8 +406,8 @@ http.retryStatusCodes::
 	does not restore the default. HTTP 401 and 404 are handled
 	separately (as authentication and "not found" responses), so
 	listing them has no effect.
-	See also `http.maxRetries`, `http.retryAfter`, and
-	`http.maxRetryTime`.
+	See also `http.maxRetries`, `http.retryAfter`,
+	`http.maxRetryTime`, and `http.maxTotalRetryTime`.
 +
 Service providers are expected to return HTTP 429 when rate-limiting or
 overloaded. Configuring additional status codes (for example,

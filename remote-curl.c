@@ -22,6 +22,7 @@
 #include "setup.h"
 #include "protocol.h"
 #include "quote.h"
+#include "trace.h"
 #include "trace2.h"
 #include "transport.h"
 #include "url.h"
@@ -924,6 +925,7 @@ static int post_rpc(struct rpc_state *rpc, int stateless_connect, int flush_rece
 	int needs_100_continue = 0;
 	int can_retry = can_retry_rpc(rpc);
 	size_t attempt = 0;
+	uint64_t retry_start;
 	struct rpc_in_data rpc_in_data;
 
 	/* Try to load the entire request, if we can fit it into the
@@ -945,15 +947,21 @@ static int post_rpc(struct rpc_state *rpc, int stateless_connect, int flush_rece
 		}
 	}
 
+	retry_start = getnanotime();
+
 	if (large_request) {
 		do {
 			err = probe_rpc(rpc, &results);
-			if (err == HTTP_REAUTH)
+			if (err == HTTP_REAUTH) {
 				http_reauth_prepare(0);
+				if (!attempt)
+					retry_start = getnanotime();
+			}
 		} while (err == HTTP_REAUTH ||
 			 (can_retry && err == HTTP_RATE_LIMITED &&
 			  !http_retry_wait(results.http_code,
-					   results.retry_after, ++attempt)));
+					   results.retry_after, ++attempt,
+					   retry_start)));
 		if (err != HTTP_OK) {
 			report_rpc_error(&results);
 			return -1;
@@ -1080,9 +1088,13 @@ retry:
 	if (!large_request && !rpc->any_written &&
 	    (err == HTTP_REAUTH ||
 	     (can_retry && err == HTTP_RATE_LIMITED &&
-	      !http_retry_wait(results.http_code, results.retry_after, ++attempt)))) {
-		if (err == HTTP_REAUTH)
+	      !http_retry_wait(results.http_code, results.retry_after,
+			       ++attempt, retry_start)))) {
+		if (err == HTTP_REAUTH) {
 			http_reauth_prepare(0);
+			if (!attempt)
+				retry_start = getnanotime();
+		}
 		curl_slist_free_all(headers);
 		goto retry;
 	}
