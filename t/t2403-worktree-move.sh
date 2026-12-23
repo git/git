@@ -175,6 +175,12 @@ test_expect_success 'remove worktree with untracked file' '
 	test_must_fail git worktree remove destination
 '
 
+test_expect_success 'remove worktree with untracked file and status.showUntrackedFiles=no' '
+	test_config status.showUntrackedFiles no &&
+	test_must_fail git worktree remove destination &&
+	test_path_is_file destination/untracked
+'
+
 test_expect_success 'force remove worktree with untracked file' '
 	git worktree remove --force destination &&
 	test_path_is_missing destination
