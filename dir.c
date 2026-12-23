@@ -642,6 +642,13 @@ int submodule_path_match(struct index_state *istate,
 int report_path_error(const char *ps_matched,
 		      const struct pathspec *pathspec)
 {
+	return report_path_error_fmt(ps_matched, pathspec,
+				     _("pathspec '%s' did not match any file(s) known to git"));
+}
+
+int report_path_error_fmt(const char *ps_matched,
+			  const struct pathspec *pathspec, const char *fmt)
+{
 	/*
 	 * Make sure all pathspec matched; otherwise it is an error.
 	 */
@@ -672,8 +679,7 @@ int report_path_error(const char *ps_matched,
 		if (found_dup)
 			continue;
 
-		error(_("pathspec '%s' did not match any file(s) known to git"),
-		      pathspec->items[num].original);
+		error(fmt, pathspec->items[num].original);
 		errors++;
 	}
 	return errors;
