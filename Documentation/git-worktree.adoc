@@ -124,8 +124,10 @@ Optionally, specify a reason for the lock with `--reason`.
 
 `move`::
 
-Move a worktree to a new location. Note that the main worktree or linked
-worktrees containing submodules cannot be moved with this command. (The
+Move a worktree to a new location. Submodules in the worktree are
+adjusted to the new location, unless a submodule is itself a linked
+worktree of another repository; in that case the move is refused.
+Note that the main worktree cannot be moved with this command. (The
 `git worktree repair` command, however, can reestablish the connection
 with linked worktrees if you move the main worktree manually.)
 

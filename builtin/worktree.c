@@ -22,7 +22,10 @@
 #include "remote.h"
 #include "run-command.h"
 #include "hook.h"
+#include "setup.h"
 #include "sigchain.h"
+#include "sparse-index.h"
+#include "string-list.h"
 #include "submodule.h"
 #include "utf8.h"
 #include "worktree.h"
@@ -1289,7 +1292,82 @@ static void validate_no_submodules(const struct worktree *wt)
 	free(wt_gitdir);
 
 	if (found_submodules)
-		die(_("working trees containing submodules cannot be moved or removed"));
+		die(_("working trees containing submodules cannot be removed"));
+}
+
+static void collect_submodules_in_index(struct index_state *istate,
+					const char *wt_path, const char *prefix,
+					struct string_list *submodules)
+{
+	/* TODO: audit for interaction with sparse-index. */
+	ensure_full_index(istate);
+	for (unsigned int i = 0; i < istate->cache_nr; i++) {
+		const struct cache_entry *ce = istate->cache[i];
+		struct strbuf common_dir = STRBUF_INIT;
+		struct repository subrepo;
+		char *name, *path, *dotgit, *git_dir, *sub_prefix;
+		const char *gitfile;
+		int err;
+
+		if (!S_ISGITLINK(ce->ce_mode))
+			continue;
+		/* Unmerged entries appear once per stage. */
+		if (i && !strcmp(ce->name, istate->cache[i - 1]->name))
+			continue;
+
+		name = xstrfmt("%s%s", prefix, ce->name);
+		path = xstrfmt("%s/%s", wt_path, name);
+		if (!is_submodule_populated_gently(path, &err)) {
+			free(name);
+			free(path);
+			continue;
+		}
+
+		dotgit = xstrfmt("%s/.git", path);
+		gitfile = read_gitfile(dotgit);
+		git_dir = real_pathdup(gitfile ? gitfile : dotgit, 1);
+		if (get_common_dir_noenv(&common_dir, git_dir))
+			die(_("submodule '%s' is itself a linked worktree, "
+			      "which cannot be moved or removed along with "
+			      "its superproject"), name);
+
+		string_list_append(submodules, name)->util = xstrdup(git_dir);
+
+		if (repo_init(&subrepo, git_dir, path))
+			die(_("could not open the repository of submodule '%s'"),
+			    name);
+		if (repo_read_index(&subrepo) < 0)
+			die(_("index file corrupt in repo %s"), git_dir);
+		sub_prefix = xstrfmt("%s/", name);
+		collect_submodules_in_index(subrepo.index, wt_path, sub_prefix,
+					    submodules);
+		repo_clear(&subrepo);
+
+		strbuf_release(&common_dir);
+		free(sub_prefix);
+		free(git_dir);
+		free(dotgit);
+		free(path);
+		free(name);
+	}
+}
+
+/*
+ * List the populated submodules of a worktree, including nested ones. The
+ * items' strings are paths relative to the worktree, their util pointers are
+ * the absolute paths of the git directories.
+ */
+static void collect_submodules(const struct worktree *wt,
+			       struct string_list *submodules)
+{
+	struct index_state istate = INDEX_STATE_INIT(the_repository);
+	char *wt_gitdir = get_worktree_git_dir(wt);
+
+	if (read_index_from(&istate, worktree_git_path(wt, "index"),
+			    wt_gitdir) > 0)
+		collect_submodules_in_index(&istate, wt->path, "", submodules);
+	discard_index(&istate);
+	free(wt_gitdir);
 }
 
 static int move_worktree(int ac, const char **av, const char *prefix,
@@ -1307,8 +1385,10 @@ static int move_worktree(int ac, const char **av, const char *prefix,
 	struct worktree **worktrees, *wt;
 	struct strbuf dst = STRBUF_INIT;
 	struct strbuf errmsg = STRBUF_INIT;
+	struct string_list submodules = STRING_LIST_INIT_DUP;
+	struct string_list_item *item;
 	const char *reason = NULL;
-	char *path;
+	char *path, *old_path;
 
 	ac = parse_options(ac, av, prefix, options, git_worktree_move_usage,
 			   0);
@@ -1336,8 +1416,6 @@ static int move_worktree(int ac, const char **av, const char *prefix,
 	}
 	check_candidate_path(dst.buf, force, worktrees, "move");
 
-	validate_no_submodules(wt);
-
 	if (force < 2)
 		reason = worktree_lock_reason(wt);
 	if (reason) {
@@ -1351,11 +1429,29 @@ static int move_worktree(int ac, const char **av, const char *prefix,
 		    errmsg.buf);
 	strbuf_release(&errmsg);
 
+	/* Once the worktree has moved, its submodules cannot be resolved. */
+	collect_submodules(wt, &submodules);
+	old_path = real_pathdup(wt->path, 1);
+
 	if (rename(wt->path, dst.buf) == -1)
 		die_errno(_("failed to move '%s' to '%s'"), wt->path, dst.buf);
 
 	update_worktree_location(wt, dst.buf, use_relative_paths);
 
+	for_each_string_list_item(item, &submodules) {
+		/*
+		 * A git directory inside the worktree has moved along with
+		 * it, so the relative paths are still correct.
+		 */
+		if (dir_inside_of(item->util, old_path) >= 0)
+			continue;
+		path = xstrfmt("%s/%s", wt->path, item->string);
+		connect_work_tree_and_git_dir(path, item->util, 0);
+		free(path);
+	}
+
+	string_list_clear(&submodules, 1);
+	free(old_path);
 	strbuf_release(&dst);
 	free_worktrees(worktrees);
 	return 0;

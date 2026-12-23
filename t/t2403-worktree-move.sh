@@ -146,11 +146,120 @@ test_expect_success 'move a repo with uninitialized submodule' '
 	)
 '
 
-test_expect_success 'not move a repo with initialized submodule' '
+# Create "$1/super" whose submodule "sub" has the nested submodules "inner"
+# and "unused", and a linked worktree "$1/wt" where all but "unused" are
+# populated. Requires protocol.file.allow=always.
+create_worktree_with_submodules () {
+	mkdir "$1" &&
 	(
-		cd withsub &&
-		git -c protocol.file.allow=always -C third submodule update &&
-		test_must_fail git worktree move third forth
+		cd "$1" &&
+		test_create_repo inner &&
+		test_commit -C inner inner &&
+		test_create_repo sub &&
+		test_commit -C sub sub &&
+		git -C sub submodule add "$PWD/inner" inner &&
+		git -C sub submodule add "$PWD/inner" unused &&
+		git -C sub commit -m submodules &&
+		test_create_repo super &&
+		test_commit -C super super &&
+		git -C super submodule add "$PWD/sub" sub &&
+		git -C super commit -m submodule &&
+		git -C super worktree add ../wt &&
+		git -C wt submodule update --init &&
+		git -C wt/sub submodule update --init inner
+	)
+}
+
+# Verify that the submodules in worktree "$1" are connected to it.
+test_submodules_connected () {
+	local dir &&
+	for dir in "$1" "$1/sub" "$1/sub/inner"
+	do
+		echo "$(pwd)/$dir" >expect &&
+		git -C "$dir" rev-parse --show-toplevel >actual &&
+		test_cmp expect actual || return 1
+	done &&
+	git -C "$1" status --porcelain >actual &&
+	test_must_be_empty actual &&
+	test_path_is_missing "$1/sub/unused/.git"
+}
+
+test_expect_success 'move a worktree with submodules' '
+	test_config_global protocol.file.allow always &&
+	create_worktree_with_submodules move &&
+	(
+		cd move &&
+		git -C super worktree move ../wt ../sibling &&
+		test_submodules_connected sibling &&
+		mkdir -p a/b &&
+		git -C super worktree move ../sibling ../a/b/deep &&
+		test_submodules_connected a/b/deep &&
+		git -C a/b/deep submodule update --recursive
+	)
+'
+
+test_expect_success 'move a worktree with a modified submodule' '
+	(
+		cd move &&
+		>a/b/deep/sub/untracked &&
+		git -C super worktree move ../a/b/deep ../a/b/dirty &&
+		echo "?? untracked" >expect &&
+		git -C a/b/dirty/sub status --porcelain >actual &&
+		test_cmp expect actual &&
+		rm a/b/dirty/sub/untracked
+	)
+'
+
+test_expect_success 'move a worktree with a submodule using worktree config' '
+	(
+		cd move &&
+		dir=$(git -C a/b/dirty/sub rev-parse --absolute-git-dir) &&
+		worktree=$(git config -f "$dir/config" core.worktree) &&
+		git config -f "$dir/config" extensions.worktreeConfig true &&
+		git config -f "$dir/config.worktree" core.worktree "$worktree" &&
+		git config -f "$dir/config" --unset core.worktree &&
+		git -C super worktree move ../a/b/dirty ../config &&
+		test_submodules_connected config
+	)
+'
+
+test_expect_success 'move a worktree with a deinitialized submodule' '
+	test_config_global protocol.file.allow always &&
+	(
+		cd move &&
+		git -C config submodule deinit -f sub &&
+		git -C super worktree move ../config ../a/deinit &&
+		git -C a/deinit submodule update --init --recursive sub &&
+		git -C a/deinit/sub status
+	)
+'
+
+test_expect_success 'move a worktree with an embedded submodule git directory' '
+	test_config_global protocol.file.allow always &&
+	create_worktree_with_submodules embedded &&
+	(
+		cd embedded &&
+		git -C wt submodule deinit -f sub &&
+		git clone sub wt/sub &&
+		git -C wt/sub submodule update --init inner &&
+		mkdir a &&
+		git -C super worktree move ../wt ../a/wt &&
+		test_path_is_dir a/wt/sub/.git &&
+		test_submodules_connected a/wt
+	)
+'
+
+test_expect_success 'refuse to move a submodule that is a linked worktree' '
+	test_config_global protocol.file.allow always &&
+	create_worktree_with_submodules linked &&
+	(
+		cd linked &&
+		git -C super worktree add ../wt2 &&
+		git -C super/sub worktree add "$PWD/wt2/sub" &&
+		test_must_fail git -C super worktree move ../wt2 ../wt3 2>err &&
+		test_grep "is itself a linked worktree" err &&
+		test_path_is_dir wt2/sub &&
+		test_path_is_missing wt3
 	)
 '
 
