@@ -3,7 +3,7 @@
 accept_rerere="--rerere-autoupdate"
 generate=no
 exec=:
-update= diff= edit= stop_at_cut= skip_cocci= force_cocci= no_cocci=
+update= force_update= diff= edit= stop_at_cut= skip_cocci= force_cocci= no_cocci=
 while case "$#,$1" in 0,*) break;; *,-*) ;; esac
 do
 	case "$1" in
@@ -16,6 +16,10 @@ do
 		generate=yes
 		shift ;;
 	-u)	update=${2?"update what?"}
+		generate=yes
+		shift ;;
+	-y)	update=${2?"force-update what?"}
+		force_update=yes
 		generate=yes
 		shift ;;
 	-x)	exec=${2?exec}; shift ;;
@@ -307,6 +311,7 @@ if test -n "$update" && test $# = 0
 then
 	set x $(sed -n -e '2s/^# //p' <"$update") &&
 	shift
+	# With the above '$1' becomes "master..jch" for Meta/redo-jch.sh
 fi
 
 # Generation (or updating)
@@ -355,10 +360,12 @@ show_pick () {
 generate () {
 	PROGRAM=$1
 	shift
+	bottom=$(git rev-parse "${1%..*}")
+	top=$(git rev-parse "${1#*..}")
 	echo '#!/bin/sh'
-	echo "# $1"
+	echo "# $1 $bottom..$top"
 	echo 'case "$#,$1" in'
-	echo '1,-u|1,-d)'
+	echo '1,-u | 1,-d | 1,-y)'
 	echo "	exec $PROGRAM" '"$1" "$0"'
 	echo 'esac'
 	echo "$PROGRAM" '"$@" <<\EOF'
@@ -389,7 +396,16 @@ generate () {
 	echo EOF
 }
 
-if test -z "$update"
+range_changed () {
+	bottom=$(git rev-parse "${1%..*}")
+	top=$(git rev-parse "${1#*..}")
+	test "$bottom..$top" != "$2"
+}
+
+if test -n "$diff$update" && ! range_changed "$1" "$2"
+then
+	echo "No changes in '$1'"
+elif test -z "$update"
 then
 	generate "$0" "$@"
 elif test -z "$diff"
@@ -402,8 +418,15 @@ then
 	then
 		echo >&2 "No changes."
 	else
-		echo >&2 -n "Update [y/N]? "
-		read yesno
+		case "$force_update" in
+		yes)
+			yesno=Yes
+			;;
+		*)
+			echo >&2 -n "Update [y/N]? "
+			read yesno
+			;;
+		esac
 		case "$yesno" in
 		[Yy]*)
 			sed -e 's/ :rebased?.*//' "$tmp" >"$update" ;;
