@@ -2,6 +2,10 @@ maintenance.auto::
 	This boolean config option controls whether some commands run
 	`git maintenance run --auto` after doing their normal work. Defaults
 	to true.
++
+If unset, the value of `gc.auto` is used as a fallback: setting it to
+zero or a negative value disables automatic maintenance, while any positive
+value leaves it enabled.
 
 maintenance.autoDetach::
 	Many Git commands trigger automatic maintenance after they have
