@@ -4208,7 +4208,7 @@ static void add_cruft_object_entry(const struct object_id *oid, enum object_type
 	} else {
 		if (!want_object_in_pack_mtime(oid, 0, &pack, &offset, mtime))
 			return;
-		if (!pack && type == OBJ_BLOB) {
+		if (!pack && (type == OBJ_BLOB || type == OBJ_COMMIT)) {
 			struct odb_source_files *files =
 				odb_source_files_downcast(the_repository->objects->source);
 			int found = 0;
@@ -4223,7 +4223,8 @@ static void add_cruft_object_entry(const struct object_id *oid, enum object_type
 			 *
 			 * This only applies to missing blobs, not trees,
 			 * because the traversal needs to parse sub-trees but
-			 * not blobs.
+			 * not blobs. It also applies to commits, as they may
+			 * have been parsed from a stale commit-graph.
 			 *
 			 * Note we only perform this check when we couldn't
 			 * already find the object in a pack, so we're really
@@ -4311,6 +4312,7 @@ static void enumerate_cruft_objects(void)
 
 static void enumerate_and_traverse_cruft_objects(struct string_list *fresh_packs)
 {
+	int prev_fetch_if_missing = the_repository->fetch_if_missing;
 	struct packed_git *p;
 	struct rev_info revs;
 	int ret;
@@ -4339,10 +4341,24 @@ static void enumerate_and_traverse_cruft_objects(struct string_list *fresh_packs
 	/*
 	 * Re-mark only the fresh packs as kept so that objects in
 	 * unknown packs do not halt the reachability traversal early.
+	 * A pack given with --keep-pack must not halt it either, but as an
+	 * "open" kept pack its objects are still left out. The kept-pack
+	 * cache was built while the packs were still marked, so drop it
+	 * too.
 	 */
-	repo_for_each_pack(the_repository, p)
+	repo_for_each_pack(the_repository, p) {
 		p->pack_keep_in_core = 0;
+		if (p->pack_keep_in_core_open)
+			ignore_packed_keep_in_core_open = 1;
+	}
 	mark_pack_kept_in_core(fresh_packs, 1);
+	repo_invalidate_kept_pack_caches(the_repository);
+
+	/*
+	 * The walk skips missing objects, so do not fetch the ones that
+	 * are merely promised.
+	 */
+	the_repository->fetch_if_missing = 0;
 
 	if (prepare_revision_walk(&revs))
 		die(_("revision walk setup failed"));
@@ -4351,6 +4367,8 @@ static void enumerate_and_traverse_cruft_objects(struct string_list *fresh_packs
 						_("Traversing cruft objects"), 0);
 	nr_seen = 0;
 	traverse_commit_list(&revs, show_cruft_commit, show_cruft_object, NULL);
+
+	the_repository->fetch_if_missing = prev_fetch_if_missing;
 
 	stop_progress(&progress_state);
 	release_revisions(&revs);
@@ -4388,6 +4406,14 @@ static void read_cruft_objects(void)
 
 		if (item) {
 			item->util = p;
+		} else if (p->pack_keep_in_core) {
+			/*
+			 * Only --keep-pack marks a pack as kept this early.
+			 * Make it an "open" kept pack as well, so that its
+			 * objects are still left out once it is unmarked
+			 * before the traversal; until then this has no effect.
+			 */
+			p->pack_keep_in_core_open = 1;
 		} else {
 			/*
 			 * This pack wasn't mentioned in either the "fresh" or
