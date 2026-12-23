@@ -196,6 +196,7 @@ do
 					':!RelNotes' \
 					':!Documentation/'
 				then
+					echo "* equivalent tree installed, skipping tests"
 					skip_test=1
 					break
 				fi
