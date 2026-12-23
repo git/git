@@ -351,14 +351,137 @@ test_expect_success 'remove a repo with uninitialized submodule' '
 	)
 '
 
-test_expect_success 'not remove a repo with initialized submodule' '
+test_expect_success 'setup for removing worktrees with submodules' '
 	test_config_global protocol.file.allow always &&
-	(
-		cd withsub &&
-		git worktree add to-remove HEAD &&
-		git -C to-remove submodule update &&
-		test_must_fail git worktree remove to-remove
-	)
+	create_worktree_with_submodules remove
+'
+
+# Add a worktree "$1" with populated submodules.
+add_worktree_with_submodules () {
+	git -C remove/super worktree add "../$1" &&
+	git -C "remove/$1" submodule update --init &&
+	git -C "remove/$1/sub" submodule update --init inner
+}
+
+# Check that removing worktree "$1" fails with a message matching "$2", and
+# that it succeeds with --force.
+test_remove_needs_force () {
+	test_must_fail git -C remove/super worktree remove "../$1" 2>err &&
+	test_grep "$2" err &&
+	test_path_is_dir "remove/$1/sub" &&
+	git -C remove/super worktree remove --force "../$1" &&
+	test_path_is_missing "remove/$1" &&
+	test_path_is_missing "remove/super/.git/worktrees/$1"
+}
+
+test_expect_success 'remove a worktree with submodules' '
+	git -C remove/super worktree remove ../wt &&
+	test_path_is_missing remove/wt &&
+	test_path_is_missing remove/super/.git/worktrees/wt
+'
+
+test_expect_success 'remove a worktree with a deinitialized submodule' '
+	test_config_global protocol.file.allow always &&
+	add_worktree_with_submodules deinit &&
+	git -C remove/deinit submodule deinit -f sub &&
+	git -C remove/super worktree remove ../deinit &&
+	test_path_is_missing remove/deinit
+'
+
+test_expect_success 'remove refuses untracked files hidden by submodule config' '
+	test_config_global protocol.file.allow always &&
+	add_worktree_with_submodules untracked &&
+	git -C remove/untracked/sub/inner config status.showUntrackedFiles no &&
+	>remove/untracked/sub/inner/file &&
+	test_remove_needs_force untracked "sub/inner.* contains modified or untracked"
+'
+
+test_expect_success 'remove refuses a submodule with an unpushed branch' '
+	test_config_global protocol.file.allow always &&
+	add_worktree_with_submodules branch &&
+	git -C remove/branch/sub checkout -b topic &&
+	test_commit -C remove/branch/sub topic &&
+	git -C remove/branch/sub tag -d topic &&
+	git -C remove/branch submodule update &&
+	test_remove_needs_force branch "not on any remote-tracking branch"
+'
+
+test_expect_success 'remove refuses a submodule with a recorded unpushed commit' '
+	test_config_global protocol.file.allow always &&
+	add_worktree_with_submodules detached &&
+	test_commit -C remove/detached/sub --no-tag detached &&
+	git -C remove/detached commit -am "update sub" &&
+	test_remove_needs_force detached "not on any remote-tracking branch"
+'
+
+test_expect_success 'remove accepts a pushed submodule commit' '
+	test_config_global protocol.file.allow always &&
+	add_worktree_with_submodules pushed &&
+	test_commit -C remove/pushed/sub --no-tag pushed &&
+	git -C remove/pushed commit -am "update sub" &&
+	git -C remove/pushed/sub push origin HEAD:refs/heads/pushed &&
+	git -C remove/super worktree remove ../pushed &&
+	test_path_is_missing remove/pushed
+'
+
+test_expect_success 'remove refuses a nested submodule with a stash' '
+	test_config_global protocol.file.allow always &&
+	add_worktree_with_submodules stash &&
+	echo change >remove/stash/sub/inner/inner.t &&
+	git -C remove/stash/sub/inner stash &&
+	test_remove_needs_force stash "modules/inner.*not on any remote-tracking branch"
+'
+
+test_expect_success 'remove refuses a deinitialized submodule with local commits' '
+	test_config_global protocol.file.allow always &&
+	add_worktree_with_submodules deinit-local &&
+	test_commit -C remove/deinit-local/sub --no-tag local &&
+	git -C remove/deinit-local submodule deinit -f sub &&
+	test_remove_needs_force deinit-local "not on any remote-tracking branch"
+'
+
+test_expect_success 'remove refuses a submodule in the middle of an operation' '
+	test_config_global protocol.file.allow always &&
+	add_worktree_with_submodules bisect &&
+	git -C remove/bisect/sub bisect start &&
+	test_remove_needs_force bisect "in the middle of a bisect"
+'
+
+test_expect_success 'remove refuses a submodule whose repository has a worktree' '
+	test_config_global protocol.file.allow always &&
+	add_worktree_with_submodules shared &&
+	git -C remove/shared/sub worktree add --detach "$PWD/remove/user" &&
+	test_remove_needs_force shared "is used by the worktree"
+'
+
+test_expect_success 'remove refuses a submodule that is a linked worktree' '
+	test_config_global protocol.file.allow always &&
+	git -C remove/super worktree add ../linked &&
+	git -C remove/super/sub worktree add --detach "$PWD/remove/linked/sub" &&
+	test_remove_needs_force linked "is itself a linked worktree"
+'
+
+test_expect_success 'remove checks embedded submodule git directories' '
+	test_config_global protocol.file.allow always &&
+	git -C remove/super worktree add ../embedded &&
+	git clone remove/sub remove/embedded/sub &&
+	git -C remove/embedded/sub checkout --detach \
+		"$(git -C remove/embedded rev-parse :sub)" &&
+	git -C remove/embedded/sub branch local \
+		$(git -C remove/embedded/sub commit-tree -m local HEAD^{tree}) &&
+	test_must_fail git -C remove/super worktree remove ../embedded 2>err &&
+	test_grep "sub/.git.*not on any remote-tracking branch" err &&
+	git -C remove/embedded/sub branch -D local &&
+	git -C remove/super worktree remove ../embedded &&
+	test_path_is_missing remove/embedded
+'
+
+test_expect_success 'remove refuses a damaged submodule git directory' '
+	test_config_global protocol.file.allow always &&
+	add_worktree_with_submodules damaged &&
+	git -C remove/damaged submodule deinit -f sub &&
+	rm remove/super/.git/worktrees/damaged/modules/sub/HEAD &&
+	test_remove_needs_force damaged "does not belong to a valid submodule"
 '
 
 test_expect_success 'move worktree with absolute path to relative path' '

@@ -1253,48 +1253,6 @@ static int unlock_worktree(int ac, const char **av, const char *prefix,
 	return ret;
 }
 
-static void validate_no_submodules(const struct worktree *wt)
-{
-	struct index_state istate = INDEX_STATE_INIT(the_repository);
-	struct strbuf path = STRBUF_INIT;
-	int i, found_submodules = 0;
-	char *wt_gitdir;
-
-	wt_gitdir = get_worktree_git_dir(wt);
-
-	if (is_directory(worktree_git_path(wt, "modules"))) {
-		/*
-		 * There could be false positives, e.g. the "modules"
-		 * directory exists but is empty. But it's a rare case and
-		 * this simpler check is probably good enough for now.
-		 */
-		found_submodules = 1;
-	} else if (read_index_from(&istate, worktree_git_path(wt, "index"),
-				   wt_gitdir) > 0) {
-		for (i = 0; i < istate.cache_nr; i++) {
-			struct cache_entry *ce = istate.cache[i];
-			int err;
-
-			if (!S_ISGITLINK(ce->ce_mode))
-				continue;
-
-			strbuf_reset(&path);
-			strbuf_addf(&path, "%s/%s", wt->path, ce->name);
-			if (!is_submodule_populated_gently(path.buf, &err))
-				continue;
-
-			found_submodules = 1;
-			break;
-		}
-	}
-	discard_index(&istate);
-	strbuf_release(&path);
-	free(wt_gitdir);
-
-	if (found_submodules)
-		die(_("working trees containing submodules cannot be removed"));
-}
-
 static void collect_submodules_in_index(struct index_state *istate,
 					const char *wt_path, const char *prefix,
 					struct string_list *submodules)
@@ -1462,44 +1420,46 @@ static int move_worktree(int ac, const char **av, const char *prefix,
  * delete a whole worktree. Untracked files and changes in submodules
  * are asked for explicitly, so that status.showUntrackedFiles and the
  * submodule ignore settings cannot hide them.
+ *
+ * The caller must set up the environment in "cp".
  */
-static void check_clean_worktree(struct worktree *wt,
-				 const char *original_path)
+static void check_clean_status(struct child_process *cp, const char *path,
+			       const char *display_path)
 {
-	struct child_process cp;
 	char buf[1];
 	int ret;
 
-	/*
-	 * Until we sort this out, all submodules are "dirty" and
-	 * will abort this function.
-	 */
-	validate_no_submodules(wt);
+	strvec_pushl(&cp->args, "status",
+		     "--porcelain", "--ignore-submodules=none",
+		     "--untracked-files=normal", NULL);
+	cp->git_cmd = 1;
+	cp->dir = path;
+	cp->out = -1;
+	ret = start_command(cp);
+	if (ret)
+		die_errno(_("failed to run 'git status' on '%s'"),
+			  display_path);
+	ret = xread(cp->out, buf, sizeof(buf));
+	if (ret)
+		die(_("'%s' contains modified or untracked files, use --force to delete it"),
+		    display_path);
+	close(cp->out);
+	ret = finish_command(cp);
+	if (ret)
+		die_errno(_("failed to run 'git status' on '%s', code %d"),
+			  display_path, ret);
+}
 
-	child_process_init(&cp);
+static void check_clean_worktree(struct worktree *wt,
+				 const char *original_path)
+{
+	struct child_process cp = CHILD_PROCESS_INIT;
+
 	strvec_pushf(&cp.env, "%s=%s/.git",
 		     GIT_DIR_ENVIRONMENT, wt->path);
 	strvec_pushf(&cp.env, "%s=%s",
 		     GIT_WORK_TREE_ENVIRONMENT, wt->path);
-	strvec_pushl(&cp.args, "status",
-		     "--porcelain", "--ignore-submodules=none",
-		     "--untracked-files=normal", NULL);
-	cp.git_cmd = 1;
-	cp.dir = wt->path;
-	cp.out = -1;
-	ret = start_command(&cp);
-	if (ret)
-		die_errno(_("failed to run 'git status' on '%s'"),
-			  original_path);
-	ret = xread(cp.out, buf, sizeof(buf));
-	if (ret)
-		die(_("'%s' contains modified or untracked files, use --force to delete it"),
-		    original_path);
-	close(cp.out);
-	ret = finish_command(&cp);
-	if (ret)
-		die_errno(_("failed to run 'git status' on '%s', code %d"),
-			  original_path, ret);
+	check_clean_status(&cp, wt->path, original_path);
 }
 
 /*
@@ -1532,6 +1492,148 @@ static void check_no_operation_in_progress(struct worktree *wt,
 	if (is_directory(worktree_git_path(wt, "sequencer")))
 		die(_("'%s' is in the middle of a cherry-pick or revert, use --force to delete it"),
 		    original_path);
+}
+
+/*
+ * Find the submodule git directories in "path", which is either such a
+ * directory or a "modules" directory (or a subdirectory of one, as submodule
+ * names may contain slashes). Submodules may be nested.
+ */
+static void collect_submodule_git_dirs(struct strbuf *path,
+				       struct string_list *git_dirs)
+{
+	size_t baselen = path->len;
+	struct dirent *d;
+	DIR *dir;
+
+	if (is_git_directory(path->buf)) {
+		string_list_insert(git_dirs, path->buf);
+		strbuf_addstr(path, "/modules");
+		if (is_directory(path->buf))
+			collect_submodule_git_dirs(path, git_dirs);
+		strbuf_setlen(path, baselen);
+		return;
+	}
+
+	dir = opendir(path->buf);
+	if (!dir)
+		die_errno(_("could not open directory '%s'"), path->buf);
+	while ((d = readdir_skip_dot_and_dotdot(dir))) {
+		strbuf_addf(path, "/%s", d->d_name);
+		/* This might be what is left of a damaged repository. */
+		if (!is_directory(path->buf))
+			die(_("'%s' does not belong to a valid submodule git directory, use --force to delete it"),
+			    path->buf);
+		collect_submodule_git_dirs(path, git_dirs);
+		strbuf_setlen(path, baselen);
+	}
+	closedir(dir);
+}
+
+/*
+ * Commits (including stashes) that are not reachable from a remote-tracking
+ * branch might exist nowhere else.
+ */
+static void check_no_local_commits(const char *git_dir)
+{
+	struct child_process cp = CHILD_PROCESS_INIT;
+	struct strbuf out = STRBUF_INIT;
+
+	/*
+	 * "--all" includes HEAD. Override core.worktree, which may be stale
+	 * if the submodule is not populated.
+	 */
+	prepare_other_repo_env(&cp.env, ".");
+	strvec_pushf(&cp.env, "%s=.", GIT_WORK_TREE_ENVIRONMENT);
+	strvec_pushl(&cp.args, "rev-list", "--max-count=1", "--all",
+		     "--not", "--remotes", "--glob=refs/prefetch/*", NULL);
+	cp.git_cmd = 1;
+	cp.dir = git_dir;
+	if (capture_command(&cp, &out, 0))
+		die(_("could not check '%s' for local commits, use --force to delete it"),
+		    git_dir);
+	strbuf_trim(&out);
+	if (out.len)
+		die(_("submodule git directory '%s' contains commits that are not on any remote-tracking branch, such as %s; use --force to delete it"),
+		    git_dir, out.buf);
+	strbuf_release(&out);
+}
+
+static void check_submodule_git_dir(const char *git_dir)
+{
+	struct repository subrepo;
+	struct worktree **worktrees;
+
+	if (repo_init(&subrepo, git_dir, NULL))
+		die(_("could not open submodule git directory '%s', use --force to delete it"),
+		    git_dir);
+
+	worktrees = get_worktrees(&subrepo);
+	check_no_operation_in_progress(worktrees[0], git_dir);
+	for (struct worktree **wt = worktrees + 1; *wt; wt++)
+		if (file_exists((*wt)->path) || worktree_lock_reason(*wt))
+			die(_("submodule git directory '%s' is used by the worktree '%s', use --force to delete it"),
+			    git_dir, (*wt)->path);
+	free_worktrees(worktrees);
+	repo_clear(&subrepo);
+
+	check_no_local_commits(git_dir);
+}
+
+/*
+ * The git directories of a worktree's submodules are deleted along with the
+ * worktree, no matter whether the submodules are currently populated. Unlike
+ * the worktree's own commits, those of the submodules are then gone.
+ */
+static void check_submodules(const struct worktree *wt,
+			     const char *original_path)
+{
+	struct string_list submodules = STRING_LIST_INIT_DUP;
+	struct string_list git_dirs = STRING_LIST_INIT_DUP;
+	struct string_list_item *item;
+	struct strbuf path = STRBUF_INIT;
+	char *wt_gitdir = get_worktree_git_dir(wt);
+	char *real_gitdir = real_pathdup(wt_gitdir, 1);
+	char *real_path = real_pathdup(wt->path, 1);
+
+	strbuf_addf(&path, "%s/modules", real_gitdir);
+	if (is_directory(path.buf))
+		collect_submodule_git_dirs(&path, &git_dirs);
+
+	collect_submodules(wt, &submodules);
+	for_each_string_list_item(item, &submodules) {
+		struct child_process cp = CHILD_PROCESS_INIT;
+		const char *git_dir = item->util;
+		char *sub_path = xstrfmt("%s/%s", wt->path, item->string);
+		char *display_path = xstrfmt("%s/%s", original_path,
+					     item->string);
+
+		/*
+		 * The status of the superproject covers submodules, but
+		 * is subject to their own configuration.
+		 */
+		prepare_submodule_repo_env(&cp.env);
+		check_clean_status(&cp, sub_path, display_path);
+
+		if (dir_inside_of(git_dir, real_path) >= 0 ||
+		    dir_inside_of(git_dir, real_gitdir) >= 0) {
+			strbuf_reset(&path);
+			strbuf_addstr(&path, git_dir);
+			collect_submodule_git_dirs(&path, &git_dirs);
+		}
+		free(display_path);
+		free(sub_path);
+	}
+
+	for_each_string_list_item(item, &git_dirs)
+		check_submodule_git_dir(item->string);
+
+	string_list_clear(&submodules, 1);
+	string_list_clear(&git_dirs, 0);
+	strbuf_release(&path);
+	free(real_gitdir);
+	free(real_path);
+	free(wt_gitdir);
 }
 
 static int delete_git_work_tree(struct worktree *wt)
@@ -1590,6 +1692,7 @@ static int remove_worktree(int ac, const char **av, const char *prefix,
 		if (!force) {
 			check_no_operation_in_progress(wt, av[0]);
 			check_clean_worktree(wt, av[0]);
+			check_submodules(wt, av[0]);
 		}
 
 		ret |= delete_git_work_tree(wt);
