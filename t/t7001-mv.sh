@@ -569,6 +569,27 @@ test_expect_success 'mv issues a warning when section is not found in .gitmodule
 	git diff-files --quiet
 '
 
+test_expect_success 'git mv moves a submodule with extensions.worktreeConfig' '
+	test_when_finished "rm -rf wtconfig" &&
+	git init wtconfig &&
+	(
+		cd wtconfig &&
+		git init upstream &&
+		test_commit -C upstream one &&
+		git -c protocol.file.allow=always submodule add ./upstream sub &&
+		git -C sub config extensions.worktreeConfig true &&
+		git -C sub config --worktree core.worktree ../../../sub &&
+		git -C sub config --local --unset core.worktree &&
+		mkdir deep &&
+		git mv sub deep/sub &&
+		git -C deep/sub status &&
+		echo ../../../deep/sub >expect &&
+		git config -f .git/modules/sub/config.worktree core.worktree >actual &&
+		test_cmp expect actual &&
+		test_must_fail git config -f .git/modules/sub/config core.worktree
+	)
+'
+
 test_expect_success 'mv --dry-run does not touch the submodule or .gitmodules' '
 	rm -rf mod &&
 	git reset --hard &&
