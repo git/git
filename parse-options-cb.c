@@ -47,6 +47,20 @@ int parse_opt_expiry_date_cb(const struct option *opt, const char *arg,
 	return 0;
 }
 
+int parse_opt_jobs_cb(const struct option *opt, const char *arg, int unset)
+{
+	int jobs;
+
+	if (unset)
+		jobs = 1;
+	else if (strtol_i(arg, 10, &jobs))
+		return error(_("invalid value for '%s': '%s'"), "--jobs", arg);
+	else if (jobs < 0)
+		return error(_("'%s' cannot be negative"), "--jobs");
+	*(int *)opt->value = jobs;
+	return 0;
+}
+
 int parse_opt_color_flag_cb(const struct option *opt, const char *arg,
 			    int unset)
 {
