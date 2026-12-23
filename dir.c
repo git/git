@@ -4194,6 +4194,7 @@ void connect_work_tree_and_git_dir(const char *work_tree_,
 	struct strbuf gitfile_sb = STRBUF_INIT;
 	struct strbuf cfg_sb = STRBUF_INIT;
 	struct strbuf rel_path = STRBUF_INIT;
+	struct repository_format format = REPOSITORY_FORMAT_INIT;
 	char *git_dir, *work_tree;
 
 	/* Prepare .git file */
@@ -4212,7 +4213,16 @@ void connect_work_tree_and_git_dir(const char *work_tree_,
 	/* Write .git file */
 	write_file(gitfile_sb.buf, "gitdir: %s",
 		   relative_path(git_dir, work_tree, &rel_path));
-	/* Update core.worktree setting */
+	/*
+	 * Update core.worktree setting. With extensions.worktreeConfig it
+	 * belongs in config.worktree: a value there overrides the shared
+	 * config, and one in the shared config would leak into the linked
+	 * worktrees of this repository.
+	 */
+	read_repository_format(&format, cfg_sb.buf);
+	if (format.worktree_config)
+		strbuf_addstr(&cfg_sb, ".worktree");
+	clear_repository_format(&format);
 	repo_config_set_in_file(the_repository, cfg_sb.buf, "core.worktree",
 				relative_path(work_tree, git_dir, &rel_path));
 
