@@ -204,6 +204,65 @@ do
 	'
 done
 
+test_expect_success 'reject "+++ /dev/null" without "deleted file mode"' '
+	echo 1 >f &&
+	test_when_finished "rm -f f" &&
+	cat >dev_null_new.diff <<-\EOF &&
+	diff --git a/f b/f
+	--- a/f
+	+++ /dev/null
+	@@ -1 +0,0 @@
+	-1
+	EOF
+	test_must_fail git apply --check dev_null_new.diff 2>err &&
+	test_grep "unexpected /dev/null at dev_null_new.diff:3" err &&
+	echo 1 >expect &&
+	test_cmp expect f &&
+	test_path_is_missing dev/null
+'
+
+test_expect_success 'reject "--- /dev/null" without "new file mode"' '
+	cat >dev_null_old.diff <<-\EOF &&
+	diff --git a/f b/f
+	--- /dev/null
+	+++ b/f
+	@@ -0,0 +1 @@
+	+1
+	EOF
+	test_must_fail git apply --check dev_null_old.diff 2>err &&
+	test_grep "unexpected /dev/null at dev_null_old.diff:2" err &&
+	test_path_is_missing f
+'
+
+test_expect_success 'reject "--- /dev/null" before "deleted file mode"' '
+	echo 1 >f &&
+	test_when_finished "rm -f f" &&
+	cat >dev_null_before_delete.diff <<-\EOF &&
+	diff --git a/f b/f
+	--- /dev/null
+	deleted file mode 100644
+	@@ -1 +0,0 @@
+	-1
+	EOF
+	test_must_fail git apply --check dev_null_before_delete.diff 2>err &&
+	test_grep "unexpected /dev/null at dev_null_before_delete.diff:2" err &&
+	echo 1 >expect &&
+	test_cmp expect f
+'
+
+test_expect_success 'reject "+++ /dev/null" before "new file mode"' '
+	cat >new_dev_null_before_new.diff <<-\EOF &&
+	diff --git a/f b/f
+	+++ /dev/null
+	new file mode 100644
+	@@ -0,0 +1 @@
+	+1
+	EOF
+	test_must_fail git apply --check new_dev_null_before_new.diff 2>err &&
+	test_grep "unexpected /dev/null at new_dev_null_before_new.diff:2" err &&
+	test_path_is_missing f
+'
+
 test_expect_success 'reject "+++ /dev/null" before "deleted file mode"' '
 	cat >new_before_delete.diff <<-\EOF &&
 	diff --git a/f b/f

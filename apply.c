@@ -46,6 +46,8 @@ struct gitdiff_data {
 	const char *patch_input_file;
 	int linenr;
 	int p_value;
+	int old_dev_null_linenr;
+	int new_dev_null_linenr;
 };
 
 static void git_apply_config(struct repository *repo)
@@ -946,6 +948,20 @@ static int gitdiff_verify_name(struct gitdiff_data *state,
 			       int side)
 {
 	if (!*name && !isnull) {
+		if (is_dev_null(line)) {
+			/*
+			 * The ---/+++ line names /dev/null but the header has
+			 * not (yet) said this is a creation or a deletion.
+			 * Remember where it appeared; a later "new file mode" or
+			 * "deleted file mode" line is reported as out of order,
+			 * and without one the /dev/null is unexpected.
+			 */
+			if (side == DIFF_OLD_NAME)
+				state->old_dev_null_linenr = state->linenr;
+			else
+				state->new_dev_null_linenr = state->linenr;
+			return 0;
+		}
 		*name = find_name(state->root, line, NULL, state->p_value, TERM_TAB);
 		return 0;
 	}
@@ -1388,6 +1404,8 @@ int parse_git_diff_header(struct strbuf *root,
 	parse_hdr_state.patch_input_file = patch_input_file;
 	parse_hdr_state.linenr = *linenr;
 	parse_hdr_state.p_value = p_value;
+	parse_hdr_state.old_dev_null_linenr = 0;
+	parse_hdr_state.new_dev_null_linenr = 0;
 
 	for (offset = len ; size > 0 ; offset += len, size -= len, line += len, (*linenr)++) {
 		static const struct opentry {
@@ -1436,6 +1454,38 @@ int parse_git_diff_header(struct strbuf *root,
 	}
 
 done:
+	if (parse_hdr_state.old_dev_null_linenr) {
+		if (patch->is_new > 0) {
+			if (patch_input_file)
+				error(_("git diff header has \"---\" before \"new file mode\" at %s:%d"),
+				      patch_input_file, patch->extension_linenr);
+			else
+				error(_("git diff header has \"---\" before \"new file mode\" (line %d)"),
+				      patch->extension_linenr);
+		} else if (patch_input_file)
+			error(_("git apply: bad git-diff - unexpected /dev/null at %s:%d"),
+			      patch_input_file, parse_hdr_state.old_dev_null_linenr);
+		else
+			error(_("git apply: bad git-diff - unexpected /dev/null on line %d"),
+			      parse_hdr_state.old_dev_null_linenr);
+		return -128;
+	}
+	if (parse_hdr_state.new_dev_null_linenr) {
+		if (patch->is_delete > 0) {
+			if (patch_input_file)
+				error(_("git diff header has \"+++\" before \"deleted file mode\" at %s:%d"),
+				      patch_input_file, patch->extension_linenr);
+			else
+				error(_("git diff header has \"+++\" before \"deleted file mode\" (line %d)"),
+				      patch->extension_linenr);
+		} else if (patch_input_file)
+			error(_("git apply: bad git-diff - unexpected /dev/null at %s:%d"),
+			      patch_input_file, parse_hdr_state.new_dev_null_linenr);
+		else
+			error(_("git apply: bad git-diff - unexpected /dev/null on line %d"),
+			      parse_hdr_state.new_dev_null_linenr);
+		return -128;
+	}
 	if (!patch->old_name && !patch->new_name) {
 		if (!patch->def_name) {
 			if (patch_input_file)
