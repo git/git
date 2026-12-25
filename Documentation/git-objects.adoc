@@ -1,0 +1,197 @@
+git-objects(1)
+==============
+
+NAME
+----
+git-objects - Low-level access to objects
+
+SYNOPSIS
+--------
+[synopsis]
+git objects optimize [--strategy=<strategy>] [--[no-]progress] [--auto]
+git objects pack [--progress[=<verbosity>]] [--include-tag] [--shallow]
+		 [--shallow-boundary=<object-id>] [--thin] [--delta-base-offset]
+		 [--filter=<filter-spec>] [--[no-]walk] < <rev-list>
+git objects unpack [--verify] [-n | --dry-run] [--max-input-size=<size>]
+git objects verify [--strict] [--[no-]progress]
+
+DESCRIPTION
+-----------
+
+This command provides low-level access to objects.
+
+COMMANDS
+--------
+
+`optimize`::
+	Optimize the object database to improve repository performance and
+	reduce disk usage. How exactly objects are optimized depends on the
+	object database backend and on the chosen strategy.
+
+`pack`::
+	Generate a packfile from the object database and write it to the
+	standard output stream. The boundary of the object graph that shall be
+	packed is read from the standard input stream, terminated by
+	end-of-file. Each line must be one of the following:
++
+--
+`<rev>`;;
+	A revision that denotes a tip of the object graph. Objects reachable
+	from any of the tips will be part of the generated packfile.
+`^<rev>`;;
+	A revision that denotes an edge of the object graph. Objects reachable
+	from any of these revisions are expected to already be available to
+	whoever consumes the pack and will thus not be packed.
+--
++
+With `--no-walk`, each line instead names a single object that shall be packed.
+It is not valid to specify any edges in this case.
+
+`unpack`::
+	Read a packfile from the standard input and write all of its objects
+	into the object database. The packfile may be thin, in which case the
+	objects it omits must already exist in the object database.
++
+The objects only become available once the whole packfile has been processed
+successfully. If the command fails, none of the objects will have been
+written.
++
+It is up to the backend to decide how the unpacked objects are stored.
+
+`verify`::
+	Verify the consistency of the object database and of the objects it
+	contains. This checks that all objects can be read, that their contents
+	match their object names and that they are well-formed. Furthermore,
+	this checks that any auxiliary data structures that the object database
+	backend uses to store objects are intact.
++
+Objects are subject to the same checks as with linkgit:git-fsck[1], and the
+severity of the individual checks can be configured in the same way via
+`fsck.<msg-id>` and `fsck.skipList`.
++
+This command only verifies objects on their own. In contrast to
+linkgit:git-fsck[1], it does not verify connectivity, that is whether all
+objects that are referenced by other objects or by references exist.
+
+OPTIONS
+-------
+
+The following options are understood by the `optimize` subcommand:
+
+`--strategy=(gc|geometric)`::
+	The strategy used to optimize objects. How the strategy is interpreted
+	depends on the object database backend and may change in the future.
+	Defaults to `geometric`.
++
+--
+`gc`;;
+	Perform the optimization as git-gc(1) would. This strategy typically
+	leads to regular full repacks and is thus generally not recommended.
+`geometric`;;
+	Perform the optimization by maintaining a geometric sequence. This
+	strategy leads to less frequent full repacks while still maintaining a
+	well-optimized database. It is generally recommended over `gc`.
+--
+
+`--auto`::
+	Let the object database backend decide whether and to what extent
+	objects need to be optimized based on the current state. The backend
+	may optimize fewer objects than it would without this option, or not
+	optimize any objects at all.
+
+`--progress`::
+`--no-progress`::
+	Report progress on standard error. By default, progress is reported.
+
+The following options are understood by the `pack` subcommand:
+
+`--progress[=(none|standard|verbose)]`::
+	Specify how progress is reported on the standard error stream. With
+	`none`, no progress is reported at all. With `standard`, progress is
+	reported while computing the packfile, but not while writing it. With
+	`verbose`, progress is also reported while writing the packfile. If
+	the option is given without a value, `standard` is implied. Defaults
+	to `standard`.
+
+`--include-tag`::
+	Include unasked-for annotated tags if the object they reference was
+	included in the resulting packfile. This can be useful to send new tags
+	to native Git clients.
+
+`--shallow`::
+	Optimize a pack that will be provided to a client with a shallow
+	repository. This option, combined with --thin, can result in a smaller
+	pack at the cost of speed.
+
+`--shallow-boundary=<object-id>`::
+	Denotes the shallow boundary that shall be used when computing object
+	reachability. When given, any shallow information of the repository
+	itself is ignored in favor of these objects. Can be given multiple
+	times. Pass `--no-shallow-boundary` to reset the list of boundaries.
+
+`--thin`::
+	Create a "thin" pack by omitting the common objects between a sender
+	and a receiver in order to reduce network transfer.
++
+Note: A thin pack violates the packed archive format by omitting required
+objects and is thus unusable by Git without making it self-contained. Use `git
+index-pack --fix-thin` (see linkgit:git-index-pack[1]) to restore the
+self-contained property.
+
+`--delta-base-offset`::
+	A packed archive can express the base object of a delta as either an
+	object name or as an offset in the stream, but ancient versions of Git
+	don't understand the latter. By default, 'git objects pack' only uses
+	the former format for better compatibility. This option allows the
+	command to use the latter format for compactness. Depending on the
+	average delta chain length, this option typically shrinks the resulting
+	packfile by 3-5 per-cent.
+
+`--filter=<filter-spec>`::
+	Omits certain objects (usually blobs) from the resulting packfile. See
+	linkgit:git-rev-list[1] for valid `<filter-spec>` forms.
+
+`--walk`::
+`--no-walk`::
+	Whether to perform an object walk. With `--walk`, all objects reachable
+	from the given revisions are packed. Otherwise, the generated packfile
+	contains exactly those objects that the given revisions resolve to.
+	Defaults to `--walk`.
+
+The following options are understood by the `unpack` subcommand:
+
+`--verify`::
+	Verify that the objects contained in the packfile are well-formed and
+	that all objects they refer to exist, either in the packfile itself or
+	in the object database. If any of the objects is found to be malformed
+	or refers to a missing object the command fails and none of the objects
+	are written. By default, objects are not verified.
+
+`-n`::
+`--dry-run`::
+	Check the packfile without making any of its objects available in the
+	object database. The packfile is processed in the same way as it would
+	be without this option, including any checks requested via `--verify`,
+	so the command fails in the same situations. The backend may
+	temporarily store the objects while processing the packfile.
+
+`--max-input-size=<size>`::
+	Fail if the packfile is larger than _<size>_ bytes. The size may be
+	given with a `k`, `m` or `g` suffix. A value of `0`, which is the
+	default, means that there is no limit.
+
+The following options are understood by the `verify` subcommand:
+
+`--strict`::
+	Enable stricter checking of objects. This causes issues that would
+	otherwise only be reported as a warning to be treated as an error.
+
+`--progress`::
+`--no-progress`::
+	Whether or not to report progress on the standard error stream.
+	Progress is reported by default, even if the standard error stream is
+	not connected to a terminal.
+
+GIT
+---
+Part of the linkgit:git[1] suite

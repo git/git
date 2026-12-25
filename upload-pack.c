@@ -101,6 +101,7 @@ struct upload_pack_data {
 
 	struct packet_writer writer;
 
+	enum odb_generate_pack_flags pack_flags;
 	char *pack_objects_hook;
 
 	unsigned stateless_rpc : 1;				/* v0 only */
@@ -108,10 +109,7 @@ struct upload_pack_data {
 	unsigned daemon_mode : 1;				/* v0 only */
 	unsigned filter_capability_requested : 1;		/* v0 only */
 
-	unsigned use_thin_pack : 1;
-	unsigned use_ofs_delta : 1;
 	unsigned no_progress : 1;
-	unsigned use_include_tag : 1;
 	unsigned wait_for_done : 1;
 	unsigned allow_filter : 1;
 	unsigned allow_filter_fallback : 1;
@@ -311,9 +309,10 @@ static void create_pack_file(struct upload_pack_data *pack_data,
 	ssize_t sz;
 	int i;
 
+	opts.flags = pack_data->pack_flags;
 	if (pack_data->shallow_nr) {
 		for_each_commit_graft(append_one_shallow, &opts.shallows);
-		opts.shallow = 1;
+		opts.flags |= ODB_GENERATE_PACK_SHALLOW;
 	}
 	for (i = 0; i < pack_data->want_obj.nr; i++)
 		oid_array_append(&opts.wants,
@@ -325,12 +324,10 @@ static void create_pack_file(struct upload_pack_data *pack_data,
 		oid_array_append(&opts.haves,
 				 &pack_data->extra_edge_obj.objects[i].item->oid);
 
-	opts.thin = pack_data->use_thin_pack;
 	if (!pack_data->no_progress)
 		opts.progress = ODB_GENERATE_PACK_PROGRESS_STANDARD;
-	opts.ofs_delta = pack_data->use_ofs_delta;
-	opts.include_tag = pack_data->use_include_tag;
-	opts.missing_allow_promisor = repo_has_accepted_promisor_remote(the_repository);
+	if (repo_has_accepted_promisor_remote(the_repository))
+		opts.flags |= ODB_GENERATE_PACK_MISSING_ALLOW_PROMISOR;
 	if (pack_data->filter_options.choice)
 		opts.filter_spec = expand_list_objects_filter_spec(&pack_data->filter_options);
 	opts.uri_protocols = uri_protocols;
@@ -1096,9 +1093,9 @@ static void receive_needs(struct upload_pack_data *data,
 		if (parse_feature_request(features, "no-done"))
 			data->no_done = 1;
 		if (parse_feature_request(features, "thin-pack"))
-			data->use_thin_pack = 1;
+			data->pack_flags |= ODB_GENERATE_PACK_THIN;
 		if (parse_feature_request(features, "ofs-delta"))
-			data->use_ofs_delta = 1;
+			data->pack_flags |= ODB_GENERATE_PACK_OFS_DELTA;
 		if (parse_feature_request(features, "side-band-64k"))
 			data->use_sideband = LARGE_PACKET_MAX;
 		else if (parse_feature_request(features, "side-band"))
@@ -1106,7 +1103,7 @@ static void receive_needs(struct upload_pack_data *data,
 		if (parse_feature_request(features, "no-progress"))
 			data->no_progress = 1;
 		if (parse_feature_request(features, "include-tag"))
-			data->use_include_tag = 1;
+			data->pack_flags |= ODB_GENERATE_PACK_INCLUDE_TAG;
 		if (data->allow_filter &&
 		    parse_feature_request(features, "filter"))
 			data->filter_capability_requested = 1;
@@ -1631,11 +1628,11 @@ static void process_args(struct packet_reader *request,
 
 		/* process args like thin-pack */
 		if (!strcmp(arg, "thin-pack")) {
-			data->use_thin_pack = 1;
+			data->pack_flags |= ODB_GENERATE_PACK_THIN;
 			continue;
 		}
 		if (!strcmp(arg, "ofs-delta")) {
-			data->use_ofs_delta = 1;
+			data->pack_flags |= ODB_GENERATE_PACK_OFS_DELTA;
 			continue;
 		}
 		if (!strcmp(arg, "no-progress")) {
@@ -1643,7 +1640,7 @@ static void process_args(struct packet_reader *request,
 			continue;
 		}
 		if (!strcmp(arg, "include-tag")) {
-			data->use_include_tag = 1;
+			data->pack_flags |= ODB_GENERATE_PACK_INCLUDE_TAG;
 			continue;
 		}
 		if (!strcmp(arg, "done")) {

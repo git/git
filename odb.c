@@ -767,6 +767,25 @@ int odb_write_object_stream(struct object_database *odb,
 	return odb_source_write_object_stream(odb->source, stream, oid);
 }
 
+void odb_optimize_options_init(struct odb_optimize_options *opts,
+			       struct repository *repo)
+{
+	memset(opts, 0, sizeof(*opts));
+
+	opts->keep_largest_pack = -1;
+	if (repo_config_get_bool(repo, "gc.cruftpacks", &opts->cruft_packs))
+		opts->cruft_packs = 1;
+	repo_config_get_ulong(repo, "gc.maxcruftsize", &opts->max_cruft_size);
+	if (repo_config_get_expiry(repo, "gc.pruneexpire", &opts->prune_expire))
+		opts->prune_expire = xstrdup("2.weeks.ago");
+}
+
+void odb_optimize_options_release(struct odb_optimize_options *opts)
+{
+	free(opts->prune_expire);
+	free(opts->expire_to);
+}
+
 int odb_optimize(struct object_database *odb,
 		 const struct odb_optimize_options *opts)
 {
@@ -792,6 +811,19 @@ int odb_generate_pack(struct object_database *odb,
 {
 	if (!odb->source->generate_pack)
 		return error(_("primary object source does not support generating packfiles"));
+
+	if (opts->flags & ODB_GENERATE_PACK_NO_WALK) {
+		if (opts->flags & (ODB_GENERATE_PACK_THIN | ODB_GENERATE_PACK_SHALLOW))
+			return error(_("cannot generate thin or shallow packs "
+				       "without an object walk"));
+		if (opts->haves.nr || opts->shallows.nr)
+			return error(_("cannot limit the packed objects "
+				       "without an object walk"));
+		if (opts->filter_spec)
+			return error(_("cannot filter objects "
+				       "without an object walk"));
+	}
+
 	return odb_source_generate_pack(odb->source, out, opts);
 }
 

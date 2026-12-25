@@ -119,35 +119,30 @@ static int gc_config_is_timestamp_never(const char *var)
 }
 
 struct gc_config {
+	struct odb_optimize_options odb_opts;
 	int pack_refs;
 	int prune_reflogs;
-	int cruft_packs;
-	unsigned long max_cruft_size;
 	int aggressive_depth;
 	int aggressive_window;
 	int detach_auto;
 	char *gc_log_expire;
-	char *prune_expire;
 	char *prune_worktrees_expire;
-	char *repack_expire_to;
 };
 
 #define GC_CONFIG_INIT { \
 	.pack_refs = 1, \
 	.prune_reflogs = 1, \
-	.cruft_packs = 1, \
 	.aggressive_depth = 50, \
 	.aggressive_window = 250, \
 	.detach_auto = 1, \
 	.gc_log_expire = xstrdup("1.day.ago"), \
-	.prune_expire = xstrdup("2.weeks.ago"), \
 	.prune_worktrees_expire = xstrdup("3.months.ago"), \
 }
 
 static void gc_config_release(struct gc_config *cfg)
 {
+	odb_optimize_options_release(&cfg->odb_opts);
 	free(cfg->gc_log_expire);
-	free(cfg->prune_expire);
 	free(cfg->prune_worktrees_expire);
 }
 
@@ -155,6 +150,8 @@ static void gc_config(struct gc_config *cfg)
 {
 	const char *value;
 	char *owned = NULL;
+
+	odb_optimize_options_init(&cfg->odb_opts, the_repository);
 
 	if (!repo_config_get_value(the_repository, "gc.packrefs", &value)) {
 		if (value && !strcmp(value, "notbare"))
@@ -170,13 +167,6 @@ static void gc_config(struct gc_config *cfg)
 	repo_config_get_int(the_repository, "gc.aggressivewindow", &cfg->aggressive_window);
 	repo_config_get_int(the_repository, "gc.aggressivedepth", &cfg->aggressive_depth);
 	repo_config_get_bool(the_repository, "gc.autodetach", &cfg->detach_auto);
-	repo_config_get_bool(the_repository, "gc.cruftpacks", &cfg->cruft_packs);
-	repo_config_get_ulong(the_repository, "gc.maxcruftsize", &cfg->max_cruft_size);
-
-	if (!repo_config_get_expiry(the_repository, "gc.pruneexpire", &owned)) {
-		free(cfg->prune_expire);
-		cfg->prune_expire = owned;
-	}
 
 	if (!repo_config_get_expiry(the_repository, "gc.worktreepruneexpire", &owned)) {
 		free(cfg->prune_worktrees_expire);
@@ -418,14 +408,6 @@ static int rerere_gc_condition(struct gc_config *cfg UNUSED)
 	return rerere_gc_needed(the_repository, (size_t)limit);
 }
 
-#define OPTIMIZE_FIELDS_FROM_GC_CONFIG(cfg, aggressive) \
-	.prune_expire = (cfg)->prune_expire, \
-	.expire_to = (cfg)->repack_expire_to, \
-	.cruft_packs = (cfg)->cruft_packs, \
-	.max_cruft_size = (cfg)->max_cruft_size, \
-	.window = (aggressive) ? (cfg)->aggressive_window : 0, \
-	.depth = (aggressive) ? (cfg)->aggressive_depth : 0
-
 /* return NULL on success, else hostname running the gc */
 static const char *lock_repo_for_gc(int force, pid_t* ret_pid)
 {
@@ -558,12 +540,14 @@ static int maintenance_task_odb(struct maintenance_run_opts *opts,
 				int keep_largest_pack,
 				int aggressive)
 {
-	struct odb_optimize_options odb_opts = {
-		.strategy = ODB_OPTIMIZE_INCREMENTAL,
-		.keep_largest_pack = keep_largest_pack,
-		OPTIMIZE_FIELDS_FROM_GC_CONFIG(cfg, aggressive),
-	};
+	struct odb_optimize_options odb_opts = cfg->odb_opts;
 
+	odb_opts.strategy = ODB_OPTIMIZE_GC;
+	odb_opts.keep_largest_pack = keep_largest_pack;
+	if (aggressive) {
+		odb_opts.depth = cfg->aggressive_depth;
+		odb_opts.window = cfg->aggressive_window;
+	}
 	if (opts->auto_flag)
 		odb_opts.flags |= ODB_OPTIMIZE_AUTO;
 	if (!opts->quiet)
@@ -591,6 +575,7 @@ int cmd_gc(int argc,
 	struct gc_config cfg = GC_CONFIG_INIT;
 	const char *prune_expire_sentinel = "sentinel";
 	const char *prune_expire_arg = prune_expire_sentinel;
+	const char *expire_to = NULL;
 	int ret;
 	struct option builtin_gc_options[] = {
 		OPT__QUIET(&opts.quiet, N_("suppress progress reporting")),
@@ -603,8 +588,9 @@ int cmd_gc(int argc,
 			.flags = PARSE_OPT_OPTARG,
 			.defval = (intptr_t)prune_expire_arg,
 		},
-		OPT_BOOL(0, "cruft", &cfg.cruft_packs, N_("pack unreferenced objects separately")),
-		OPT_UNSIGNED(0, "max-cruft-size", &cfg.max_cruft_size,
+		OPT_BOOL(0, "cruft", &cfg.odb_opts.cruft_packs,
+			 N_("pack unreferenced objects separately")),
+		OPT_UNSIGNED(0, "max-cruft-size", &cfg.odb_opts.max_cruft_size,
 			     N_("with --cruft, limit the size of new cruft packs")),
 		OPT_BOOL(0, "aggressive", &aggressive, N_("be more thorough (increased runtime)")),
 		OPT_BOOL_F(0, "auto", &opts.auto_flag, N_("enable auto-gc mode"),
@@ -616,7 +602,7 @@ int cmd_gc(int argc,
 			   PARSE_OPT_NOCOMPLETE),
 		OPT_BOOL(0, "keep-largest-pack", &keep_largest_pack,
 			 N_("repack all other packs except the largest pack")),
-		OPT_STRING(0, "expire-to", &cfg.repack_expire_to, N_("dir"),
+		OPT_STRING(0, "expire-to", &expire_to, N_("dir"),
 			   N_("pack prefix to store a pack containing pruned objects")),
 		OPT_HIDDEN_BOOL(0, "skip-foreground-tasks", &skip_foreground_tasks,
 			   N_("skip maintenance tasks typically done in the foreground")),
@@ -639,19 +625,22 @@ int cmd_gc(int argc,
 	if (argc > 0)
 		usage_with_options(builtin_gc_usage, builtin_gc_options);
 
-	if (prune_expire_arg != prune_expire_sentinel) {
-		free(cfg.prune_expire);
-		cfg.prune_expire = xstrdup_or_null(prune_expire_arg);
+	if (expire_to) {
+		free(cfg.odb_opts.expire_to);
+		cfg.odb_opts.expire_to = xstrdup(expire_to);
 	}
-	if (cfg.prune_expire && parse_expiry_date(cfg.prune_expire, &dummy))
-		die(_("failed to parse prune expiry value %s"), cfg.prune_expire);
+	if (prune_expire_arg != prune_expire_sentinel) {
+		free(cfg.odb_opts.prune_expire);
+		cfg.odb_opts.prune_expire = xstrdup_or_null(prune_expire_arg);
+	}
+	if (cfg.odb_opts.prune_expire &&
+	    parse_expiry_date(cfg.odb_opts.prune_expire, &dummy))
+		die(_("failed to parse prune expiry value %s"), cfg.odb_opts.prune_expire);
 
 	if (opts.auto_flag) {
-		struct odb_optimize_options optimize_opts = {
-			.strategy = ODB_OPTIMIZE_INCREMENTAL,
-			OPTIMIZE_FIELDS_FROM_GC_CONFIG(&cfg, 0),
-		};
+		struct odb_optimize_options optimize_opts = cfg.odb_opts;
 
+		optimize_opts.strategy = ODB_OPTIMIZE_GC;
 		if (cfg.detach_auto && opts.detach < 0)
 			opts.detach = 1;
 
@@ -964,10 +953,8 @@ static int maintenance_task_gc_background(struct maintenance_run_opts *opts,
 
 static int gc_condition(struct gc_config *cfg)
 {
-	struct odb_optimize_options opts = {
-		.strategy = ODB_OPTIMIZE_INCREMENTAL,
-		OPTIMIZE_FIELDS_FROM_GC_CONFIG(cfg, 0),
-	};
+	struct odb_optimize_options opts = cfg->odb_opts;
+	opts.strategy = ODB_OPTIMIZE_GC;
 	return odb_optimize_required(the_repository->objects, &opts);
 }
 
@@ -1257,11 +1244,9 @@ static int maintenance_task_incremental_repack(struct maintenance_run_opts *opts
 static int maintenance_task_geometric_repack(struct maintenance_run_opts *opts,
 					     struct gc_config *cfg)
 {
-	struct odb_optimize_options odb_opts = {
-		.strategy = ODB_OPTIMIZE_GEOMETRIC,
-		OPTIMIZE_FIELDS_FROM_GC_CONFIG(cfg, 0),
-	};
+	struct odb_optimize_options odb_opts = cfg->odb_opts;
 
+	odb_opts.strategy = ODB_OPTIMIZE_GEOMETRIC;
 	if (!opts->quiet)
 		odb_opts.flags |= ODB_OPTIMIZE_VERBOSE;
 
@@ -1270,10 +1255,8 @@ static int maintenance_task_geometric_repack(struct maintenance_run_opts *opts,
 
 static int geometric_repack_auto_condition(struct gc_config *cfg)
 {
-	struct odb_optimize_options opts = {
-		.strategy = ODB_OPTIMIZE_GEOMETRIC,
-		OPTIMIZE_FIELDS_FROM_GC_CONFIG(cfg, 0),
-	};
+	struct odb_optimize_options opts = cfg->odb_opts;
+	opts.strategy = ODB_OPTIMIZE_GEOMETRIC;
 	return odb_optimize_required(the_repository->objects, &opts);
 }
 
