@@ -16,6 +16,7 @@
 #include "rebase.h"
 #include "refs.h"
 #include "refspec.h"
+#include "shallow.h"
 #include "odb.h"
 #include "strvec.h"
 #include "commit-reach.h"
@@ -179,6 +180,7 @@ static int add(int argc, const char **argv, const char *prefix,
 {
 	int fetch = 0, fetch_tags = TAGS_DEFAULT;
 	unsigned mirror = MIRROR_NONE;
+	int limited_fetch = -1; /* unspecified */
 	struct string_list track = STRING_LIST_INIT_NODUP;
 	const char *master = NULL;
 	struct remote *remote;
@@ -198,6 +200,8 @@ static int add(int argc, const char **argv, const char *prefix,
 		OPT_CALLBACK_F(0, "mirror", &mirror, "(push|fetch)",
 			N_("set up remote as a mirror to push to or fetch from"),
 			PARSE_OPT_OPTARG | PARSE_OPT_COMP_ARG, parse_mirror_opt),
+		OPT_BOOL(0, "limited-fetch", &limited_fetch,
+			N_("fetch only the branches we build on, instead of every branch")),
 		OPT_END()
 	};
 
@@ -211,6 +215,10 @@ static int add(int argc, const char **argv, const char *prefix,
 		die(_("specifying a master branch makes no sense with --mirror"));
 	if (mirror && !(mirror & MIRROR_FETCH) && track.nr)
 		die(_("specifying branches to track makes sense only with fetch mirrors"));
+	if (limited_fetch == 1 && track.nr)
+		die(_("--limited-fetch does not make sense with -t/--track"));
+	if (limited_fetch == 1 && mirror)
+		die(_("--limited-fetch does not make sense with --mirror"));
 
 	name = argv[0];
 	url = argv[1];
@@ -230,13 +238,27 @@ static int add(int argc, const char **argv, const char *prefix,
 	repo_config_set(the_repository, buf.buf, url);
 
 	if (!mirror || mirror & MIRROR_FETCH) {
+		bool use_limited_fetch = mirror == MIRROR_NONE && track.nr == 0 &&
+			(limited_fetch == 1 ||
+			 (limited_fetch == -1 &&
+			  is_repository_shallow(the_repository)));
+
 		strbuf_reset(&buf);
-		strbuf_addf(&buf, "remote.%s.fetch", name);
-		if (track.nr == 0)
-			string_list_append(&track, "*");
-		for (size_t i = 0; i < track.nr; i++) {
-			add_branch(buf.buf, track.items[i].string,
-				   name, mirror, &buf2);
+		if (use_limited_fetch) {
+			strbuf_addf(&buf, "remote.%s.fetchRefmap", name);
+			strbuf_reset(&buf2);
+			strbuf_addf(&buf2, "+refs/heads/*:refs/remotes/%s/*", name);
+			repo_config_set(the_repository, buf.buf, buf2.buf);
+			strbuf_reset(&buf);
+			strbuf_addf(&buf, "remote.%s.fetchUpstreams", name);
+			repo_config_set(the_repository, buf.buf, "true");
+		} else {
+			strbuf_addf(&buf, "remote.%s.fetch", name);
+			if (track.nr == 0)
+				string_list_append(&track, "*");
+			for (size_t i = 0; i < track.nr; i++)
+				add_branch(buf.buf, track.items[i].string,
+					   name, mirror, &buf2);
 		}
 	}
 
@@ -389,6 +411,15 @@ struct ref_states {
 	.push = STRING_LIST_INIT_DUP, \
 }
 
+static bool stored_through_refmap(struct remote *remote, const char *refname)
+{
+	char *dst = apply_refspecs(&remote->refmap, refname);
+	bool stored = dst && refs_ref_exists(get_main_ref_store(the_repository), dst);
+
+	free(dst);
+	return stored;
+}
+
 static int get_ref_states(const struct ref *remote_refs, struct ref_states *states)
 {
 	struct ref *fetch_map = NULL, **tail = &fetch_map;
@@ -403,11 +434,17 @@ static int get_ref_states(const struct ref *remote_refs, struct ref_states *stat
 	for (ref = fetch_map; ref; ref = ref->next) {
 		if (refname_matches_negative_refspec_item(ref->name, &states->remote->fetch))
 			string_list_append(&states->skipped, abbrev_branch(ref->name));
-		else if (!ref->peer_ref || !refs_ref_exists(get_main_ref_store(the_repository), ref->peer_ref->name))
+		else if (ref->peer_ref ?
+			 !refs_ref_exists(get_main_ref_store(the_repository), ref->peer_ref->name) :
+			 !stored_through_refmap(states->remote, ref->name))
 			string_list_append(&states->new_refs, abbrev_branch(ref->name));
 		else
 			string_list_append(&states->tracked, abbrev_branch(ref->name));
 	}
+	for (const struct ref *rm = remote_refs; rm; rm = rm->next)
+		if (stored_through_refmap(states->remote, rm->name) &&
+		    !refname_matches_negative_refspec_item(rm->name, &states->remote->fetch))
+			string_list_append(&states->tracked, abbrev_branch(rm->name));
 	stale_refs = get_stale_heads(&states->remote->fetch, fetch_map);
 	for (ref = stale_refs; ref; ref = ref->next) {
 		struct string_list_item *item =
@@ -420,6 +457,7 @@ static int get_ref_states(const struct ref *remote_refs, struct ref_states *stat
 	string_list_sort(&states->new_refs);
 	string_list_sort(&states->skipped);
 	string_list_sort(&states->tracked);
+	string_list_remove_duplicates(&states->tracked, 0);
 	string_list_sort(&states->stale);
 
 	return 0;
@@ -759,6 +797,39 @@ out:
 	return error;
 }
 
+static void rename_refspec_destinations(const char *key,
+					const struct refspec *rs,
+					const struct rename_info *rename,
+					const char *old_remote_context)
+{
+	struct strbuf buf = STRBUF_INIT;
+
+	if (!rs->nr)
+		return;
+
+	repo_config_set_multivar(the_repository, key, NULL, NULL, CONFIG_FLAGS_MULTI_REPLACE);
+	for (int i = 0; i < rs->nr; i++) {
+		char *ptr;
+
+		strbuf_reset(&buf);
+		strbuf_addstr(&buf, rs->items[i].raw);
+		ptr = strstr(buf.buf, old_remote_context);
+		if (ptr) {
+			strbuf_splice(&buf,
+				      ptr-buf.buf + strlen(":refs/remotes/"),
+				      strlen(rename->old_name), rename->new_name,
+				      strlen(rename->new_name));
+		} else if (rs->items[i].dst && *rs->items[i].dst)
+			warning(_("Not updating non-default fetch refspec\n"
+				  "\t%s\n"
+				  "\tPlease update the configuration manually if necessary."),
+				buf.buf);
+
+		repo_config_set_multivar(the_repository, key, buf.buf, "^$", 0);
+	}
+	strbuf_release(&buf);
+}
+
 static int migrate_file(struct remote *remote)
 {
 	struct strbuf buf = STRBUF_INIT;
@@ -910,6 +981,9 @@ static int mv(int argc, const char **argv, const char *prefix,
 	for (int i = 0; i < oldremote->fetch.nr && !refspecs_need_update; i++)
 		refspecs_need_update = !!strstr(oldremote->fetch.items[i].raw,
 						old_remote_context.buf);
+	for (int i = 0; i < oldremote->refmap.nr && !refspecs_need_update; i++)
+		refspecs_need_update = !!strstr(oldremote->refmap.items[i].raw,
+						old_remote_context.buf);
 
 	if (refspecs_need_update) {
 		struct refs_for_each_ref_options opts = {
@@ -942,30 +1016,14 @@ static int mv(int argc, const char **argv, const char *prefix,
 		}
 	}
 
-	if (oldremote->fetch.nr) {
-		strbuf_reset(&buf);
-		strbuf_addf(&buf, "remote.%s.fetch", rename.new_name);
-		repo_config_set_multivar(the_repository, buf.buf, NULL, NULL, CONFIG_FLAGS_MULTI_REPLACE);
-		for (int i = 0; i < oldremote->fetch.nr; i++) {
-			char *ptr;
-
-			strbuf_reset(&buf2);
-			strbuf_addstr(&buf2, oldremote->fetch.items[i].raw);
-			ptr = strstr(buf2.buf, old_remote_context.buf);
-			if (ptr) {
-				strbuf_splice(&buf2,
-					      ptr-buf2.buf + strlen(":refs/remotes/"),
-					      strlen(rename.old_name), rename.new_name,
-					      strlen(rename.new_name));
-			} else
-				warning(_("Not updating non-default fetch refspec\n"
-					  "\t%s\n"
-					  "\tPlease update the configuration manually if necessary."),
-					buf2.buf);
-
-			repo_config_set_multivar(the_repository, buf.buf, buf2.buf, "^$", 0);
-		}
-	}
+	strbuf_reset(&buf);
+	strbuf_addf(&buf, "remote.%s.fetch", rename.new_name);
+	rename_refspec_destinations(buf.buf, &oldremote->fetch, &rename,
+				    old_remote_context.buf);
+	strbuf_reset(&buf);
+	strbuf_addf(&buf, "remote.%s.fetchRefmap", rename.new_name);
+	rename_refspec_destinations(buf.buf, &oldremote->refmap, &rename,
+				    old_remote_context.buf);
 
 	read_branches();
 	for (size_t i = 0; i < branch_list.nr; i++) {
