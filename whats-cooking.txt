@@ -1,10 +1,10 @@
 To: git@vger.kernel.org
-Subject: What's cooking in git.git (Dec 2026, #06)
-X-master-at: dec13ab65fd1479d0d70a320aeac692fd289dcf2
-X-next-at: 09055262198a16b084a2f08b2350a3ef95092734
+Subject: What's cooking in git.git (Dec 2026, #07)
+X-master-at: b8df996a24bc06948c56486b388fbc1434fcb18b
+X-next-at: c2804fe74758b16a89ea57ae9ee836f76070ff36
 Bcc: lwn@lwn.net, gitster@pobox.com
 
-What's cooking in git.git (Dec 2026, #06)
+What's cooking in git.git (Dec 2026, #07)
 -----------------------------------------
 
 Here are the topics that have been cooking in my tree.  Commits
@@ -19,8 +19,10 @@ A topic without enough support may be discarded after a long period
 of inactivity (of course, it can be resubmitted when new interest
 arises).
 
-Git 2.98 has been released.  This issue of "What's cooking" report will
-hopefully be the last one before I go offline for the end-of-year week.
+Git 2.98 has been released, and the first batch of topics that have been
+cooking in 'next' during the feature freeze period has now graduated to
+'master' to start the new cycle.  This issue of the "What's cooking"
+report will be the last one before I go offline for the end-of-year week.
 
 Copies of the source code to Git live in many repositories, and the
 following is a list of the ones I push into or their mirrors.  Some
@@ -51,7 +53,336 @@ Release tarballs are available at:
 	https://www.kernel.org/pub/software/scm/git/
 
 --------------------------------------------------
-[New Topics]
+[Graduated to 'master']
+
+* ag/bundle-uri-relative-url-gently (2026-12-06) 3 commits
+  (merged to 'next' on 2026-12-09 at f86bfda9d0)
+ + bundle-uri: do not die on unresolvable relative URIs
+ + remote: name the original URL when relative_url() fails
+ + remote: add relative_url_gently()
+
+ relative_url_gently() has been added and used when parsing bundle lists
+ so unresolvable relative URIs report an error instead of aborting 'git
+ clone'.  Error messages from relative_url() now also name the original
+ base URL instead of the partially stripped string.
+
+ Graduated to 'master'.
+ cf. <axZb-yuCfcFKILQ9@pks.im>
+ source: <20261206200044.98397-1-aniketgupta3001@gmail.com>
+
+
+* ag/dir-ignore-empty-lines (2026-12-08) 1 commit
+  (merged to 'next' on 2026-12-14 at b1d1e1d35c)
+ + dir: ignore CRLF-empty and space-only lines in pattern files
+
+ add_patterns_from_buffer() has been updated to skip calling
+ add_pattern() when stripping CR and trailing spaces leaves an empty
+ string, preventing trailing-slash path arguments to 'git
+ check-ignore' from matching and avoiding warnings and full-index
+ expansion in cone-mode sparse-checkout.
+
+ Graduated to 'master'.
+ cf. <axrBGbf8BKgLRrc4@pks.im>
+ cf. <DNHH5JKN4YOE.3F50S80FE272I@lfurio.us>
+ cf. <xmqqtskkfr90.fsf@gitster.g>
+ source: <20261208104229.13217-1-aniketgupta3001@gmail.com>
+
+
+* ag/fsck-connectivity-count (2026-12-02) 1 commit
+  (merged to 'next' on 2026-12-06 at f447075295)
+ + fsck: report the number of objects in the connectivity message
+
+ The verbose "Checking connectivity" message in 'git fsck' has been
+ updated to report the actual number of objects instead of the size
+ of the object hash bucket array.
+
+ Graduated to 'master'.
+ cf. <axE0kcdCmbt7WM9w@pks.im>
+ source: <20261202200909.38901-1-aniketgupta3001@gmail.com>
+
+
+* ag/refs-files-symref-fsync (2026-12-07) 3 commits
+  (merged to 'next' on 2026-12-09 at ce4c7fe2d8)
+ + refs/files: sync symbolic refs to disk
+ + refs/files: use the fd we already have in write_ref_to_lockfile()
+ + t: add test_trace2_counter() and use it for fsync checks
+
+ The files ref backend has been updated so create_symref_lock() flushes
+ and syncs symbolic reference lock files to disk when
+ 'core.fsync=reference' is configured, preventing empty '.git/HEAD' files
+ after an unclean shutdown.
+
+ Graduated to 'master'.
+ cf. <axemx0cfoErGhqNV@pks.im>
+ source: <20261207180319.75257-1-amanganapathy@gmail.com>
+
+
+* cc/promisor-remote-without-repo (2026-11-26) 2 commits
+  (merged to 'next' on 2026-12-06 at da78b17958)
+ + promisor-remote: fix crash without a repository
+ + promisor-remote: pass a repository to promisor_remote_reply()
+
+ promisor_remote_reply() has been updated to take a repository parameter
+ and return early without accepting any promisor remote when called
+ without a real repository (such as when git ls-remote runs outside a
+ repository), preventing crashes when writing config.
+
+ Graduated to 'master'.
+ cf. <aw555MxNdMwTvtQ1@pks.im>
+ cf. <xmqq7bhmdn76.fsf@gitster.g>
+ source: <20261126141626.914848-4-christian.couder@gmail.com>
+
+
+* df/clone-dissociate-worktree (2026-12-09) 1 commit
+  (merged to 'next' on 2026-12-13 at 0bd9c2477c)
+ + clone: pass work tree to repack child of --dissociate
+
+ When 'git clone --dissociate' spawns 'git repack' before checkout,
+ 'GIT_WORK_TREE' has been passed to the child process so that an
+ auto-started fsmonitor daemon watches the new work tree instead of the
+ directory where 'git clone' was invoked.
+
+ Graduated to 'master'.
+ cf. <xmqqo6askeie.fsf@gitster.g>
+ source: <pull.2346.v2.git.1796835092723.gitgitgadget@gmail.com>
+
+
+* ds/delta-islands-revisit-trees (2026-12-04) 1 commit
+  (merged to 'next' on 2026-12-06 at 59aa72c85e)
+ + delta-islands: revisit trees with new delta marks
+
+ resolve_tree_islands() has been updated to use a depth-priority queue
+ that revisits subtrees whenever their island marks gain new
+ bits. Previously, shared subtrees seen first at a shallower depth could
+ miss marks from deeper parents and allow cross-island deltas.
+
+ Graduated to 'master'.
+ cf. <CABPp-BGJzve3Ci7srGvJYfJ8Bb01VpvKMHocfhZVWoCXEPOrkA@mail.gmail.com>
+ source: <pull.2343.v2.git.1796422378001.gitgitgadget@gmail.com>
+
+
+* ep/diff-optional-locks (2026-12-08) 1 commit
+  (merged to 'next' on 2026-12-13 at f0094484e7)
+ + diff: honor --no-optional-locks when refreshing the index
+
+ 'git diff' has been taught to honor '--no-optional-locks' and
+ 'GIT_OPTIONAL_LOCKS' when opportunistically refreshing the index on
+ disk, avoiding index lock contention for background callers.
+
+ Graduated to 'master'.
+ cf. <xmqqfqw4kcur.fsf@gitster.g>
+ source: <20261208-diff-optional-locks-v2-1-c8bcc406549a@prans.net>
+
+
+* ep/size_t-object-and-buffer-sizes (2026-12-08) 4 commits
+  (merged to 'next' on 2026-12-12 at a1fccf70ca)
+ + convert: use size_t for text statistics and ident counts
+ + convert: use size_t for buffer sizes
+ + diff: use size_t for the allocation size of word-diff buffers
+ + odb: use size_t for the length of objects to write
+
+ Various object-writing, word-diff buffer, and conversion helpers have
+ been updated to use 'size_t' instead of 'unsigned long', 'long', or
+ 'int', preventing truncation and counter overflows on files and word
+ diffs exceeding 32-bit limits.
+
+ Graduated to 'master'.
+ cf. <xmqqh5gmsrrz.fsf@gitster.g>
+ source: <cover.1796723455.git.gitter.spiros@gmail.com>
+
+
+* hn/ccache-sloppiness-for-pch (2026-12-08) 1 commit
+  (merged to 'next' on 2026-12-13 at 244eda0fde)
+ + Makefile: let ccache cache objects built with the precompiled header
+
+ The build procedure using GNU Make has been updated to export
+ 'CCACHE_SLOPPINESS' with 'pch_defines' and 'time_macros', and to pass
+ '-Xclang -fno-pch-timestamp' when supported, when building with the
+ precompiled header so 'ccache' can cache the resulting objects.
+
+ Graduated to 'master'.
+ cf. <5e61e9c3-b7f8-4775-9041-6fe56ecbeb39@gmail.com>
+ cf. <xmqq1p7poimr.fsf@gitster.g>
+ source: <pull.2464.v4.git.git.1796723016575.gitgitgadget@gmail.com>
+
+
+* ia/worktree-remove-untracked (2026-12-07) 1 commit
+  (merged to 'next' on 2026-12-12 at cd505a33f0)
+ + worktree remove: ignore status.showUntrackedFiles
+
+ 'git worktree remove' has been updated to pass
+ '--untracked-files=normal' to its internal 'git status' check, so that
+ 'status.showUntrackedFiles=no' no longer lets a worktree with untracked
+ files be removed without '--force'.
+
+ Graduated to 'master'.
+ cf. <xmqqbj6wze2c.fsf@gitster.g>
+ source: <pull.2354.git.1796687119147.gitgitgadget@gmail.com>
+
+
+* jc/strbuf-getwholeline-eof (2026-11-22) 6 commits
+  (merged to 'next' on 2026-12-06 at d925d24d88)
+ + t7301, t9300: test EOF loops fixed by clearing strbuf upon EOF
+ + strbuf_getwholeline(): clear strbuf upon EOF
+ + t9300: demonstrate fast-import re-parsing heredoc delimiter at EOF
+ + t7301: demonstrate "clean -i" ask mode deleting past EOF
+ + t4201: demonstrate shortlog reusing stale buffer on EOF
+ + mailinfo: do not call handle_body() when headers end at EOF
+ (this branch is used by wo/fast-import-inline-eof.)
+
+ strbuf_getwholeline() and its frontends have been updated to clear the
+ buffer on feof(), fixing stale-buffer bugs and infinite loops in 'git
+ shortlog', 'git clean -i', and 'git fast-import'; 'git mailinfo' also
+ avoids calling handle_body() when headers end at EOF.
+
+ Graduated to 'master'.
+ cf. <axLhAERdAK4Wd3u9@pks.im>
+ source: <20261122140347.41990-1-gitster@pobox.com>
+
+
+* jm/remote-curl-exact-option-names (2026-12-08) 1 commit
+  (merged to 'next' on 2026-12-12 at 4815c74815)
+ + remote-curl: match option names exactly
+
+ The 'remote-curl' helper has been updated to match option names exactly
+ with xstrncmpz() instead of strncmp(), so abbreviated or empty option
+ names are rejected as 'unsupported' instead of matching known options.
+
+ Graduated to 'master'.
+ cf. <xmqqse07t1l8.fsf@gitster.g>
+ source: <pull.2356.git.1796737236039.gitgitgadget@gmail.com>
+
+
+* jm/worktree-rebase-bisect-checked-out (2026-12-01) 3 commits
+  (merged to 'next' on 2026-12-06 at 8716c344f6)
+ + ref-filter: name the worktree of a branch being rebased or bisected
+ + doc: for-each-ref: say how to read %(worktreepath) safely
+ + worktree remove: refuse a worktree in the middle of an operation
+
+ The 'git worktree remove' command has been updated to refuse to remove
+ a worktree in the middle of a rebase or bisect operation unless
+ '--force' is given. The '%(worktreepath)' atom and 'git branch'
+ command now correctly identify the worktree that is rebasing or
+ bisecting a branch.
+
+ Graduated to 'master'.
+ cf. <5f7111ef-f6de-41ab-9a94-50eca30176f9@gmail.com>
+ cf. <xmqq1p7uf1rw.fsf@gitster.g>
+ source: <20261202072850.1555-1-me@jaspermayone.com>
+
+
+* jt/midx-remove-global-state (2026-12-01) 5 commits
+  (merged to 'next' on 2026-12-06 at 69313d66de)
+ + builtin/multi-pack-index: de-globalize options handling
+ + builtin/multi-pack-index: simplify how common options are wired up
+ + builtin/multi-pack-index: drop top-level options
+ + builtin/multi-pack-index: get rid of `the_repository`
+ + builtin/multi-pack-index: resolve default object directory lazily
+
+ The 'git multi-pack-index' builtin has been cleaned up by removing
+ references to 'the_repository', dropping top-level '--object-dir='
+ and '--[no-]progress' options so they are only parsed by
+ subcommands, and eliminating global options state.
+
+ Graduated to 'master'.
+ cf. <axBBhZVBmKH4N_uI@pks.im>
+ source: <cover.1796147221.git.jltobler@gmail.com>
+
+
+* lb/reflog-expire-once (2026-12-01) 2 commits
+  (merged to 'next' on 2026-12-06 at 195f13afde)
+ + builtin/reflog: expire each reflog only once
+ + builtin/reflog: expire --all and named refs in one loop
+
+ 'git reflog expire' has been updated to unify its '--all' and
+ named-ref loops and skip any reflog already processed in the same
+ run, avoiding duplicate output and '--updateref' entry loss when a
+ reflog is named more than once.
+
+ Graduated to 'master'.
+ cf. <axLKMpPJcxCjiVKl@pks.im>
+ source: <cover.1796138650.git.laveeshb@laveeshbansal.com>
+
+
+* ns/push-quote-hints (2026-12-04) 1 commit
+  (merged to 'next' on 2026-12-06 at 181fda6c3b)
+ + push: shell-quote names in suggested push commands
+
+ Suggested 'git push' commands printed on error and advice paths have
+ been updated to shell-quote remote, branch, and refspec names via
+ sq_quote_buf_pretty(), keeping ordinary names bare while wrapping names
+ containing shell metacharacters in single quotes.
+
+ Graduated to 'master'.
+ cf. <xmqqik16arbm.fsf@gitster.g>
+ source: <pull.2336.v3.git.1796399103262.gitgitgadget@gmail.com>
+
+
+* og/refs-debug-free-iterator (2026-12-08) 1 commit
+  (merged to 'next' on 2026-12-14 at 244b56dba8)
+ + refs/debug: free the wrapped ref iterator
+
+ The debug ref-iterator wrapper in refs/debug.c previously invoked
+ the wrapped iterator's '.release' callback directly, leaking the
+ wrapped iterator structure itself.  It now calls ref_iterator_free()
+ instead, and a tracing test has been added.
+
+ Graduated to 'master'.
+ cf. <axq0Fd_GkGdiSZ20@pks.im>
+ cf. <xmqqv750hdd8.fsf@gitster.g>
+ source: <pull.2332.v3.git.1796738800205.gitgitgadget@gmail.com>
+
+
+* ps/reflog-expire-perf (2026-12-02) 4 commits
+  (merged to 'next' on 2026-12-06 at 4424ad2c13)
+ + Documentation/config: fix typo in "maintenance.reflog-expire.auto"
+ + builtin/maintenance: only consider `gc.reflogExpire` for "--auto"
+ + refs/reftable: don't write new table when expire is a no-op
+ + refs/reftable: don't write new table on dry-run expire
+
+ The reftable backend has been updated to skip writing tables on dry-run
+ or no-op 'git reflog expire' runs, and 'reflog-expire' auto-maintenance
+ has been changed to evaluate only 'gc.reflogExpire'.
+
+ Graduated to 'master'.
+ cf. <87ik1aqwa2.fsf@dev.null.iotcl.com.invalid>
+ cf. <xmqqwlpmdn7f.fsf@gitster.g>
+ cf. <xmqqo6aydn7c.fsf@gitster.g>
+ source: <20261202-pks-reflog-expire-performance-v2-0-17b2d6dd4867@pks.im>
+
+
+* wo/fast-import-inline-eof (2026-12-09) 1 commit
+  (merged to 'next' on 2026-12-14 at 87976d478c)
+ + fast-import: die on EOF after an inline M command
+ + Merge branch 'jc/strbuf-getwholeline-eof' into wo/fast-import-inline-eof
+ (this branch uses jc/strbuf-getwholeline-eof.)
+
+ 'git fast-import' has been fixed to die on EOF after an inline 'M'
+ command lacking 'data', instead of committing an uninitialized 'oid'
+ from file_change_m().  Now that strbuf_getwholeline() clears on EOF,
+ parse_data() sees an empty buffer and fails as expected.
+
+ Graduated to 'master'.
+ cf. <xmqq4ickistu.fsf@gitster.g>
+ source: <pull.2323.v3.git.1796876271262.gitgitgadget@gmail.com>
+
+
+* xx/split-index-skip-hash (2026-12-06) 1 commit
+  (merged to 'next' on 2026-12-12 at abebbe76a8)
+ + read-cache: hash the shared index even with index.skipHash
+
+ When 'index.skipHash' and 'core.splitIndex' are both enabled, the shared
+ index is now still hashed so its filename and the split-index link
+ extension remain valid, while the split index itself continues to skip
+ hashing.  Workarounds unsetting 'GIT_TEST_SPLIT_INDEX' in the test suite
+ have been removed.
+
+ Graduated to 'master'.
+ cf. <xmqq33s7w5gh.fsf@gitster.g>
+ source: <pull.2337.v3.git.1796616017202.gitgitgadget@gmail.com>
+
+--------------------------------------------------
+[Cooking]
 
 * dc/lib-submodule-update-test-path-is-file (2026-12-22) 1 commit
  - t/lib-submodule-update.sh: use test_path_is_* helpers
@@ -61,7 +392,8 @@ Release tarballs are available at:
  and test_path_is_missing() for clearer failure diagnostics, while
  conditional 'test -f' checks inside 'if' statements stay unchanged.
 
- Needs review.
+ Will merge to 'next'?
+ cf. <xmqq33roduy4.fsf@gitster.g>
  source: <20261223071716.80395-1-divyanshuchandra9027@gmail.com>
 
 
@@ -75,7 +407,7 @@ Release tarballs are available at:
  in one subtest into its own 'setup' test.  Also, test_run_() now uses
  test_declared_prereq() to detect 'EXPENSIVE' tests.
 
- Will merge to 'next'?
+ Will merge to 'next'.
  cf. <xmqq7bh28d3w.fsf@gitster.g>
  cf. <xmqq33rq8c6k.fsf@gitster.g>
  cf. <xmqqy09i6x5g.fsf@gitster.g>
@@ -91,7 +423,7 @@ Release tarballs are available at:
  the string state, so compilers that do not inline it could assume the
  index stayed unchanged and break character class parsing.
 
- Will merge to 'next'?
+ Will merge to 'next'.
  cf. <aykZ1sEE10CQ3s7D@pks.im>
  cf. <xmqqmrpy5eqq.fsf@gitster.g>
  source: <AM0PR02MB553840C67DCE1C80B842AFF2AB592@AM0PR02MB5538.eurprd02.prod.outlook.com>
@@ -108,6 +440,7 @@ Release tarballs are available at:
 
  Will merge to 'next'?
  cf. <xmqqcxqu2ewb.fsf@gitster.g>
+ cf. <xmqqh5g4e1ma.fsf@gitster.g>
  source: <pull.2385.v2.git.1797955513.gitgitgadget@gmail.com>
 
 
@@ -124,7 +457,7 @@ Release tarballs are available at:
  source: <pull.2307.v4.git.1797867650002.gitgitgadget@gmail.com>
 
 
-* nh/submodule-update-worktree-config (2026-12-21) 1 commit
+* nh/submodule-update-worktree-config (2026-12-24) 1 commit
  - submodule: respect worktree config when updating core.worktree
 
  'git submodule update' now uses repo_config_set_worktree_gently() when
@@ -132,9 +465,8 @@ Release tarballs are available at:
  'config.worktree' when 'extensions.worktreeConfig' is enabled instead of
  writing it back to the shared repository config.
 
- Waiting for response.
- cf. <xmqqh5g4sz1w.fsf@gitster.g>
- source: <pull.2386.git.1797913158736.gitgitgadget@gmail.com>
+ Needs review.
+ source: <pull.2386.v2.git.1798167074196.gitgitgadget@gmail.com>
 
 
 * rm/doc-http-config-backticks (2026-12-21) 1 commit
@@ -161,8 +493,6 @@ Release tarballs are available at:
  cf. <xmqq1p79t2ak.fsf@gitster.g>
  source: <pull.2389.git.1797904985664.gitgitgadget@gmail.com>
 
---------------------------------------------------
-[Cooking]
 
 * jc/doc-gitignore-wildcard (2026-12-22) 1 commit
  - gitignore: rewrite wildcard description
@@ -174,6 +504,7 @@ Release tarballs are available at:
 
  Will merge to 'next'?
  cf. <DNR7FK7PRZVA.IULBR9B270BS@lfurio.us>
+ cf. <DNSGK5NI3GAX.3FY173UXRJFOD@lfurio.us>
  source: <xmqqfqvoh72c.fsf@gitster.g>
 
 
@@ -191,40 +522,43 @@ Release tarballs are available at:
 
 
 * dl/grep-function-context-eof (2026-12-19) 1 commit
- - grep: avoid hanging on trailing whitespace with -W
+  (merged to 'next' on 2026-12-24 at d4bfc012bc)
+ + grep: avoid hanging on trailing whitespace with -W
 
  A bug in 'git grep -W' where peeking past trailing empty lines
  could hang on an unterminated whitespace-only line, or show trailing
  lines as function context after a blank line, has been fixed.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <xmqqwlp3nu6c.fsf@gitster.g>
  source: <pull.2377.git.1797675098571.gitgitgadget@gmail.com>
 
 
 * pm/credential-cache-expiry (2026-12-19) 1 commit
- - credential-cache: do not return expired credentials
+  (merged to 'next' on 2026-12-24 at 039cdcc049)
+ + credential-cache: do not return expired credentials
 
  The credential-cache daemon has been updated so lookup_credential()
  skips entries whose expiration timestamp is already in the past,
  preventing expired credentials from being returned after a
  suspend/resume cycle before check_expirations() removes them.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <20261220230513.GA2789069@coredump.intra.peff.net>
  cf. <xmqqecbbqtsk.fsf@gitster.g>
  source: <pull.2522.v3.git.git.1797717339639.gitgitgadget@gmail.com>
 
 
 * sr/upload-pack-wait-for-done-without-haves (2026-12-18) 1 commit
- - upload-pack: acknowledge a wait-for-done request without haves
+  (merged to 'next' on 2026-12-24 at 65b6fe45e1)
+ + upload-pack: acknowledge a wait-for-done request without haves
 
  Protocol v2 'upload-pack' has been fixed to send an acknowledgments
  section for 'wait-for-done' requests that carry no 'have' lines,
  preventing 'git fetch --negotiate-only' and 'push.negotiate' from
  failing when negotiation runs out of commits.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <xmqqcxqvf5ic.fsf@gitster.g>
  cf. <aykf5vyuKiZv8H2T@pks.im>
  source: <pull.2375.git.1797609123818.gitgitgadget@gmail.com>
@@ -247,27 +581,29 @@ Release tarballs are available at:
 
 
 * tj/apply-check-11-byte-diff-git (2026-12-19) 1 commit
- - apply: also check a "diff --git " line of exactly 11 bytes
+  (merged to 'next' on 2026-12-24 at ef044244d1)
+ + apply: also check a "diff --git " line of exactly 11 bytes
 
  'git apply' has been updated to also inspect a trailing 'diff --git '
  line of exactly 11 bytes without a newline at the end of the input,
  instead of skipping it and applying preceding patches without an error.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <xmqqo6afi3oc.fsf@gitster.g>
  source: <20261220021916.1602688-1-tangajoris@gmail.com>
 
 
 * vb/refuse-no-forms-that-crash (2026-12-20) 2 commits
- - diff: refuse --no-ignore-matching-lines
- - apply: refuse --no-directory and --no-whitespace
+  (merged to 'next' on 2026-12-24 at f1ec479ff5)
+ + diff: refuse --no-ignore-matching-lines
+ + apply: refuse --no-directory and --no-whitespace
 
  The '--whitespace', '--directory' options of 'git apply', and the
  '--ignore-matching-lines' option of 'git diff' have been marked with
  'PARSE_OPT_NONEG' so their negated '--no-' forms are refused with an
  error message instead of triggering a BUG().
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <20261220182111.GC2782574@coredump.intra.peff.net>
  source: <20261220163930.666956-1-vanshambhatia66@gmail.com>
 
@@ -303,15 +639,16 @@ Release tarballs are available at:
 
 
 * pl/commit-graph-missing-parent (2026-12-18) 2 commits
- - commit-graph: don’t write stale parent positions when merging layers
- - commit-graph: die instead of BUG() on a missing parent
+  (merged to 'next' on 2026-12-24 at 4e447e951e)
+ + commit-graph: don’t write stale parent positions when merging layers
+ + commit-graph: die instead of BUG() on a missing parent
 
  Merging split commit-graph layers with a missing parent could trigger
  BUG() or silently record wrong parent edges from stale cached positions.
  The fatal check has been changed to die(), and cached positions outside
  retained base layers are now rejected.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <CABPp-BHyhsRaqLXS=8+vPu4LrcMrnb+NkP=TBKAfBxsSum33=g@mail.gmail.com>
  cf. <xmqqcxqxlszi.fsf@gitster.g>
  cf. <xmqqpkuxlw85.fsf@gitster.g>
@@ -320,15 +657,16 @@ Release tarballs are available at:
 
 
 * tc/init-experimental-sha256 (2026-12-15) 2 commits
- - setup: use SHA-256 when experimental features are enabled
- - setup: follow last value of "feature.experimental"
+  (merged to 'next' on 2026-12-24 at a7c8074e83)
+ + setup: use SHA-256 when experimental features are enabled
+ + setup: follow last value of "feature.experimental"
 
  Repo initialization has been updated to honor the last configured value
  of 'feature.experimental' and default new repositories to SHA-256 when
  it is enabled, unless overridden by command-line options, environment
  variables, or 'init.defaultObjectFormat'.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <xmqq1p7i2qre.fsf@gitster.g>
  cf. <xmqqy09pzpij.fsf@gitster.g>
  cf. <xmqqa4m1if0m.fsf@gitster.g>
@@ -553,21 +891,6 @@ Release tarballs are available at:
  source: <pull.2360.git.1797551262279.gitgitgadget@gmail.com>
 
 
-* og/refs-debug-free-iterator (2026-12-08) 1 commit
-  (merged to 'next' on 2026-12-14 at 244b56dba8)
- + refs/debug: free the wrapped ref iterator
-
- The debug ref-iterator wrapper in refs/debug.c previously invoked
- the wrapped iterator's '.release' callback directly, leaking the
- wrapped iterator structure itself.  It now calls ref_iterator_free()
- instead, and a tracing test has been added.
-
- Will merge to 'master'.
- cf. <axq0Fd_GkGdiSZ20@pks.im>
- cf. <xmqqv750hdd8.fsf@gitster.g>
- source: <pull.2332.v3.git.1796738800205.gitgitgadget@gmail.com>
-
-
 * yn/submodule-deinit-metachar (2026-12-11) 1 commit
   (merged to 'next' on 2026-12-16 at 53c45e8dc2)
  + submodule deinit: handle regexp metacharacters in names
@@ -638,7 +961,7 @@ Release tarballs are available at:
  includes 'odb/source-loose.h' or 'git-zlib.h'.
 
  On hold.
- Have ep/loose-object-size-checks and bc/restrict-hex-to-lowercase graduate first.
+ cf. <xmqqecb62btq.fsf@gitster.g>
  cf. <76329912-7dab-433d-8c6c-c38d6be2a162@gmail.com>
  source: <20261207-pks-odb-loose-cleanups-v2-0-7783957b8d65@pks.im>
 
@@ -661,115 +984,27 @@ Release tarballs are available at:
 
 
 * rm/repack-drop-filtered (2026-12-11) 7 commits
- - repack: support --filter=blob:none with --drop-filtered
- - repack-filtered: iterate promisor packs in pack order
- - repack: preserve HEAD and worktree blobs with --drop-filtered
- - read-cache: add read_index_from_ext() with READ_INDEX_READ_ONLY
- - repack: respect kept packs, --local, and preciousObjects
- - repack: reject incompatible options with --drop-filtered
- - repack: do not filter non-promisor pack with --drop-filtered
+  (merged to 'next' on 2026-12-24 at 5bb7c4a85c)
+ + repack: support --filter=blob:none with --drop-filtered
+ + repack-filtered: iterate promisor packs in pack order
+ + repack: preserve HEAD and worktree blobs with --drop-filtered
+ + read-cache: add read_index_from_ext() with READ_INDEX_READ_ONLY
+ + repack: respect kept packs, --local, and preciousObjects
+ + repack: reject incompatible options with --drop-filtered
+ + repack: do not filter non-promisor pack with --drop-filtered
 
  The '--drop-filtered' option of 'git repack' has been hardened to
  preserve locally created, 'HEAD', and worktree blobs, reject conflicting
  options, and honor kept packs and '--local', while adding pack-order
  scanning and '--filter=blob:none' support.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <xmqq1p7kit0q.fsf@gitster.g>
  cf. <xmqq5wwwithe.fsf@gitster.g>
  cf. <xmqqfqvqdgah.fsf@gitster.g>
  cf. <xmqqy09siw9e.fsf@gitster.g>
  cf. <CAGWgyh_AJRy3Co0RY=i=-nKGL4DotDXz=-BwDCjxuGmVLOpw7A@mail.gmail.com>
  source: <pull.2352.v2.git.1797014251.gitgitgadget@gmail.com>
-
-
-* xx/split-index-skip-hash (2026-12-06) 1 commit
-  (merged to 'next' on 2026-12-12 at abebbe76a8)
- + read-cache: hash the shared index even with index.skipHash
-
- When 'index.skipHash' and 'core.splitIndex' are both enabled, the shared
- index is now still hashed so its filename and the split-index link
- extension remain valid, while the split index itself continues to skip
- hashing.  Workarounds unsetting 'GIT_TEST_SPLIT_INDEX' in the test suite
- have been removed.
-
- Will merge to 'master'.
- cf. <xmqq33s7w5gh.fsf@gitster.g>
- source: <pull.2337.v3.git.1796616017202.gitgitgadget@gmail.com>
-
-
-* jm/remote-curl-exact-option-names (2026-12-08) 1 commit
-  (merged to 'next' on 2026-12-12 at 4815c74815)
- + remote-curl: match option names exactly
-
- The 'remote-curl' helper has been updated to match option names exactly
- with xstrncmpz() instead of strncmp(), so abbreviated or empty option
- names are rejected as 'unsupported' instead of matching known options.
-
- Will merge to 'master'.
- cf. <xmqqse07t1l8.fsf@gitster.g>
- source: <pull.2356.git.1796737236039.gitgitgadget@gmail.com>
-
-
-* ep/size_t-object-and-buffer-sizes (2026-12-08) 4 commits
-  (merged to 'next' on 2026-12-12 at a1fccf70ca)
- + convert: use size_t for text statistics and ident counts
- + convert: use size_t for buffer sizes
- + diff: use size_t for the allocation size of word-diff buffers
- + odb: use size_t for the length of objects to write
-
- Various object-writing, word-diff buffer, and conversion helpers have
- been updated to use 'size_t' instead of 'unsigned long', 'long', or
- 'int', preventing truncation and counter overflows on files and word
- diffs exceeding 32-bit limits.
-
- Will merge to 'master'.
- cf. <xmqqh5gmsrrz.fsf@gitster.g>
- source: <cover.1796723455.git.gitter.spiros@gmail.com>
-
-
-* df/clone-dissociate-worktree (2026-12-09) 1 commit
-  (merged to 'next' on 2026-12-13 at 0bd9c2477c)
- + clone: pass work tree to repack child of --dissociate
-
- When 'git clone --dissociate' spawns 'git repack' before checkout,
- 'GIT_WORK_TREE' has been passed to the child process so that an
- auto-started fsmonitor daemon watches the new work tree instead of the
- directory where 'git clone' was invoked.
-
- Will merge to 'master'.
- cf. <xmqqo6askeie.fsf@gitster.g>
- source: <pull.2346.v2.git.1796835092723.gitgitgadget@gmail.com>
-
-
-* ia/worktree-remove-untracked (2026-12-07) 1 commit
-  (merged to 'next' on 2026-12-12 at cd505a33f0)
- + worktree remove: ignore status.showUntrackedFiles
-
- 'git worktree remove' has been updated to pass
- '--untracked-files=normal' to its internal 'git status' check, so that
- 'status.showUntrackedFiles=no' no longer lets a worktree with untracked
- files be removed without '--force'.
-
- Will merge to 'master'.
- cf. <xmqqbj6wze2c.fsf@gitster.g>
- source: <pull.2354.git.1796687119147.gitgitgadget@gmail.com>
-
-
-* wo/fast-import-inline-eof (2026-12-09) 1 commit
-  (merged to 'next' on 2026-12-14 at 87976d478c)
- + fast-import: die on EOF after an inline M command
- + Merge branch 'jc/strbuf-getwholeline-eof' into wo/fast-import-inline-eof
- (this branch uses jc/strbuf-getwholeline-eof.)
-
- 'git fast-import' has been fixed to die on EOF after an inline 'M'
- command lacking 'data', instead of committing an uninitialized 'oid'
- from file_change_m().  Now that strbuf_getwholeline() clears on EOF,
- parse_data() sees an empty buffer and fails as expected.
-
- Will merge to 'master'.
- cf. <xmqq4ickistu.fsf@gitster.g>
- source: <pull.2323.v3.git.1796876271262.gitgitgadget@gmail.com>
 
 
 * ps/fetch-pack-honor-fsck-config (2026-12-14) 7 commits
@@ -814,60 +1049,11 @@ Release tarballs are available at:
  that do not use the setting (like 'git push' or 'git remote -v') from
  emitting spurious warnings about unrecognized values.
 
- Waiting for response.
- cf. <xmqqh5g4ojh8.fsf@gitster.g>
+ Needs review.
  cf. <xmqq1p78oj0k.fsf@gitster.g>
+ cf. <xmqqh5g4ojh8.fsf@gitster.g>
+ cf. <DNSO6CPO7KR5.1YKGF8III85EA@lfurio.us>
  source: <20261208022943.3357950-1-m@lfurio.us>
-
-
-* ag/dir-ignore-empty-lines (2026-12-08) 1 commit
-  (merged to 'next' on 2026-12-14 at b1d1e1d35c)
- + dir: ignore CRLF-empty and space-only lines in pattern files
-
- add_patterns_from_buffer() has been updated to skip calling
- add_pattern() when stripping CR and trailing spaces leaves an empty
- string, preventing trailing-slash path arguments to 'git
- check-ignore' from matching and avoiding warnings and full-index
- expansion in cone-mode sparse-checkout.
-
- Will merge to 'master'.
- cf. <axrBGbf8BKgLRrc4@pks.im>
- cf. <DNHH5JKN4YOE.3F50S80FE272I@lfurio.us>
- cf. <xmqqtskkfr90.fsf@gitster.g>
- source: <20261208104229.13217-1-aniketgupta3001@gmail.com>
-
-
-* jt/midx-remove-global-state (2026-12-01) 5 commits
-  (merged to 'next' on 2026-12-06 at 69313d66de)
- + builtin/multi-pack-index: de-globalize options handling
- + builtin/multi-pack-index: simplify how common options are wired up
- + builtin/multi-pack-index: drop top-level options
- + builtin/multi-pack-index: get rid of `the_repository`
- + builtin/multi-pack-index: resolve default object directory lazily
-
- The 'git multi-pack-index' builtin has been cleaned up by removing
- references to 'the_repository', dropping top-level '--object-dir='
- and '--[no-]progress' options so they are only parsed by
- subcommands, and eliminating global options state.
-
- Will merge to 'master'.
- cf. <axBBhZVBmKH4N_uI@pks.im>
- source: <cover.1796147221.git.jltobler@gmail.com>
-
-
-* lb/reflog-expire-once (2026-12-01) 2 commits
-  (merged to 'next' on 2026-12-06 at 195f13afde)
- + builtin/reflog: expire each reflog only once
- + builtin/reflog: expire --all and named refs in one loop
-
- 'git reflog expire' has been updated to unify its '--all' and
- named-ref loops and skip any reflog already processed in the same
- run, avoiding duplicate output and '--updateref' entry loss when a
- reflog is named more than once.
-
- Will merge to 'master'.
- cf. <axLKMpPJcxCjiVKl@pks.im>
- source: <cover.1796138650.git.laveeshb@laveeshbansal.com>
 
 
 * dm/filter-branch-state-map-validation (2026-12-16) 1 commit
@@ -911,24 +1097,6 @@ Release tarballs are available at:
  source: <20261214-b4-pks-pack-objects-repack-links-with-missing-objects-v4-1-da40a079ad3f@pks.im>
 
 
-* ps/reflog-expire-perf (2026-12-02) 4 commits
-  (merged to 'next' on 2026-12-06 at 4424ad2c13)
- + Documentation/config: fix typo in "maintenance.reflog-expire.auto"
- + builtin/maintenance: only consider `gc.reflogExpire` for "--auto"
- + refs/reftable: don't write new table when expire is a no-op
- + refs/reftable: don't write new table on dry-run expire
-
- The reftable backend has been updated to skip writing tables on dry-run
- or no-op 'git reflog expire' runs, and 'reflog-expire' auto-maintenance
- has been changed to evaluate only 'gc.reflogExpire'.
-
- Will merge to 'master'.
- cf. <87ik1aqwa2.fsf@dev.null.iotcl.com.invalid>
- cf. <xmqqwlpmdn7f.fsf@gitster.g>
- cf. <xmqqo6aydn7c.fsf@gitster.g>
- source: <20261202-pks-reflog-expire-performance-v2-0-17b2d6dd4867@pks.im>
-
-
 * yn/submodule-worktree-config (2026-12-09) 4 commits
  - submodule init: copy submodule.<name>.gitdir to config.worktree
  - submodule: store settings in worktree config when enabled
@@ -942,85 +1110,6 @@ Release tarballs are available at:
 
  Needs review.
  source: <pull.2306.v5.git.1796827838.gitgitgadget@gmail.com>
-
-
-* cc/promisor-remote-without-repo (2026-11-26) 2 commits
-  (merged to 'next' on 2026-12-06 at da78b17958)
- + promisor-remote: fix crash without a repository
- + promisor-remote: pass a repository to promisor_remote_reply()
-
- promisor_remote_reply() has been updated to take a repository parameter
- and return early without accepting any promisor remote when called
- without a real repository (such as when git ls-remote runs outside a
- repository), preventing crashes when writing config.
-
- Will merge to 'master'.
- cf. <aw555MxNdMwTvtQ1@pks.im>
- cf. <xmqq7bhmdn76.fsf@gitster.g>
- source: <20261126141626.914848-4-christian.couder@gmail.com>
-
-
-* ep/diff-optional-locks (2026-12-08) 1 commit
-  (merged to 'next' on 2026-12-13 at f0094484e7)
- + diff: honor --no-optional-locks when refreshing the index
-
- 'git diff' has been taught to honor '--no-optional-locks' and
- 'GIT_OPTIONAL_LOCKS' when opportunistically refreshing the index on
- disk, avoiding index lock contention for background callers.
-
- Will merge to 'master'.
- cf. <xmqqfqw4kcur.fsf@gitster.g>
- source: <20261208-diff-optional-locks-v2-1-c8bcc406549a@prans.net>
-
-
-* ag/refs-files-symref-fsync (2026-12-07) 3 commits
-  (merged to 'next' on 2026-12-09 at ce4c7fe2d8)
- + refs/files: sync symbolic refs to disk
- + refs/files: use the fd we already have in write_ref_to_lockfile()
- + t: add test_trace2_counter() and use it for fsync checks
-
- The files ref backend has been updated so create_symref_lock() flushes
- and syncs symbolic reference lock files to disk when
- 'core.fsync=reference' is configured, preventing empty '.git/HEAD' files
- after an unclean shutdown.
-
- Will merge to 'master'.
- cf. <axemx0cfoErGhqNV@pks.im>
- source: <20261207180319.75257-1-amanganapathy@gmail.com>
-
-
-* ds/delta-islands-revisit-trees (2026-12-04) 1 commit
-  (merged to 'next' on 2026-12-06 at 59aa72c85e)
- + delta-islands: revisit trees with new delta marks
-
- resolve_tree_islands() has been updated to use a depth-priority queue
- that revisits subtrees whenever their island marks gain new
- bits. Previously, shared subtrees seen first at a shallower depth could
- miss marks from deeper parents and allow cross-island deltas.
-
- Will merge to 'master'.
- cf. <CABPp-BGJzve3Ci7srGvJYfJ8Bb01VpvKMHocfhZVWoCXEPOrkA@mail.gmail.com>
- source: <pull.2343.v2.git.1796422378001.gitgitgadget@gmail.com>
-
-
-* jc/strbuf-getwholeline-eof (2026-11-22) 6 commits
-  (merged to 'next' on 2026-12-06 at d925d24d88)
- + t7301, t9300: test EOF loops fixed by clearing strbuf upon EOF
- + strbuf_getwholeline(): clear strbuf upon EOF
- + t9300: demonstrate fast-import re-parsing heredoc delimiter at EOF
- + t7301: demonstrate "clean -i" ask mode deleting past EOF
- + t4201: demonstrate shortlog reusing stale buffer on EOF
- + mailinfo: do not call handle_body() when headers end at EOF
- (this branch is used by wo/fast-import-inline-eof.)
-
- strbuf_getwholeline() and its frontends have been updated to clear the
- buffer on feof(), fixing stale-buffer bugs and infinite loops in 'git
- shortlog', 'git clean -i', and 'git fast-import'; 'git mailinfo' also
- avoids calling handle_body() when headers end at EOF.
-
- Will merge to 'master'.
- cf. <axLhAERdAK4Wd3u9@pks.im>
- source: <20261122140347.41990-1-gitster@pobox.com>
 
 
 * ps/packfile-lifecycle (2026-12-18) 7 commits
@@ -1088,20 +1177,6 @@ Release tarballs are available at:
  source: <20261130162210.3368215-1-dmnk@google.com>
 
 
-* ns/push-quote-hints (2026-12-04) 1 commit
-  (merged to 'next' on 2026-12-06 at 181fda6c3b)
- + push: shell-quote names in suggested push commands
-
- Suggested 'git push' commands printed on error and advice paths have
- been updated to shell-quote remote, branch, and refspec names via
- sq_quote_buf_pretty(), keeping ordinary names bare while wrapping names
- containing shell metacharacters in single quotes.
-
- Will merge to 'master'.
- cf. <xmqqik16arbm.fsf@gitster.g>
- source: <pull.2336.v3.git.1796399103262.gitgitgadget@gmail.com>
-
-
 * aa/status-submodule-url-sync (2026-12-04) 4 commits
  - status: test submodule URL warnings
  - status: preserve customized submodule remotes
@@ -1165,22 +1240,6 @@ Release tarballs are available at:
 
  Needs review.
  source: <20261202162351.21591-1-taahol@utu.fi>
-
-
-* ag/bundle-uri-relative-url-gently (2026-12-06) 3 commits
-  (merged to 'next' on 2026-12-09 at f86bfda9d0)
- + bundle-uri: do not die on unresolvable relative URIs
- + remote: name the original URL when relative_url() fails
- + remote: add relative_url_gently()
-
- relative_url_gently() has been added and used when parsing bundle lists
- so unresolvable relative URIs report an error instead of aborting 'git
- clone'.  Error messages from relative_url() now also name the original
- base URL instead of the partially stripped string.
-
- Will merge to 'master'.
- cf. <axZb-yuCfcFKILQ9@pks.im>
- source: <20261206200044.98397-1-aniketgupta3001@gmail.com>
 
 
 * ar/submodule-worktree-checkout (2026-11-23) 5 commits
@@ -1326,15 +1385,16 @@ Release tarballs are available at:
 
 
 * we/credential-parse-options (2026-11-14) 3 commits
- - credential: parse subcommands with OPT_SUBCOMMAND
- - credential: move each subcommand into its own function
- - credential: make -h output and SYNOPSIS agree
+  (merged to 'next' on 2026-12-24 at ea528492b0)
+ + credential: parse subcommands with OPT_SUBCOMMAND
+ + credential: move each subcommand into its own function
+ + credential: make -h output and SYNOPSIS agree
 
  The subcommand dispatcher of 'git credential' has been converted to
  use the parse-options API, bringing its error reporting and usage
  string generation in line with other built-ins.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <20261123014412.35076-1-laveeshb@laveeshbansal.com>
  cf. <CAKrRMNreGdjSdqaFCe+U=dZRdRoVceUd66b4PEMLovrDMWzHUw@mail.gmail.com>
  cf. <20261123165231.58660-1-laveeshb@laveeshbansal.com>
@@ -1354,29 +1414,12 @@ Release tarballs are available at:
  Expecting a reroll.
  cf. <58366597-b3d0-4fd2-9ae5-2cfe1df8dfdc@gmail.com>
  cf. <90f09054-9013-46f6-b4de-9be88d1f3126@gmail.com>
+ cf. <a05264eb-acb8-40c0-898b-cd3280f013fb@gmail.com>
  cf. <xmqqa4ngpcjq.fsf@gitster.g>
  cf. <xmqqfqw5mxl2.fsf@gitster.g>
  cf. <xmqqtslnmc9b.fsf@gitster.g>
- cf. <a05264eb-acb8-40c0-898b-cd3280f013fb@gmail.com>
+ cf. <xmqqzetwayki.fsf@gitster.g>
  source: <pull.2264.git.1794337920.gitgitgadget@gmail.com>
-
-
-* jm/worktree-rebase-bisect-checked-out (2026-12-01) 3 commits
-  (merged to 'next' on 2026-12-06 at 8716c344f6)
- + ref-filter: name the worktree of a branch being rebased or bisected
- + doc: for-each-ref: say how to read %(worktreepath) safely
- + worktree remove: refuse a worktree in the middle of an operation
-
- The 'git worktree remove' command has been updated to refuse to remove
- a worktree in the middle of a rebase or bisect operation unless
- '--force' is given. The '%(worktreepath)' atom and 'git branch'
- command now correctly identify the worktree that is rebasing or
- bisecting a branch.
-
- Will merge to 'master'.
- cf. <5f7111ef-f6de-41ab-9a94-50eca30176f9@gmail.com>
- cf. <xmqq1p7uf1rw.fsf@gitster.g>
- source: <20261202072850.1555-1-me@jaspermayone.com>
 
 
 * tc/push-multiple-force-with-lease (2026-11-04) 1 commit
@@ -1389,21 +1432,6 @@ Release tarballs are available at:
 
  Needs review.
  source: <20261104184950.403069-1-tyler@tylercipriani.com>
-
-
-* hn/ccache-sloppiness-for-pch (2026-12-08) 1 commit
-  (merged to 'next' on 2026-12-13 at 244eda0fde)
- + Makefile: let ccache cache objects built with the precompiled header
-
- The build procedure using GNU Make has been updated to export
- 'CCACHE_SLOPPINESS' with 'pch_defines' and 'time_macros', and to pass
- '-Xclang -fno-pch-timestamp' when supported, when building with the
- precompiled header so 'ccache' can cache the resulting objects.
-
- Will merge to 'master'.
- cf. <5e61e9c3-b7f8-4775-9041-6fe56ecbeb39@gmail.com>
- cf. <xmqq1p7poimr.fsf@gitster.g>
- source: <pull.2464.v4.git.git.1796723016575.gitgitgadget@gmail.com>
 
 
 * ps/rerere-subcommands (2026-11-19) 13 commits
@@ -1520,36 +1548,25 @@ Release tarballs are available at:
 
 
 * tb/negotiator-skipping-parse-parents (2026-10-26) 2 commits
- - negotiator/skipping.c: parse parents before queueing
- - negotiator/default.c: mark commits seen only after parsing
+  (merged to 'next' on 2026-12-24 at b80f7f4e6a)
+ + negotiator/skipping.c: parse parents before queueing
+ + negotiator/default.c: mark commits seen only after parsing
 
  The default and skipping fetch negotiators have been updated to mark
  commits as seen only after parsing succeeds, leaving unparsable commits
  out of the priority queue.  The skipping negotiator also parses commits
  before queueing so parents sort by actual commit date.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <xmqqo6aedh7w.fsf@gitster.g>
  cf. <xmqqjyl2dgak.fsf@gitster.g>
  cf. <xmqqbj6edftw.fsf@gitster.g>
  source: <cover.1793058562.git.ttaylorr@openai.com>
 
 
-* ag/fsck-connectivity-count (2026-12-02) 1 commit
-  (merged to 'next' on 2026-12-06 at f447075295)
- + fsck: report the number of objects in the connectivity message
-
- The verbose "Checking connectivity" message in 'git fsck' has been
- updated to report the actual number of objects instead of the size
- of the object hash bucket array.
-
- Will merge to 'master'.
- cf. <axE0kcdCmbt7WM9w@pks.im>
- source: <20261202200909.38901-1-aniketgupta3001@gmail.com>
-
-
 * hn/fetch-shallow-v2-fix (2026-10-20) 1 commit
- - upload-pack: fix slow fetches from a shallow repository
+  (merged to 'next' on 2026-12-24 at 88030a153e)
+ + upload-pack: fix slow fetches from a shallow repository
 
  The server-side computation of shallow boundaries for a protocol v2
  fetch from a shallow repository has been optimized by directly
@@ -1559,17 +1576,18 @@ Release tarballs are available at:
  visit each commit exactly once, preventing hangs on repositories
  with long histories.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <xmqqsdzqdi58.fsf@gitster.g>
  source: <pull.2455.v2.git.git.1792503631364.gitgitgadget@gmail.com>
 
 
 * rk/mktree-batch-tests (2026-11-10) 1 commit
- - t1010: add basic tests for mktree --batch
+  (merged to 'next' on 2026-12-24 at 10903e57b0)
+ + t1010: add basic tests for mktree --batch
 
  Basic tests for the batch mode of 'git mktree' have been added.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <xmqqmrrfm418.fsf@gitster.g>
  source: <pull.2270.v2.git.1794348807240.gitgitgadget@gmail.com>
 
@@ -1600,8 +1618,9 @@ Release tarballs are available at:
 
 
 * ep/status-missing-upstream (2026-12-08) 2 commits
- - status: reword message for a missing upstream branch
- - remote: reject "upstream" @{push} to another remote
+  (merged to 'next' on 2026-12-24 at f06c045ef4)
+ + status: reword message for a missing upstream branch
+ + remote: reject "upstream" @{push} to another remote
 
  The message given by 'git status' and 'git checkout' when the upstream
  branch does not exist has been reworded to say so and suggest 'git
@@ -1609,39 +1628,36 @@ Release tarballs are available at:
  Cross-remote '@{push}' with 'push.default=upstream' has also been
  rejected.
 
- Will merge to 'next'?
+ Will merge to 'master'.
  cf. <xmqq5wwndldw.fsf@gitster.g>
  cf. <xmqqwlp3c5w2.fsf@gitster.g>
  source: <cover.1796726864.git.gitter.spiros@gmail.com>
 
 
-* hn/branch-delete-merged-squash (2026-12-09) 8 commits
- - branch: let --delete-merged remove the worktrees of merged branches
- - branch: say which worktree keeps --delete-merged from deleting a branch
- - branch: list the branches --delete-merged deletes in name order
- - branch: let --delete-integrated find branches merged onto changed files
- - branch: add --delete-integrated for rebased or squash-merged branches
- - branch: let --dry-run preview -d and -D
- - branch: let delete_branches() name where a branch landed
- - branch: move the deleteMerged opt-out check into a helper
+* hn/branch-delete-merged-squash (2026-12-24) 13 commits
+ . worktree remove: let --delete-merged take --force twice
+ . worktree remove: let --delete-merged take --force
+ . worktree remove: add --delete-merged and --delete-integrated
+ . worktree: let other callers check what blocks a removal
+ . worktree remove: add --delete-branch
+ . branch: say which worktree keeps --delete-merged from deleting a branch
+ . branch: list the branches --delete-merged deletes in name order
+ . branch: let --delete-integrated find branches merged onto changed files
+ . branch: add --delete-integrated for rebased or squash-merged branches
+ . branch: let --dry-run preview -d and -D
+ . branch: let delete_branches() name where a branch landed
+ . branch: move the deleteMerged opt-out check into a helper
+ . branch: move branch deletion to branch.c
 
  A new '--delete-integrated' option has been added to 'git branch' to
- delete branches whose changes landed via squash or rebase merges, and
- '--remove-worktrees' has been added to remove linked worktrees holding
- deleted branches.  The '--dry-run' option also works with '-d' and
- '-D'.
+ delete branches whose changes landed via squash or rebase merges, with
+ '--dry-run' support extended to '-d' and '-D'.  'git worktree remove'
+ has also been taught '--delete-branch', '--delete-merged', and
+ '--delete-integrated' to remove merged branches with their worktrees.
 
- Expecting a reroll.
- cf. <CAHwyqnVFzgXN3CBuWAg5DJ_+_JWOYxFU6hCYethubQ7hXwbRTQ@mail.gmail.com>
- cf. <CAHwyqnVMBQrSocXSdHQ+=D7T3mX514rmZxDWt8JYBAmcfDK3hA@mail.gmail.com>
- cf. <xmqqa4lzdn8k.fsf@gitster.g>
- cf. <xmqqbj6e8dkk.fsf@gitster.g>
- cf. <xmqqfqvq6v88.fsf@gitster.g>
- cf. <xmqqfqvq8eyk.fsf@gitster.g>
- cf. <xmqqjylhmyie.fsf@gitster.g>
- cf. <20261222005843.39268-1-haraldnordgren@gmail.com>
- cf. <20261222010052.45184-1-haraldnordgren@gmail.com>
- source: <pull.2425.v12.git.git.1796837344.gitgitgadget@gmail.com>
+ On hold.
+ cf. <xmqqld5e2c9k.fsf@gitster.g>
+ source: <pull.2425.v13.git.git.1798108979.gitgitgadget@gmail.com>
 
 
 * yn/worktree-repair-fix (2026-12-17) 5 commits
@@ -1669,7 +1685,7 @@ Release tarballs are available at:
  been updated and moved to a standalone guide to make it easier  for
  users to understand and reference.
 
- Will merge to 'next'?
+ Will merge to 'next'.
  cf. <xmqq8q1i2d1n.fsf@gitster.g>
  cf. <EC21C0EC-1254-40A7-AC86-FD866EAC4B68@gmail.com>
  source: <pull.2250.v8.git.1797866290804.gitgitgadget@gmail.com>
@@ -1701,7 +1717,9 @@ Release tarballs are available at:
  new '--ignore-pack-keep-from' option, allowing it to ignore their
  '.keep' files.
 
- Needs review.
+ Expecting a reroll.
+ cf. <20261223091114.94063-1-haraldnordgren@gmail.com>
+ cf. <SJ0PR84MB299303CC556B625C8C2F9EFADD26A@SJ0PR84MB2993.NAMPRD84.PROD.OUTLOOK.COM>
  source: <pull.2219.v6.git.1798012195.gitgitgadget@gmail.com>
 
 
@@ -1719,7 +1737,9 @@ Release tarballs are available at:
  a newer upstream, and now correctly suggest force-pushing instead of
  pulling.
 
- Needs review.
+ Expecting a reroll.
+ cf. <20261223102919.86577-1-haraldnordgren@gmail.com>
+ cf. <xmqqecb8firw.fsf@gitster.g>
  source: <pull.2437.v2.git.git.1797980313.gitgitgadget@gmail.com>
 
 
@@ -1799,6 +1819,7 @@ and showed good fit to the system in the future, unless noted otherwise.
  Waiting for response for too long, stalled.
  cf. <CAHk-=wh6X3V49_RmYadHe-9+vEML1jDp2coy2YGBzrDqyDF1rg@mail.gmail.com>
  cf. <CAL71e4MwD+OgY156_3NvO8rSeR-_PyXTfKRSj2KR-3BteBXCOg@mail.gmail.com>
+ cf. <CAL71e4OLSfTzYceTmtOp5hf6vor8ZRSFquOYm__c4U=n_SC3=w@mail.gmail.com>
  cf. <CAL71e4Pp=rZSKd+vC9anjEVHS=a6DOoK-HC_Z+3vDaqjo0+6+Q@mail.gmail.com>
  cf. <CAL71e4PqEQkGoont3tL5wJWd1_itsaaxfX+DOkLj64x-S7xR1A@mail.gmail.com>
  cf. <augrFe35Zci2mG+j@szeder.dev>
@@ -1808,4 +1829,5 @@ and showed good fit to the system in the future, unless noted otherwise.
  cf. <xmqq5wyg1kus.fsf@gitster.g>
  cf. <xmqqo6awzgk2.fsf@gitster.g>
  cf. <xmqqy0b7w5kg.fsf@gitster.g>
+ cf. <ayyUFK6f5aEngRnG@rotor.lan>
  source: <20261031065525.19883-2-torvalds@kernel.org>
