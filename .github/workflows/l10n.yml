@@ -1,4 +1,4 @@
-name: git-l10n
+name:help
 
 # Use pull_request_target to post localization check reports on PRs from
 # forks. The check job only reads the PR's Git objects in a bare repository,
