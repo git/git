@@ -1102,6 +1102,11 @@ static const char *pathspec_single_path(const struct pathspec *ps)
 static void set_pathspec_to_single_path(struct pathspec *ps, const char *path)
 {
 	const char *paths[2] = { path, NULL };
+	const char *current = pathspec_single_path(ps);
+
+	/* Avoid clearing and re-parsing the pathspec if it doesn't change */
+	if (current && !strcmp(current, path))
+		return;
 
 	clear_pathspec(ps);
 	parse_pathspec(ps,
@@ -1191,6 +1196,7 @@ static int log_tree_diff(struct rev_info *opt, struct commit *commit, struct log
 	struct object_id *oid;
 	int is_merge;
 	int all_need_diff = opt->diff || opt->diffopt.flags.exit_with_status;
+	char *path = NULL;
 
 	if (!all_need_diff && !opt->merges_need_diff)
 		return 0;
@@ -1242,10 +1248,19 @@ static int log_tree_diff(struct rev_info *opt, struct commit *commit, struct log
 			return 0;
 	}
 
+	if (is_merge && opt->diffopt.flags.follow_renames &&
+	    opt->diffopt.flags.follow_merges)
+		path = xstrdup_or_null(
+			pathspec_single_path(&opt->diffopt.pathspec));
+
 	showed_log = 0;
 	for (;;) {
 		struct commit *parent = parents->item;
 
+		/* Diff each parent with the path of the merge */
+		if (path)
+			set_pathspec_to_single_path(&opt->diffopt.pathspec,
+						    path);
 		parse_commit_or_die(parent);
 		diff_tree_oid(get_commit_tree_oid(parent),
 			      oid, "", &opt->diffopt);
@@ -1260,6 +1275,10 @@ static int log_tree_diff(struct rev_info *opt, struct commit *commit, struct log
 		log->parent = parents->item;
 		opt->loginfo = log;
 	}
+	/* Propagate to parents starting from the path of the merge, too */
+	if (path)
+		set_pathspec_to_single_path(&opt->diffopt.pathspec, path);
+	free(path);
 	return showed_log;
 }
 
@@ -1279,11 +1298,8 @@ int log_tree_commit(struct rev_info *opt, struct commit *commit)
 	if (opt->diffopt.flags.follow_renames &&
 	    opt->diffopt.flags.follow_merges) {
 		const char *stored = recall_follow_pathspec(opt, commit);
-		if (stored) {
-			const char *current = pathspec_single_path(&opt->diffopt.pathspec);
-			if (!current || strcmp(current, stored))
-				set_pathspec_to_single_path(&opt->diffopt.pathspec, stored);
-		}
+		if (stored)
+			set_pathspec_to_single_path(&opt->diffopt.pathspec, stored);
 	}
 
 	if (opt->track_linear && !opt->linear && !opt->reverse_output_stage)

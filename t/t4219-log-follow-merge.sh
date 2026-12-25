@@ -149,4 +149,20 @@ test_expect_success '--follow=merges follows renames through a fork in a single 
 	test_cmp expect actual.sorted
 '
 
+test_expect_success '--follow=merges follows renames through a fork with -m' '
+	git -C diamond log --follow=merges -m --pretty=tformat:%s path >log &&
+	grep "^[A-Z]: " log | sort >actual &&
+	cat >expect <<-\EOF &&
+	A: add path0
+	B: modify path0 on upper
+	C: modify path0 on lower
+	M: merge with rename to path
+	M: merge with rename to path
+	X: rename path0 to path1
+	Y: rename path0 to path2
+	Z: modify path
+	EOF
+	test_cmp expect actual
+'
+
 test_done
