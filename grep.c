@@ -1747,7 +1747,12 @@ static int grep_source_1(struct grep_opt *opt, struct grep_source *gs, int colle
 			 */
 			peek_bol = bol;
 			while (is_empty_line(peek_bol, peek_eol)) {
-				peek_bol = peek_eol + 1;
+				peek_bol = peek_eol;
+				if (!peek_left)
+					break;
+				/* Consume the newline left by end_of_line(). */
+				peek_bol++;
+				peek_left--;
 				peek_eol = end_of_line(peek_bol, &peek_left);
 			}
 
