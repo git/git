@@ -1826,9 +1826,12 @@ int upload_pack_v2(struct repository *r, struct packet_reader *request)
 				 * they didn't want anything.
 				 */
 				state = UPLOAD_DONE;
-			} else if (data.seen_haves) {
+			} else if (data.seen_haves || data.wait_for_done) {
 				/*
 				 * Request had 'have' lines, so lets ACK them.
+				 * With "wait-for-done", acknowledge even an
+				 * empty list: the client may have run out of
+				 * 'have's, and expects no pack before "done".
 				 */
 				state = UPLOAD_SEND_ACKS;
 			} else {
