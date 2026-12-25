@@ -117,6 +117,11 @@ test_expect_success 'whitespace=error-all, default rule' '
 
 '
 
+test_expect_success 'apply --no-whitespace is rejected' '
+	test_must_fail git apply --no-whitespace patch 2>err &&
+	test_grep "unknown option .no-whitespace." err
+'
+
 test_expect_success 'whitespace=error-all, no rule' '
 
 	git config core.whitespace -trailing,-space-before,-indent &&
