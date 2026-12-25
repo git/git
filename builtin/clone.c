@@ -899,6 +899,17 @@ static void dissociate_from_references(void)
 
 		cmd.git_cmd = 1;
 		cmd.no_stdin = 1;
+		/*
+		 * We export GIT_DIR but not GIT_WORK_TREE, so without this
+		 * the child would treat our cwd (the parent of the new
+		 * work tree) as its work tree.  That matters because
+		 * "repack" reads the index, which can auto-start the
+		 * fsmonitor daemon, and it would then watch the wrong
+		 * directory.
+		 */
+		if (the_repository->worktree)
+			strvec_pushf(&cmd.env, "%s=%s", GIT_WORK_TREE_ENVIRONMENT,
+				     the_repository->worktree);
 		strvec_pushl(&cmd.args, "repack", "-a", "-d", NULL);
 		if (run_command(&cmd))
 			die(_("cannot repack to clean up"));
