@@ -600,10 +600,8 @@ We strongly recommend using AI tools carefully and responsibly.
 Contributors would often benefit more from AI by using it to guide and
 help them step by step towards producing a solution by themselves
 rather than by asking for a full solution that they would then mostly
-copy-paste. They can also use AI to help with debugging, or with
-checking for obvious mistakes, things that can be improved, things
-that don’t match our style, guidelines or our feedback, before sending
-it to us.
+copy-paste. They can also use AI to help with debugging or reviewing
+their own patch series before submitting them to the mailing list.
 
 [[git-tools]]
 === Generate your patch using Git tools out of your commits.
