@@ -1,0 +1,124 @@
+Git v2.99 Release Notes
+=======================
+
+UI, Workflows & Features
+------------------------
+
+ * The 'git worktree remove' command has been updated to refuse to remove
+   a worktree in the middle of a rebase or bisect operation unless
+   '--force' is given. The '%(worktreepath)' atom and 'git branch'
+   command now correctly identify the worktree that is rebasing or
+   bisecting a branch.
+
+ * The verbose "Checking connectivity" message in 'git fsck' has been
+   updated to report the actual number of objects instead of the size
+   of the object hash bucket array.
+
+ * 'git reflog expire' has been updated to unify its '--all' and
+   named-ref loops and skip any reflog already processed in the same
+   run, avoiding duplicate output and '--updateref' entry loss when a
+   reflog is named more than once.
+
+ * Suggested 'git push' commands printed on error and advice paths have
+   been updated to shell-quote remote, branch, and refspec names via
+   sq_quote_buf_pretty(), keeping ordinary names bare while wrapping names
+   containing shell metacharacters in single quotes.
+
+ * relative_url_gently() has been added and used when parsing bundle lists
+   so unresolvable relative URIs report an error instead of aborting 'git
+   clone'.  Error messages from relative_url() now also name the original
+   base URL instead of the partially stripped string.
+
+
+Performance, Internal Implementation, Development Support etc.
+--------------------------------------------------------------
+
+ * The 'git multi-pack-index' builtin has been cleaned up by removing
+   references to 'the_repository', dropping top-level '--object-dir='
+   and '--[no-]progress' options so they are only parsed by
+   subcommands, and eliminating global options state.
+
+ * strbuf_getwholeline() and its frontends have been updated to clear the
+   buffer on feof(), fixing stale-buffer bugs and infinite loops in 'git
+   shortlog', 'git clean -i', and 'git fast-import'; 'git mailinfo' also
+   avoids calling handle_body() when headers end at EOF.
+
+ * The reftable backend has been updated to skip writing tables on dry-run
+   or no-op 'git reflog expire' runs, and 'reflog-expire' auto-maintenance
+   has been changed to evaluate only 'gc.reflogExpire'.
+
+ * The files ref backend has been updated so create_symref_lock() flushes
+   and syncs symbolic reference lock files to disk when
+   'core.fsync=reference' is configured, preventing empty '.git/HEAD' files
+   after an unclean shutdown.
+
+ * When 'index.skipHash' and 'core.splitIndex' are both enabled, the shared
+   index is now still hashed so its filename and the split-index link
+   extension remain valid, while the split index itself continues to skip
+   hashing.  Workarounds unsetting 'GIT_TEST_SPLIT_INDEX' in the test suite
+   have been removed.
+
+ * The 'remote-curl' helper has been updated to match option names exactly
+   with xstrncmpz() instead of strncmp(), so abbreviated or empty option
+   names are rejected as 'unsupported' instead of matching known options.
+
+ * Various object-writing, word-diff buffer, and conversion helpers have
+   been updated to use 'size_t' instead of 'unsigned long', 'long', or
+   'int', preventing truncation and counter overflows on files and word
+   diffs exceeding 32-bit limits.
+
+ * The build procedure using GNU Make has been updated to export
+   'CCACHE_SLOPPINESS' with 'pch_defines' and 'time_macros', and to pass
+   '-Xclang -fno-pch-timestamp' when supported, when building with the
+   precompiled header so 'ccache' can cache the resulting objects.
+
+ * add_patterns_from_buffer() has been updated to skip calling
+   add_pattern() when stripping CR and trailing spaces leaves an empty
+   string, preventing trailing-slash path arguments to 'git
+   check-ignore' from matching and avoiding warnings and full-index
+   expansion in cone-mode sparse-checkout.
+
+ * The debug ref-iterator wrapper in refs/debug.c previously invoked
+   the wrapped iterator's '.release' callback directly, leaking the
+   wrapped iterator structure itself.  It now calls ref_iterator_free()
+   instead, and a tracing test has been added.
+
+
+Fixes since v2.98
+-----------------
+
+ * promisor_remote_reply() has been updated to take a repository parameter
+   and return early without accepting any promisor remote when called
+   without a real repository (such as when git ls-remote runs outside a
+   repository), preventing crashes when writing config.
+   (merge c28d93b44c cc/promisor-remote-without-repo later to maint).
+
+ * resolve_tree_islands() has been updated to use a depth-priority queue
+   that revisits subtrees whenever their island marks gain new
+   bits. Previously, shared subtrees seen first at a shallower depth could
+   miss marks from deeper parents and allow cross-island deltas.
+   (merge 417f02c1d1 ds/delta-islands-revisit-trees later to maint).
+
+ * 'git worktree remove' has been updated to pass
+   '--untracked-files=normal' to its internal 'git status' check, so that
+   'status.showUntrackedFiles=no' no longer lets a worktree with untracked
+   files be removed without '--force'.
+   (merge 9bfe3cb381 ia/worktree-remove-untracked later to maint).
+
+ * When 'git clone --dissociate' spawns 'git repack' before checkout,
+   'GIT_WORK_TREE' has been passed to the child process so that an
+   auto-started fsmonitor daemon watches the new work tree instead of the
+   directory where 'git clone' was invoked.
+   (merge b0e6e33d31 df/clone-dissociate-worktree later to maint).
+
+ * 'git diff' has been taught to honor '--no-optional-locks' and
+   'GIT_OPTIONAL_LOCKS' when opportunistically refreshing the index on
+   disk, avoiding index lock contention for background callers.
+   (merge b800499bf5 ep/diff-optional-locks later to maint).
+
+ * 'git fast-import' has been fixed to die on EOF after an inline 'M'
+   command lacking 'data', instead of committing an uninitialized 'oid'
+   from file_change_m().  Now that strbuf_getwholeline() clears on EOF,
+   parse_data() sees an empty buffer and fails as expected.
+
+ * Other code cleanup, docfix, build fix, etc.
