@@ -360,8 +360,9 @@ show_pick () {
 generate () {
 	PROGRAM=$1
 	shift
-	bottom=$(git rev-parse "${1%..*}")
-	top=$(git rev-parse "${1#*..}")
+	bottom=${1%..*} top=${1#*..}
+	bottom=$(git rev-parse "${bottom:-HEAD}")
+	top=$(git rev-parse "${top:-HEAD}")
 	echo '#!/bin/sh'
 	echo "# $1 $bottom..$top"
 	echo 'case "$#,$1" in'
