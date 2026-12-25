@@ -1014,10 +1014,17 @@ static int search_commit_pos_in_graph(const struct object_id *id, struct commit_
 	return 0;
 }
 
+/*
+ * NEEDSWORK: The commit graph data slab is global, so a cached position
+ * is not tied to the commit graph it was read from. Making the slab part
+ * of struct commit_graph would prevent positions from being resolved
+ * against the wrong chain and make the range check below unnecessary.
+ */
 static int find_commit_pos_in_graph(struct commit *item, struct commit_graph *g, uint32_t *pos)
 {
 	uint32_t graph_pos = commit_graph_position(item);
-	if (graph_pos != COMMIT_NOT_FROM_GRAPH) {
+	if (graph_pos != COMMIT_NOT_FROM_GRAPH &&
+	    graph_pos < g->num_commits + g->num_commits_in_base) {
 		*pos = graph_pos;
 		return 1;
 	} else {
@@ -1276,7 +1283,7 @@ static int write_graph_chunk_data(struct hashfile *f,
 			}
 
 			if (edge_value < 0)
-				BUG("missing parent %s for commit %s",
+				die(_("missing parent %s for commit %s"),
 				    oid_to_hex(&parent->item->object.oid),
 				    oid_to_hex(&(*list)->object.oid));
 		}
@@ -1307,7 +1314,7 @@ static int write_graph_chunk_data(struct hashfile *f,
 			}
 
 			if (edge_value < 0)
-				BUG("missing parent %s for commit %s",
+				die(_("missing parent %s for commit %s"),
 				    oid_to_hex(&parent->item->object.oid),
 				    oid_to_hex(&(*list)->object.oid));
 		}
@@ -1451,7 +1458,7 @@ static int write_graph_chunk_extra_edges(struct hashfile *f,
 			}
 
 			if (edge_value < 0)
-				BUG("missing parent %s for commit %s",
+				die(_("missing parent %s for commit %s"),
 				    oid_to_hex(&parent->item->object.oid),
 				    oid_to_hex(&(*list)->object.oid));
 			else if (!parent->next)
