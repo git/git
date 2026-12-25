@@ -68,17 +68,16 @@ test_expect_success 'bundle_uri_parse_line(): relative URIs and parent paths' '
 		uri = <uri>/bundle.bdl
 	[bundle "two"]
 		uri = bundle.bdl
-	[bundle "three"]
-		uri = <uri>/../bundle.bdl
 	EOF
 
-	# TODO: We would prefer if parsing a bundle list would not cause
-	# a die() and instead would give a warning and allow the rest of
-	# a Git command to continue. This test_must_fail is necessary for
-	# now until the interface for relative_url() allows for reporting
-	# an error instead of die()ing.
+	cat >err.expect <<-\EOF &&
+	error: cannot strip one component off url '\''<uri>'\''
+	error: bad line: '\''bundle.three.uri=../../bundle.bdl'\''
+	EOF
+
 	test_must_fail test-tool bundle-uri parse-key-values in >actual 2>err &&
-	test_grep "fatal: cannot strip one component off url" err
+	test_cmp err.expect err &&
+	test_cmp_config_output expect actual
 '
 
 test_expect_success 'bundle_uri_parse_line() parsing edge cases: empty key or value' '
@@ -326,6 +325,15 @@ test_expect_success 'parse config format edge cases: keys without a value' '
 		test_must_fail test-tool bundle-uri parse-config input 2>err &&
 		test_grep "missing value for .bundle.one.$key." err || return 1
 	done
+'
+
+test_expect_success 'parse config format edge cases: a uri without a value drops the bundle' '
+	printf "[bundle]\n\tversion = 1\n\tmode = all\n[bundle \"one\"]\n\turi\n" >input &&
+
+	test_must_fail test-tool bundle-uri parse-config input >actual 2>err &&
+	test_grep "missing value for .bundle.one.uri." err &&
+	test_grep "mode = all" actual &&
+	test_grep ! "bundle .one." actual
 '
 
 test_done
