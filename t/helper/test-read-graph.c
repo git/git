@@ -13,6 +13,12 @@
 
 static void dump_graph_info(struct commit_graph *graph)
 {
+	struct commit_graph *base;
+	size_t layers = 1;
+
+	for (base = graph->base_graph; base; base = base->base_graph)
+		layers++;
+
 	printf("header: %08x %d %d %d %d\n",
 		ntohl(*(uint32_t*)graph->data),
 		*(unsigned char*)(graph->data + 4),
@@ -20,6 +26,7 @@ static void dump_graph_info(struct commit_graph *graph)
 		*(unsigned char*)(graph->data + 6),
 		*(unsigned char*)(graph->data + 7));
 	printf("num_commits: %u\n", graph->num_commits);
+	printf("layers: %"PRIuMAX"\n", (uintmax_t)layers);
 	printf("chunks:");
 
 	if (graph->chunk_oid_fanout)
@@ -28,6 +35,8 @@ static void dump_graph_info(struct commit_graph *graph)
 		printf(" oid_lookup");
 	if (graph->chunk_commit_data)
 		printf(" commit_metadata");
+	if (graph->chunk_base_graphs)
+		printf(" base_graphs");
 	if (graph->chunk_generation_data)
 		printf(" generation_data");
 	if (graph->chunk_generation_data_overflow)
