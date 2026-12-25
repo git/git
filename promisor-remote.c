@@ -1373,11 +1373,24 @@ static void filter_promisor_remote(struct repository *repo,
 	}
 }
 
-void promisor_remote_reply(const char *info, char **accepted_out)
+void promisor_remote_reply(struct repository *repo,
+			   const char *info,
+			   char **accepted_out)
 {
 	struct string_list accepted_remotes = STRING_LIST_INIT_NODUP;
 
-	filter_promisor_remote(the_repository, &accepted_remotes, info);
+	/*
+	 * We can be called outside a repository, for example by
+	 * "git ls-remote", which has no use for promisor remotes.
+	 * Not replying is fine then (see gitprotocol-v2(5)).
+	 */
+	if (!repo || !repo->gitdir) {
+		if (accepted_out)
+			*accepted_out = NULL;
+		return;
+	}
+
+	filter_promisor_remote(repo, &accepted_remotes, info);
 
 	if (accepted_out) {
 		if (accepted_remotes.nr) {
