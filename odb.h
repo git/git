@@ -650,6 +650,29 @@ static inline int odb_write_object(struct object_database *odb,
 
 struct odb_stream;
 
+enum odb_read_oid_map_flags {
+	/* Reload this source to obtain any new information. */
+	ODB_READ_OID_MAP_RELOAD = (1 << 0),
+};
+
+int odb_read_oid_map(struct object_database *odb,
+		     const struct object_id *src,
+		     const struct git_hash_algo *to,
+		     struct object_id *dest,
+		     enum odb_read_oid_map_flags flags);
+
+enum odb_write_oid_map_flags {
+	/*
+	 * Serialize this data to disk instead of persisting it only in memory.
+	 */
+	ODB_WRITE_OID_MAP_WRITE = (1 << 0),
+};
+
+int odb_write_oid_map(struct object_database *odb,
+		      const struct object_id *oid,
+		      const struct object_id *compat_oid,
+		      enum odb_write_oid_map_flags flags);
+
 int odb_write_object_stream(struct object_database *odb,
 			    struct odb_stream *stream,
 			    struct object_id *oid);
