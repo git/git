@@ -1195,11 +1195,10 @@ test_run_ () {
 		fi
 	fi
 
-	case ",$test_prereq," in
-	*,EXPENSIVE,*)
+	if test_declared_prereq EXPENSIVE
+	then
 		acquire_expensive_lock_
-		;;
-	esac
+	fi
 
 	setup_malloc_check
 	test_eval_ "$1"

@@ -746,12 +746,12 @@ test_expect_success 'subtest: lazy prereqs do not turn off tracing' '
 	test_grep "echo trace" lazy-prereq-and-tracing/err
 '
 
-test_expect_success 'subtest: EXPENSIVE lock of a dead holder is taken over' '
+test_expect_success 'subtest: EXPENSIVE lock of a dead holder is taken over' - <<\EOT
 	write_sub_test_lib_test expensive-lock-dead <<-\EOF &&
-	test_expect_success EXPENSIVE "holds the lock" "
+	test_expect_success EXPENSIVE 'holds the lock' '
 		echo $$ >expect &&
-		test_cmp expect \"$TEST_RESULTS_DIR/expensive.lock\"
-	"
+		test_cmp expect "$TEST_RESULTS_DIR/expensive.lock"
+	'
 	test_done
 	EOF
 	mkdir expensive-lock-dead/test-results &&
@@ -767,13 +767,15 @@ test_expect_success 'subtest: EXPENSIVE lock of a dead holder is taken over' '
 	> # removed stale EXPENSIVE lock left by PID $pid
 	EOF_ERR
 	test_path_is_missing expensive-lock-dead/test-results/expensive.lock
-'
+EOT
 
-test_expect_success 'subtest: EXPENSIVE lock carrying our own PID is taken over' '
+test_expect_success 'subtest: EXPENSIVE lock carrying our own PID is taken over' - <<\EOT
 	write_sub_test_lib_test expensive-lock-own-pid <<-\EOF &&
-	mkdir -p "$TEST_RESULTS_DIR" &&
-	echo $$ >"$TEST_RESULTS_DIR/expensive.lock" &&
-	echo $$ >"$TEST_RESULTS_DIR/pid"
+	test_expect_success 'setup' '
+		mkdir -p "$TEST_RESULTS_DIR" &&
+		echo $$ >"$TEST_RESULTS_DIR/expensive.lock" &&
+		echo $$ >"$TEST_RESULTS_DIR/pid"
+	'
 	test_expect_success EXPENSIVE "takes the lock" "true"
 	test_done
 	EOF
@@ -781,27 +783,28 @@ test_expect_success 'subtest: EXPENSIVE lock carrying our own PID is taken over'
 	pid=$(cat expensive-lock-own-pid/test-results/pid) &&
 	check_sub_test_lib_test_err expensive-lock-own-pid \
 		<<-\EOF_OUT 3<<-EOF_ERR &&
-	> ok 1 - takes the lock
-	> # passed all 1 test(s)
-	> 1..1
+	> ok 1 - setup
+	> ok 2 - takes the lock
+	> # passed all 2 test(s)
+	> 1..2
 	EOF_OUT
 	> # removed stale EXPENSIVE lock left by PID $pid
 	EOF_ERR
 	test_path_is_missing expensive-lock-own-pid/test-results/expensive.lock
-'
+EOT
 
-test_expect_success 'subtest: EXPENSIVE lock is released when exiting mid-test' '
+test_expect_success 'subtest: EXPENSIVE lock is released when exiting mid-test' - <<\EOT
 	write_sub_test_lib_test expensive-lock-exit <<-\EOF &&
-	test_expect_success EXPENSIVE "exits holding the lock" "
-		test_path_is_file \"$TEST_RESULTS_DIR/expensive.lock\" &&
+	test_expect_success EXPENSIVE 'exits holding the lock' '
+		test_path_is_file "$TEST_RESULTS_DIR/expensive.lock" &&
 		exit 1
-	"
+	'
 	test_done
 	EOF
 	run_sub_test_lib_test_err expensive-lock-exit --long &&
 	test_grep "FATAL: Unexpected exit" expensive-lock-exit/out &&
 	test_path_is_missing expensive-lock-exit/test-results/expensive.lock
-'
+EOT
 
 test_expect_success 'subtest: tests clean up after themselves' '
 	write_and_run_sub_test_lib_test cleanup <<-\EOF &&
