@@ -77,6 +77,20 @@ test_expect_success setup '
 '
 
 check_describe A-8-gHASH HEAD
+
+test_expect_success '--debug describes to stdout and traces to stderr' '
+	git describe --debug HEAD >out 2>err &&
+	# the description itself still goes to standard output
+	test_grep "^A-8-g" out &&
+	# ... and the debug trace does not leak into it
+	test_grep ! traversed out &&
+	# the search progress goes to standard error
+	test_grep "describe HEAD" err &&
+	test_grep "searching to describe" err &&
+	test_grep "annotated" err &&
+	test_grep "traversed" err
+'
+
 check_describe A-7-gHASH HEAD^
 check_describe R-2-gHASH HEAD^^
 check_describe A-3-gHASH HEAD^^2
