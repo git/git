@@ -188,6 +188,25 @@ test_expect_success 'reject a patch with only a "diff --git" line' '
 	reject_empty_git_header only_header.diff 1
 '
 
+test_expect_success 'reject "diff --git " without a newline at the end of the patch' '
+	test_when_finished "rm -f g" &&
+	echo 1 >g &&
+	cat >no_newline.diff <<-\EOF &&
+	diff --git a/g b/g
+	index d00491f..0cfbf08 100644
+	--- a/g
+	+++ b/g
+	@@ -1 +1 @@
+	-1
+	+2
+	EOF
+	printf "diff --git " >>no_newline.diff &&
+	test_must_fail git apply no_newline.diff 2>err &&
+	test_grep "lacks filename information" err &&
+	echo 1 >expect &&
+	test_cmp expect g
+'
+
 for old in /dev/null a/f
 do
 	test_expect_success "reject \"--- $old\" before \"new file mode\"" '
