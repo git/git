@@ -90,6 +90,33 @@ test_expect_success 'clone with bundle that has bad object' '
 	test_grep ! "refs/bundles/heads/" refs
 '
 
+test_expect_success 'clone with bundle that has bad object honors fetch.fsck.<msg-id>' '
+	# Unbundle succeeds when the offending message is ignored.
+	git -c fetch.fsckObjects=true -c fetch.fsck.missingEmail=ignore \
+		clone --bundle-uri="clone-from/bad-object.bundle" \
+		clone-from clone-bad-object-fsck-ignore 2>err &&
+	test_grep ! "missingEmail" err &&
+	git -C clone-bad-object-fsck-ignore for-each-ref --format="%(refname)" >refs &&
+	test_grep refs/bundles/heads/bad refs &&
+
+	# Unbundle succeeds when downgraded to a warning, but still reports it.
+	git -c fetch.fsckObjects=true -c fetch.fsck.missingEmail=warn \
+		clone --bundle-uri="clone-from/bad-object.bundle" \
+		clone-from clone-bad-object-fsck-warn 2>err &&
+	test_grep "missingEmail" err &&
+	git -C clone-bad-object-fsck-warn for-each-ref --format="%(refname)" >refs &&
+	test_grep refs/bundles/heads/bad refs &&
+
+	# Unbundle fails when explicitly configured as an error, but clone
+	# can still proceed.
+	git -c fetch.fsckObjects=true -c fetch.fsck.missingEmail=error \
+		clone --bundle-uri="clone-from/bad-object.bundle" \
+		clone-from clone-bad-object-fsck-error 2>err &&
+	test_grep "missingEmail" err &&
+	git -C clone-bad-object-fsck-error for-each-ref --format="%(refname)" >refs &&
+	test_grep ! "refs/bundles/heads/" refs
+'
+
 test_expect_success 'clone with path bundle and non-default hash' '
 	test_when_finished "rm -rf clone-path-non-default-hash" &&
 	GIT_DEFAULT_HASH=sha256 git clone --bundle-uri="clone-from/B.bundle" \
