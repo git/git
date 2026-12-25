@@ -3,6 +3,8 @@
 
 struct repository;
 struct strbuf;
+struct strmap;
+struct strvec;
 
 enum branch_track {
 	BRANCH_TRACK_UNSPECIFIED = -1,
@@ -174,5 +176,54 @@ int read_branch_desc(struct strbuf *, const char *branch_name);
  * it is.
  */
 void die_if_checked_out(const char *branch, int ignore_current_worktree);
+
+enum delete_branch_flags {
+	DELETE_BRANCH_FORCE = (1 << 0),
+	DELETE_BRANCH_QUIET = (1 << 1),
+	DELETE_BRANCH_SKIP_UNMERGED = (1 << 2),
+	DELETE_BRANCH_NO_HEAD_FALLBACK = (1 << 3),
+	DELETE_BRANCH_DRY_RUN = (1 << 4),
+	DELETE_BRANCH_INTEGRATED = (1 << 5),
+	DELETE_BRANCH_REMOVE_WORKTREES = (1 << 6),
+	DELETE_BRANCH_FORCE_WORKTREES = (1 << 7),
+	DELETE_BRANCH_FORCE_LOCKED_WORKTREES = (1 << 8),
+};
+
+/*
+ * Delete the branches named in 'argv'. 'kinds' says whether they are local
+ * branches (FILTER_REFS_BRANCHES) or remote-tracking ones
+ * (FILTER_REFS_REMOTES). 'flags' is a combination of delete_branch_flags.
+ *
+ * 'landed_commits' maps the name of a branch whose changes are already
+ * upstream to the commit they landed as. Such a branch is deleted even if it
+ * is not merged. It can be NULL.
+ *
+ * With DELETE_BRANCH_REMOVE_WORKTREES, the linked worktree that has a branch
+ * checked out is removed before the branch is deleted, with
+ * DELETE_BRANCH_FORCE_WORKTREES even if it is unclean or locked. The main and
+ * the current worktree are never removed.
+ *
+ * Returns 0 on success, or 1 if any of the branches could not be deleted.
+ */
+int delete_branches(int argc, const char **argv, int kinds,
+		    unsigned int flags, struct strmap *landed_commits);
+
+/*
+ * Delete the local branches that are merged to their upstream, for the
+ * branches whose upstream matches one of the patterns in 'upstreams'. With
+ * DELETE_BRANCH_INTEGRATED, also delete those whose changes landed there in
+ * another form. 'argv' is a NULL-terminated list of patterns that limits
+ * which branches are looked at.
+ *
+ * With DELETE_BRANCH_REMOVE_WORKTREES, only look at branches that are checked
+ * out in a worktree, and remove that worktree together with the branch. A
+ * branch is kept if its worktree is locked, unless
+ * DELETE_BRANCH_FORCE_LOCKED_WORKTREES is set. It is also kept if its worktree
+ * is unclean or has submodules, unless DELETE_BRANCH_FORCE_WORKTREES is set.
+ *
+ * Returns 0 on success, or 1 if any of the branches could not be deleted.
+ */
+int delete_merged_branches(const struct strvec *upstreams,
+			   const char **argv, unsigned int flags);
 
 #endif

@@ -252,6 +252,98 @@ test_expect_success 'not remove a repo with initialized submodule' '
 	)
 '
 
+test_expect_success 'remove --dry-run keeps the worktree' '
+	git worktree add --detach dry-wt &&
+	test_when_finished "git worktree remove --force dry-wt" &&
+	dry_wt=$(git -C dry-wt rev-parse --show-toplevel) &&
+
+	git worktree remove --dry-run dry-wt >actual &&
+	echo "Would remove worktree ${SQ}$dry_wt${SQ}." >expect &&
+	test_cmp expect actual &&
+	test_path_is_dir .git/worktrees/dry-wt &&
+
+	echo work >dry-wt/untracked &&
+	test_must_fail git worktree remove --dry-run dry-wt 2>err &&
+	echo "fatal: ${SQ}dry-wt${SQ} contains modified or untracked files, use --force to delete it" >expect &&
+	test_cmp expect err &&
+	test_path_is_file dry-wt/untracked
+'
+
+test_expect_success 'remove --delete-branch undoes add -b' '
+	git worktree add -b pair pair-wt &&
+	pair_wt=$(git -C pair-wt rev-parse --show-toplevel) &&
+	pair=$(git rev-parse --short pair) &&
+
+	git worktree remove --dry-run --delete-branch pair-wt >actual &&
+	cat >expect <<-EOF &&
+	Would remove worktree ${SQ}$pair_wt${SQ}.
+	Would delete branch pair (was $pair).
+	EOF
+	test_cmp expect actual &&
+	test_path_is_dir pair-wt &&
+
+	git worktree remove --delete-branch pair-wt >actual &&
+	cat >expect <<-EOF &&
+	Removed worktree ${SQ}$pair_wt${SQ}.
+	Deleted branch pair (was $pair).
+	EOF
+	test_cmp expect actual &&
+	test_path_is_missing pair-wt &&
+	test_must_fail git show-ref --verify refs/heads/pair
+'
+
+test_expect_success 'remove --delete-branch keeps an unmerged branch and its worktree' '
+	git worktree add -b unmerged unmerged-wt &&
+	test_when_finished "git worktree remove --force unmerged-wt && git branch -D unmerged" &&
+	test_commit -C unmerged-wt --no-tag unmerged &&
+
+	test_must_fail git worktree remove --force --delete-branch unmerged-wt 2>err &&
+	echo "error: the branch ${SQ}unmerged${SQ} is not fully merged" >expect &&
+	test_cmp expect err &&
+	test_path_is_dir unmerged-wt &&
+	git show-ref --verify refs/heads/unmerged
+'
+
+test_expect_success 'remove --delete-branch needs --force for an unclean worktree' '
+	git worktree add -b unclean unclean-wt &&
+	echo work >unclean-wt/untracked &&
+	git worktree lock unclean-wt &&
+
+	test_must_fail git worktree remove --force --delete-branch unclean-wt &&
+	git worktree unlock unclean-wt &&
+	test_must_fail git worktree remove --delete-branch unclean-wt 2>err &&
+	echo "fatal: ${SQ}unclean-wt${SQ} contains modified or untracked files, use --force to delete it" >expect &&
+	test_cmp expect err &&
+	git show-ref --verify refs/heads/unclean &&
+
+	git worktree remove --quiet --force --delete-branch unclean-wt >actual &&
+	test_must_be_empty actual &&
+	test_path_is_missing unclean-wt &&
+	test_must_fail git show-ref --verify refs/heads/unclean
+'
+
+test_expect_success 'remove --delete-branch keeps a branch that is checked out twice' '
+	git worktree add -b twice twice-wt &&
+	git worktree add --force twice-wt2 twice &&
+	test_when_finished "git worktree remove --delete-branch twice-wt" &&
+	test_when_finished "git worktree remove twice-wt2" &&
+
+	test_must_fail git worktree remove --delete-branch twice-wt 2>err &&
+	test_grep "cannot delete branch ${SQ}twice${SQ} used by worktree" err &&
+	test_path_is_dir twice-wt &&
+	test_path_is_dir twice-wt2 &&
+	git show-ref --verify refs/heads/twice
+'
+
+test_expect_success 'remove --delete-branch refuses a worktree without a branch' '
+	git worktree add --detach detached-wt &&
+	test_when_finished "git worktree remove detached-wt" &&
+	test_must_fail git worktree remove --delete-branch detached-wt 2>err &&
+	echo "fatal: ${SQ}detached-wt${SQ} has no branch checked out" >expect &&
+	test_cmp expect err &&
+	test_path_is_dir detached-wt
+'
+
 test_expect_success 'move worktree with absolute path to relative path' '
 	test_config worktree.useRelativePaths false &&
 	git worktree add ./absolute &&
