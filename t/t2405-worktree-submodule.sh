@@ -291,4 +291,18 @@ test_expect_success 'do not copy gitdir in config.worktree' '
 	)
 '
 
+test_expect_success 'submodule update keeps core.worktree specific to the main worktree' '
+	git -C main/sub config set extensions.worktreeConfig true &&
+	git -C main/sub config set --worktree core.worktree "$base_path/main/sub" &&
+	git -C main/sub config unset --local core.worktree &&
+	git -C linked_submodule/sub rev-parse --show-toplevel >expect &&
+	git -C main submodule update --checkout &&
+	git -C linked_submodule/sub rev-parse --show-toplevel >actual &&
+	test_cmp expect actual &&
+	test_expect_code 1 git -C main/sub config get --local core.worktree &&
+	echo "../../../sub" >expect &&
+	git -C main/sub config get --worktree core.worktree >actual &&
+	test_cmp expect actual
+'
+
 test_done
