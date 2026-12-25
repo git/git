@@ -638,6 +638,11 @@ test_expect_success 'diff with renames and conflicts' '
 test_expect_success 'diff with directory/file conflicts' '
 	init_repos &&
 
+	# Compare a file in the tree with a sparse directory in the index.
+	test_all_match git diff df-conflict-1 &&
+	test_all_match git diff --cached df-conflict-2 &&
+	test_all_match git diff df-conflict-1 -- ":(exclude)folder1/" &&
+
 	for branch in rename-out-to-out \
 		      rename-out-to-in \
 		      rename-in-to-out \
