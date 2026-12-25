@@ -316,6 +316,21 @@ size_t sizeof_delta_index(struct delta_index *index)
  */
 #define MAX_OP_SIZE	(5 + 5 + 1 + RABIN_WINDOW + 7)
 
+static size_t match_length(const unsigned char *src,
+			   const unsigned char *ref,
+			   size_t len)
+{
+	const size_t BLOCKSIZE = 16;
+	size_t n = 0;
+
+	while (len - n >= BLOCKSIZE && !memcmp(src + n, ref + n, BLOCKSIZE))
+		n += BLOCKSIZE;
+	while (n < len && src[n] == ref[n])
+		n++;
+
+	return n;
+}
+
 void *
 create_delta(const struct delta_index *index,
 	     const void *trg_buf, size_t trg_size,
@@ -382,17 +397,18 @@ create_delta(const struct delta_index *index,
 				const unsigned char *ref = entry->ptr;
 				const unsigned char *src = data;
 				unsigned int ref_size = ref_top - ref;
+				size_t matched;
+
 				if (entry->val != val)
 					continue;
 				if (ref_size > top - src)
 					ref_size = top - src;
 				if (ref_size <= msize)
 					break;
-				while (ref_size-- && *src++ == *ref)
-					ref++;
-				if (msize < ref - entry->ptr) {
+				matched = match_length(src, ref, ref_size);
+				if (msize < matched) {
 					/* this is our best match so far */
-					msize = ref - entry->ptr;
+					msize = matched;
 					moff = entry->ptr - ref_data;
 					if (msize >= 4096) /* good enough */
 						break;
