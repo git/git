@@ -1095,9 +1095,15 @@ retry:
 		err = -1;
 
 	if (rpc_in_data.pktline_state.len_filled)
-		err = error(_("%d bytes of length header were received"), rpc_in_data.pktline_state.len_filled);
+		err = error(Q_("%d byte of length header was received",
+			       "%d bytes of length header were received",
+			       rpc_in_data.pktline_state.len_filled),
+			    rpc_in_data.pktline_state.len_filled);
 	if (rpc_in_data.pktline_state.remaining)
-		err = error(_("%d bytes of body are still expected"), rpc_in_data.pktline_state.remaining);
+		err = error(Q_("%d byte of body is still expected",
+			       "%d bytes of body are still expected",
+			       rpc_in_data.pktline_state.remaining),
+			    rpc_in_data.pktline_state.remaining);
 
 	if (stateless_connect)
 		packet_response_end(rpc->in);
