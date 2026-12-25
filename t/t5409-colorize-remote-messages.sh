@@ -215,4 +215,16 @@ test_expect_success 'unrecognized keywords in allowControlCharacters are skipped
 	test_grep ! "\\^\\[\\[K" decoded
 '
 
+test_expect_success 'color sequence split by hook output relay' '
+	# receive-pack relays hook output in 128-byte reads: put an
+	# ESC at offset 126, so the sequence spans two packets.
+	test_hook --clobber pre-receive <<-\EOF &&
+	printf "%0126d\\033[31mred\\033[m\\n" 0
+	EOF
+	git --git-dir child/.git push -f origin HEAD:refs/heads/split 2>stderr &&
+	test_decode_color <stderr >decoded &&
+	test_grep "<RED>red<RESET>" decoded &&
+	test_grep ! "\\^\\[" stderr
+'
+
 test_done

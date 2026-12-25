@@ -159,9 +159,10 @@ void list_config_color_sideband_slots(struct string_list *list, const char *pref
 		list_config_item(list, prefix, keywords[i].keyword);
 }
 
-static int handle_ansi_sequence(struct strbuf *dest, const char *src, int n)
+static size_t handle_ansi_sequence(struct strbuf *dest, const char *src,
+				   size_t n)
 {
-	int i;
+	size_t i;
 
 	/*
 	 * Valid ANSI color sequences are of the form
@@ -226,9 +227,9 @@ static int handle_ansi_sequence(struct strbuf *dest, const char *src, int n)
 	return 0;
 }
 
-static void strbuf_add_sanitized(struct strbuf *dest, const char *src, int n)
+static void strbuf_add_sanitized(struct strbuf *dest, const char *src, size_t n)
 {
-	int i;
+	size_t i;
 
 	if ((allow_control_characters & ALLOW_ALL_CONTROL_CHARACTERS)) {
 		strbuf_add(dest, src, n);
@@ -254,13 +255,9 @@ static void strbuf_add_sanitized(struct strbuf *dest, const char *src, int n)
  * Optionally highlight one keyword in remote output if it appears at the start
  * of the line. This should be called for a single line only, which is
  * passed as the first N characters of the SRC array.
- *
- * It is fine to use "int n" here instead of "size_t n" as all calls to this
- * function pass an 'int' parameter. Additionally, the buffer involved in
- * storing these 'int' values takes input from a packet via the pkt-line
- * interface, which is capable of transferring only 64kB at a time.
  */
-static void maybe_colorize_sideband(struct strbuf *dest, const char *src, int n)
+static void maybe_colorize_sideband(struct strbuf *dest, const char *src,
+				    size_t n)
 {
 	int i;
 
@@ -277,7 +274,7 @@ static void maybe_colorize_sideband(struct strbuf *dest, const char *src, int n)
 
 	for (i = 0; i < ARRAY_SIZE(keywords); i++) {
 		struct keyword_entry *p = keywords + i;
-		int len = strlen(p->keyword);
+		size_t len = strlen(p->keyword);
 
 		if (n < len)
 			continue;
@@ -307,6 +304,24 @@ static void maybe_colorize_sideband(struct strbuf *dest, const char *src, int n)
 #define ANSI_PREFIX "\033[K"
 #define DUMB_SUFFIX "        "
 
+/*
+ * Between calls of demultiplex_sideband(), "scratch" holds the raw text of
+ * a line that is not yet terminated, as received: an escape sequence may be
+ * split across packets, so it is only judged once the whole line is seen.
+ * Sanitize it (and prepend the prefix) before it is shown in any other way.
+ */
+static void finish_partial_line(struct strbuf *scratch, const char *prefix)
+{
+	struct strbuf raw = STRBUF_INIT;
+
+	if (!scratch->len)
+		return;
+	strbuf_swap(&raw, scratch);
+	strbuf_addstr(scratch, prefix);
+	maybe_colorize_sideband(scratch, raw.buf, raw.len);
+	strbuf_release(&raw);
+}
+
 int demultiplex_sideband(const char *me, int status,
 			 char *buf, int len,
 			 int die_on_error,
@@ -328,6 +343,7 @@ int demultiplex_sideband(const char *me, int status,
 	}
 
 	if (status == PACKET_READ_EOF) {
+		finish_partial_line(scratch, prefix);
 		strbuf_addf(scratch,
 			    "%s%s: unexpected disconnect while reading sideband packet",
 			    scratch->len ? "\n" : "", me);
@@ -339,6 +355,7 @@ int demultiplex_sideband(const char *me, int status,
 		BUG("negative length on non-eof packet read");
 
 	if (len == 0) {
+		finish_partial_line(scratch, prefix);
 		if (status == PACKET_READ_NORMAL) {
 			strbuf_addf(scratch,
 				    "%s%s: protocol error: missing sideband designator",
@@ -354,6 +371,13 @@ int demultiplex_sideband(const char *me, int status,
 	band = buf[0] & 0xff;
 	buf[len] = '\0';
 	len--;
+	/*
+	 * Data (band 1) is never colorized and progress (band 2) manages
+	 * "scratch" itself; for any other band, act as if the line had not
+	 * been held back.
+	 */
+	if (band != 1 && band != 2)
+		finish_partial_line(scratch, prefix);
 	switch (band) {
 	case 3:
 		if (die_on_error)
@@ -373,23 +397,31 @@ int demultiplex_sideband(const char *me, int status,
 		 * The output is accumulated in a buffer and
 		 * each line is printed to stderr using
 		 * write(2) to ensure inter-process atomicity.
+		 *
+		 * A line may span several packets. Its start is kept,
+		 * unprocessed, in "scratch" until its end arrives, so that
+		 * a control sequence split across a packet boundary is
+		 * judged whole instead of being masked as a stray ESC, and
+		 * keywords are only highlighted at the real start of a line.
 		 */
 		while ((brk = strpbrk(b, "\n\r"))) {
-			int linelen = brk - b;
+			struct strbuf joined = STRBUF_INIT;
+			const char *line = b;
+			size_t linelen = brk - b;
 
 			/*
-			 * For message across packet boundary, there would have
-			 * a nonempty "scratch" buffer from last call of this
-			 * function, and there may have a leading CR/LF in "buf".
-			 * For this case we should add a clear-to-eol suffix to
-			 * clean leftover letters we previously have written on
-			 * the same line.
+			 * Only the first line in this packet can have started
+			 * in an earlier one: join it to the start kept in
+			 * "scratch". Any other line is used in place.
 			 */
-			if (scratch->len && !linelen)
-				strbuf_addstr(scratch, suffix);
+			if (scratch->len) {
+				strbuf_add(scratch, b, linelen);
+				strbuf_swap(&joined, scratch);
+				line = joined.buf;
+				linelen = joined.len;
+			}
 
-			if (!scratch->len)
-				strbuf_addstr(scratch, prefix);
+			strbuf_addstr(scratch, prefix);
 
 			/*
 			 * A use case that we should not add clear-to-eol suffix
@@ -403,22 +435,20 @@ int demultiplex_sideband(const char *me, int status,
 			 * suffix to this single line break.
 			 */
 			if (linelen > 0) {
-				maybe_colorize_sideband(scratch, b, linelen);
+				maybe_colorize_sideband(scratch, line, linelen);
 				strbuf_addstr(scratch, suffix);
 			}
 
 			strbuf_addch(scratch, *brk);
 			write_in_full(2, scratch->buf, scratch->len);
 			strbuf_reset(scratch);
+			strbuf_release(&joined);
 
 			b = brk + 1;
 		}
 
-		if (*b) {
-			if (!scratch->len)
-				strbuf_addstr(scratch, prefix);
-			maybe_colorize_sideband(scratch, b, strlen(b));
-		}
+		if (*b)
+			strbuf_addstr(scratch, b);
 		return 0;
 	case 1:
 		*sideband_type = SIDEBAND_PRIMARY;

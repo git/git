@@ -36,6 +36,72 @@ test_expect_success 'incomplete sideband messages are reassembled' '
 	test_grep "Hello, world" err
 '
 
+test_expect_success 'color sequence split across sideband packets is kept' '
+	test-tool pkt-line pack "$(printf "\002A \033")" \
+		"$(printf "\002[31mB\033[m")$LF" 0000 >input &&
+	test-tool pkt-line receive-sideband <input 2>err &&
+	printf "remote: A \033[31mB\033[m        \n" >expect &&
+	test_cmp expect err
+'
+
+test_expect_success 'joined, whole and partial sideband lines in one packet' '
+	test-tool pkt-line pack "$(printf "\002A \033")" \
+		"$(printf "\002[31mB\033[m\nC \033[32mD\033[m\n\nE \033")" \
+		"$(printf "\002[33mF\033[m\r")" 0000 >input &&
+	test-tool pkt-line receive-sideband <input 2>err &&
+	printf "remote: A \033[31mB\033[m        \n" >expect &&
+	printf "remote: C \033[32mD\033[m        \n" >>expect &&
+	printf "remote: \n" >>expect &&
+	printf "remote: E \033[33mF\033[m        \r" >>expect &&
+	test_cmp expect err
+'
+
+test_expect_success 'other sequence split across sideband packets is masked' '
+	test-tool pkt-line pack "$(printf "\002A \033")" \
+		"$(printf "\002]0;x\007")$LF" 0000 >input &&
+	test-tool pkt-line receive-sideband <input 2>err &&
+	printf "remote: A ^[]0;x^G        \n" >expect &&
+	test_cmp expect err
+'
+
+test_expect_success 'partial sideband line is sanitized before anything else is shown' '
+	test-tool pkt-line pack "$(printf "\002A \033")" \
+		"$(printf "\003boom")" >input &&
+	test-tool pkt-line receive-sideband <input 2>err &&
+	printf "remote: A ^[\nremote: boom\n" >expect &&
+	test_cmp expect err &&
+
+	test-tool pkt-line pack "$(printf "\002A \033")" 0000 >input &&
+	test-tool pkt-line receive-sideband <input 2>err &&
+	printf "remote: A ^[\n" >expect &&
+	test_cmp expect err &&
+
+	test-tool pkt-line pack "$(printf "\002A \033")" >input &&
+	test-tool pkt-line receive-sideband <input 2>err &&
+	printf "remote: A ^[\nsideband: unexpected disconnect while reading sideband packet\n" >expect &&
+	test_cmp expect err
+'
+
+test_expect_success 'packet reader keeps a color sequence split around payload' '
+	test-tool pkt-line pack "$(printf "\002A \033")" "$(printf "\001data")" \
+		"$(printf "\002[31mB\033[m")$LF" 0000 >input &&
+	test-tool pkt-line unpack-sideband --reader-use-sideband <input >out 2>err &&
+	printf "data" >expect-out &&
+	printf "remote: A \033[31mB\033[m        \n" >expect-err &&
+	test_cmp expect-out out &&
+	test_cmp expect-err err
+'
+
+test_expect_success 'keyword is highlighted only at the start of a line' '
+	test_config_global color.remote always &&
+	test-tool pkt-line pack "$(printf "\002ab")" "$(printf "\002error: x")$LF" \
+		"$(printf "\002err")" "$(printf "\002or: y")$LF" 0000 >input &&
+	test-tool pkt-line receive-sideband <input 2>err &&
+	printf "remote: aberror: x        \n" >expect &&
+	printf "remote: \033[1;31merror\033[m: y        \n" >>expect &&
+	test_cmp expect err
+'
+
 test_expect_success 'eof on sideband message is reported' '
 	printf 1234 >input &&
 	test-tool pkt-line receive-sideband <input 2>err &&
