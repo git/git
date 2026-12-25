@@ -4181,4 +4181,10 @@ test_expect_success 'fast-import: merge line without trailing LF at EOF' '
 	)
 '
 
+test_expect_success 'allow-unsafe-features not respected in input stream' '
+	echo "option git allow-unsafe-features" >input &&
+	test_must_fail git fast-import <input 2>err &&
+	test_grep "does not support option: allow-unsafe-features" err
+'
+
 test_done
