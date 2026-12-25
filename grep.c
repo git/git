@@ -869,12 +869,13 @@ void free_grep_patterns(struct grep_opt *opt)
 static const char *end_of_line(const char *cp, unsigned long *left)
 {
 	unsigned long l = *left;
-	while (l && *cp != '\n') {
-		l--;
-		cp++;
+	const char *nl = memchr(cp, '\n', l);
+	if (nl) {
+		*left = l - (nl - cp);
+		return nl;
 	}
-	*left = l;
-	return cp;
+	*left = 0;
+	return cp + l;
 }
 
 static int word_char(char ch)
