@@ -1093,6 +1093,17 @@ test_expect_success 'grep -W shows no trailing empty lines' '
 	test_cmp expected actual
 '
 
+test_expect_success 'grep -W skips trailing whitespace without a final newline' '
+	test_when_finished "rm -f trailing" &&
+	echo match >expect &&
+	printf "match\n " >trailing &&
+	git grep --no-index -h -W match -- trailing >actual &&
+	test_cmp expect actual &&
+	printf "match\n\n " >trailing &&
+	git grep --no-index -h -W match -- trailing >actual &&
+	test_cmp expect actual
+'
+
 test_expect_success 'grep -W with userdiff' '
 	test_when_finished "rm -f .gitattributes" &&
 	git config diff.custom.xfuncname "^function .*$" &&
