@@ -1,3 +1,6 @@
+git add .gitignore
+git commit -m "Add .gitignore file"
+git push origin main
 name: git-l10n
 
 # Use pull_request_target to post localization check reports on PRs from
