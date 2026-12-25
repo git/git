@@ -254,13 +254,15 @@ int transport_set_option(struct transport *transport, const char *name,
 void transport_set_verbosity(struct transport *transport, int verbosity,
 	int force_progress);
 
-#define REJECT_NON_FF_HEAD      0x01
-#define REJECT_NON_FF_OTHER     0x02
-#define REJECT_ALREADY_EXISTS   0x04
-#define REJECT_FETCH_FIRST      0x08
-#define REJECT_NEEDS_FORCE      0x10
-#define REJECT_REF_NEEDS_UPDATE 0x20
-#define REJECT_REF_UNVERIFIABLE 0x40
+#define REJECT_NON_FF_HEAD         0x001
+#define REJECT_NON_FF_OTHER        0x002
+#define REJECT_ALREADY_EXISTS      0x004
+#define REJECT_FETCH_FIRST         0x008
+#define REJECT_NEEDS_FORCE         0x010
+#define REJECT_REF_NEEDS_UPDATE    0x020
+#define REJECT_REF_UNVERIFIABLE    0x040
+#define REJECT_NON_FF_HEAD_REWRITE 0x080
+#define REJECT_NON_FF_HEAD_TRACKED 0x100
 
 int transport_push(struct repository *repo,
 		   struct transport *connection,
@@ -351,8 +353,9 @@ void transport_update_tracking_ref(struct remote *remote, struct ref *ref, int v
 
 int transport_refs_pushed(struct ref *ref);
 
-void transport_print_push_status(const char *dest, struct ref *refs,
-		  int verbose, int porcelain, unsigned int *reject_reasons);
+void transport_print_push_status(struct remote *remote, const char *dest,
+		  struct ref *refs, int verbose, int porcelain,
+		  unsigned int *reject_reasons);
 
 /* common method used by transport-helper.c and send-pack.c */
 void reject_atomic_push(struct ref *refs, int mirror_mode);

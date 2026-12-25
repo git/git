@@ -341,7 +341,8 @@ int cmd_send_pack(int argc,
 	ret |= finish_connect(conn);
 
 	if (!helper_status)
-		transport_print_push_status(dest, remote_refs, args.verbose, 0, &reject_reasons);
+		transport_print_push_status(remote, dest, remote_refs,
+					    args.verbose, 0, &reject_reasons);
 
 	if (!args.dry_run && remote) {
 		struct ref *ref;

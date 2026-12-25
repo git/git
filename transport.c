@@ -896,8 +896,74 @@ int transport_summary_width(const struct ref *refs)
 	return (2 * maxw + 3);
 }
 
-void transport_print_push_status(const char *dest, struct ref *refs,
-				  int verbose, int porcelain, unsigned int *reject_reasons)
+static bool is_push_of_head(const struct ref *ref, const char *head)
+{
+	return ref->peer_ref && (!strcmp(ref->peer_ref->name, "HEAD") ||
+				 !strcmp(ref->peer_ref->name, head));
+}
+
+struct reflog_has_tip_cb_data {
+	const struct object_id *target;
+	int found;
+};
+
+static int reflog_has_tip(const char *refname UNUSED,
+			   struct object_id *old_oid UNUSED,
+			   struct object_id *new_oid,
+			   const char *committer UNUSED,
+			   timestamp_t timestamp UNUSED,
+			   int tz UNUSED, const char *msg UNUSED,
+			   void *cb_data)
+{
+	struct reflog_has_tip_cb_data *cb = cb_data;
+
+	if (!oideq(new_oid, cb->target))
+		return 0;
+	cb->found = 1;
+	return 1;
+}
+
+/*
+ * Was "refname" ever at "oid" according to its reflog? Then a remote
+ * sitting at "oid" carries no work we have not seen, only commits we
+ * have since rewritten, for example with 'commit --amend' or 'rebase'.
+ */
+static int local_ref_used_to_be_at(const char *refname,
+				    const struct object_id *oid)
+{
+	struct reflog_has_tip_cb_data cb = { .target = oid };
+
+	refs_for_each_reflog_ent_reverse(get_main_ref_store(the_repository),
+					 refname, reflog_has_tip, &cb);
+	return cb.found;
+}
+
+/*
+ * Is the remote-tracking branch of "ref" at the tip the remote has?
+ * If not, 'git push --force-with-lease' is rejected as stale.
+ */
+static bool tracking_ref_is_current(struct remote *remote,
+				    const struct ref *ref)
+{
+	struct object_id oid;
+	char *tracking;
+	bool current;
+
+	if (!remote)
+		return false;
+	remote = repo_remote_for_push_tracking(the_repository, remote);
+	tracking = apply_refspecs(&remote->fetch, ref->name);
+	current = tracking &&
+		  !refs_read_ref(get_main_ref_store(the_repository),
+				 tracking, &oid) &&
+		  oideq(&oid, &ref->old_oid);
+	free(tracking);
+	return current;
+}
+
+void transport_print_push_status(struct remote *remote, const char *dest,
+				  struct ref *refs, int verbose, int porcelain,
+				  unsigned int *reject_reasons)
 {
 	struct ref *ref;
 	int n = 0;
@@ -930,9 +996,14 @@ void transport_print_push_status(const char *dest, struct ref *refs,
 			n += print_one_push_status(ref, dest, n,
 						   porcelain, summary_width);
 		if (ref->status == REF_STATUS_REJECT_NONFASTFORWARD) {
-			if (head != NULL && !strcmp(head, ref->name))
+			if (head != NULL && !strcmp(head, ref->name) &&
+			    is_push_of_head(ref, head)) {
 				*reject_reasons |= REJECT_NON_FF_HEAD;
-			else
+				if (local_ref_used_to_be_at(head, &ref->old_oid))
+					*reject_reasons |= REJECT_NON_FF_HEAD_REWRITE;
+				if (tracking_ref_is_current(remote, ref))
+					*reject_reasons |= REJECT_NON_FF_HEAD_TRACKED;
+			} else
 				*reject_reasons |= REJECT_NON_FF_OTHER;
 		} else if (ref->status == REF_STATUS_REJECT_ALREADY_EXISTS) {
 			*reject_reasons |= REJECT_ALREADY_EXISTS;
@@ -1601,8 +1672,8 @@ int transport_push(struct repository *r,
 	ret = push_ret | err;
 
 	if (!quiet || err)
-		transport_print_push_status(transport->url, remote_refs,
-				verbose | porcelain, porcelain,
+		transport_print_push_status(transport->remote, transport->url,
+				remote_refs, verbose | porcelain, porcelain,
 				reject_reasons);
 
 	if (flags & TRANSPORT_PUSH_SET_UPSTREAM)
