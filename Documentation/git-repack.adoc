@@ -184,35 +184,41 @@ depth is 4095.
 	linkgit:gitrepository-layout[5].
 
 --drop-filtered::
-	Delete the local objects that match the `--filter` specification
+	Delete local promisor objects that match the `--filter` specification
 	instead of keeping them in a separate packfile, reclaiming the
 	disk space they occupy. This is intended for partial clones,
 	where the filtered objects are promisor objects that remain
 	recoverable from the promisor remote and are lazily re-fetched
-	on demand when they are next needed.
+	on demand when they are next needed. Reachable locally created
+	non-promisor objects are preserved.
 +
-Only large blobs are supported for now, so `--filter=blob:limit=<n>`
-is currently the only accepted filter. Because dropped objects must be
-recoverable, this option requires a promisor remote to be configured
-and refuses to run otherwise.
+Only `--filter=blob:none` and `--filter=blob:limit=<n>` are supported
+for now. Because dropped objects must be recoverable, this option
+requires a promisor remote to be configured and refuses to run
+otherwise.
 +
 This option requires `-a`, and implies `-d`: the objects are dropped by
 rebuilding the promisor pack without them and then removing the now
 redundant old packs, so the redundant packs must be deleted for the
-space to actually be reclaimed. It is incompatible with `--filter-to`
-and with bitmap writing (`-b`/`--write-bitmap-index`), since filtering
-breaks the single-pack closure that bitmaps require. A bitmap setting
-coming from configuration is silently disabled for the duration of the
-command.
+space to actually be reclaimed. It is incompatible with `--filter-to`,
+`-A`, `--unpack-unreachable`, `-k`/`--keep-unreachable`, `--cruft`,
+`--geometric`, and `--write-midx=incremental`. It is also incompatible
+with explicit `-b`/`--write-bitmap-index` (since filtering breaks the
+single-pack closure that bitmaps require) and `--pack-kept-objects`
+(since `.keep` packs are never deleted); bitmap and kept-object packing
+settings coming from configuration are silently disabled for the
+duration of the command. As with `-a -d`, unreachable packed objects
+and existing cruft packs are pruned immediately.
 +
 As a convenience, since dropped objects remain recoverable by lazy fetch,
 `--drop-filtered` refuses to run while another operation
-(merge, rebase, am, cherry-pick, revert, or bisect) is in progress, to
-avoid a surprising network fetch mid-operation, and refuses to drop any
-blob that the current index references, since such a blob would only be
-lazily re-fetched by the next command that inspects the working tree.
-These checks are skipped in bare repositories, which have neither a
-working tree nor an index.
+(merge, rebase, am, cherry-pick, revert, or bisect) is in progress in
+any worktree, to avoid a surprising network fetch mid-operation. Blobs
+referenced by `HEAD` or the index of any non-bare worktree (excluding
+entries hidden by sparse checkout) are automatically preserved rather
+than dropped, so routine working-tree commands do not immediately
+re-fetch them. Bare repositories with no linked worktrees skip these
+worktree checks.
 
 --dry-run::
 	Only meaningful with `--drop-filtered`. List the objects that

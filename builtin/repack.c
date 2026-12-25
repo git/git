@@ -18,8 +18,6 @@
 #include "list-objects-filter-options.h"
 #include "oidset.h"
 #include "hex.h"
-#include "wt-status.h"
-#include "read-cache-ll.h"
 
 #define ALL_INTO_ONE 1
 #define LOOSEN_UNREACHABLE 2
@@ -187,6 +185,7 @@ int cmd_repack(int argc,
 	const char *opt_window_memory = NULL;
 	const char *opt_depth = NULL;
 	const char *opt_threads = NULL;
+	int opt_pack_kept_objects = -1;
 	unsigned long combine_cruft_below_size = 0ul;
 
 	struct option builtin_repack_options[] = {
@@ -240,7 +239,7 @@ int cmd_repack(int argc,
 		OPT_UNSIGNED(0, "max-pack-size", &po_args.max_pack_size,
 			     N_("maximum size of each packfile")),
 		OPT_PARSE_LIST_OBJECTS_FILTER(&po_args.filter_options),
-		OPT_BOOL(0, "pack-kept-objects", &po_args.pack_kept_objects,
+		OPT_BOOL(0, "pack-kept-objects", &opt_pack_kept_objects,
 				N_("repack objects in packs marked with .keep")),
 		OPT_STRING_LIST(0, "keep-pack", &keep_pack_list, N_("name"),
 				N_("do not repack this pack")),
@@ -282,12 +281,37 @@ int cmd_repack(int argc,
 	po_args.window_memory = xstrdup_or_null(opt_window_memory);
 	po_args.depth = xstrdup_or_null(opt_depth);
 	po_args.threads = xstrdup_or_null(opt_threads);
+	if (opt_pack_kept_objects >= 0)
+		po_args.pack_kept_objects = opt_pack_kept_objects;
 
 	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
-		!!filter_to, "--filter-to");
+				  !!filter_to, "--filter-to");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  pack_everything & LOOSEN_UNREACHABLE, "-A");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  !!unpack_unreachable, "--unpack-unreachable");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  keep_unreachable, "-k/--keep-unreachable");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  pack_everything & PACK_CRUFT, "--cruft");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  !!geometry.split_factor, "--geometric");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  write_midx == REPACK_WRITE_MIDX_INCREMENTAL,
+				  "--write-midx=incremental");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  opt_pack_kept_objects > 0,
+				  "--pack-kept-objects");
+	die_for_incompatible_opt2(drop_filtered, "--drop-filtered",
+				  write_bitmaps_given && write_bitmaps > 0,
+				  "--write-bitmap-index");
 
 	if (dry_run && !drop_filtered)
 		die(_("--dry-run only takes effect with --drop-filtered"));
+
+	if (filter_to && !po_args.filter_options.choice)
+		die(_("option '%s' can only be used along with '%s'"),
+		    "--filter-to", "--filter");
 
 	if (drop_filtered) {
 		if (!po_args.filter_options.choice)
@@ -297,20 +321,14 @@ int cmd_repack(int argc,
 			die(_("--drop-filtered requires -a"));
 
 		/*
-		 * Only blob:limit=<n> is supported for now. Reject other
-		 * filter choices early, before walking the object database.
+		 * Only blob:none and blob:limit=<n> are supported for now.
+		 * Reject other filter choices early, before walking the object
+		 * database.
 		 */
-		if (po_args.filter_options.choice != LOFC_BLOB_LIMIT)
-			die(_("--drop-filtered only supports --filter=blob:limit=<n> for now"));
-
-		/*
-		 * An explicit -b on the command line is a conflict we have to
-		 * report; a bitmap setting from config is silently overridden
-		 * for the duration of the command.
-		 */
-		if (write_bitmaps_given && write_bitmaps > 0)
-			die(_("options '%s' and '%s' cannot be used together"),
-				"--drop-filtered", "--write-bitmap-index");
+		if (po_args.filter_options.choice != LOFC_BLOB_LIMIT &&
+		    po_args.filter_options.choice != LOFC_BLOB_NONE)
+			die(_("--drop-filtered only supports --filter=blob:none "
+			      "and --filter=blob:limit=<n> for now"));
 
 		/*
 		 * Without a promisor remote there is nowhere to re-fetch the
@@ -321,33 +339,12 @@ int cmd_repack(int argc,
 			die(_("--drop-filtered requires a promisor remote"));
 
 		/*
-		 * Refuse to run while another operation is in progress. A
-		 * dropped object would just be lazily re-fetched when the
-		 * operation resumes, but triggering a network fetch in the
-		 * middle of a half-finished
-		 * merge/rebase/cherry-pick/revert/bisect is a poor
-		 * experience, so this is a UX convenience rather than a
-		 * safety measure. Bare repositories have no such state, so
-		 * the check is skipped there.
+		 * Explicit -b or --pack-kept-objects on the command line were
+		 * rejected above; silently override config-derived settings
+		 * for the duration of the command.
 		 */
-		if (!is_bare_repository(repo)) {
-			struct wt_status_state state = { 0 };
-
-			wt_status_get_state(repo, &state, 0);
-			if (state.merge_in_progress || state.revert_in_progress ||
-			    state.rebase_in_progress || state.bisect_in_progress ||
-			    state.cherry_pick_in_progress || state.am_in_progress ||
-			    state.rebase_interactive_in_progress) {
-				wt_status_state_free_buffers(&state);
-				die(_("--drop-filtered cannot be used while "
-				      "another operation (merge, rebase, am, "
-				      "cherry-pick, revert, or bisect) is in "
-				      "progress"));
-			}
-			wt_status_state_free_buffers(&state);
-		}
-
 		write_bitmaps = 0;
+		po_args.pack_kept_objects = 0;
 
 		/*
 		 * Dropping objects means rebuilding the promisor packs
@@ -355,50 +352,6 @@ int cmd_repack(int argc,
 		 * redundant packs must be deleted. Imply -d.
 		 */
 		delete_redundant = 1;
-
-		ret = enumerate_promisor_blobs(repo, &po_args.filter_options, &drop_oids);
-
-		if (ret)
-			goto cleanup;
-
-		/*
-		 * Refuse to drop blobs that the current index references.
-		 * Such a blob would only be lazily re-fetched by the next
-		 * command that touches the worktree, so dropping it reclaims
-		 * nothing. This guard just avoids that churn. Bare
-		 * repositories have no index, so the check is skipped there.
-		 */
-		if (!is_bare_repository(repo) && oidset_size(&drop_oids)) {
-			struct index_state *istate = repo->index;
-			unsigned int i;
-
-			if (repo_read_index(repo) < 0)
-				die(_("could not read the index"));
-
-			for (i = 0; i < istate->cache_nr; i++) {
-				const struct cache_entry *ce = istate->cache[i];
-
-				if (oidset_contains(&drop_oids, &ce->oid))
-					die(_("cannot drop '%s' (%s): it is referenced by the current index"),
-						ce->name, oid_to_hex(&ce->oid));
-			}
-		}
-
-		if (dry_run) {
-			struct oidset_iter iter;
-			const struct object_id *oid;
-
-			oidset_iter_init(&drop_oids, &iter);
-			while ((oid = oidset_iter_next(&iter)))
-				printf("%s\n", oid_to_hex(oid));
-
-			/*
-			 * Only list the candidates to be dropped; skip
-			 * the actual repack
-			 */
-			ret = 0;
-			goto cleanup;
-		}
 	}
 
 	if (delete_redundant && repo->repository_format_precious_objects)
@@ -457,14 +410,67 @@ int cmd_repack(int argc,
 		strbuf_release(&path);
 	}
 
-	packdir = mkpathdup("%s/pack", repo_get_object_directory(repo));
-	packtmp_name = xstrfmt(".tmp-%d-pack", (int)getpid());
-	packtmp = mkpathdup("%s/%s", packdir, packtmp_name);
-
 	existing.repo = repo;
 	keep_pack_list.cmp = fspathcmp;
 	string_list_sort(&keep_pack_list);
 	existing_packs_collect(&existing, &keep_pack_list);
+
+	if (drop_filtered) {
+		int saved_fetch_if_missing;
+
+		/*
+		 * Refuse to run while another operation is in progress in any
+		 * worktree. A dropped object would just be lazily re-fetched
+		 * when the operation resumes, but triggering a network fetch
+		 * in the middle of a half-finished
+		 * merge/rebase/cherry-pick/revert/bisect is a poor experience,
+		 * so this is a UX convenience rather than a safety measure.
+		 */
+		if (repack_worktree_operation_in_progress(repo))
+			die(_("--drop-filtered cannot be used while "
+			      "another operation (merge, rebase, am, "
+			      "cherry-pick, revert, or bisect) is in "
+			      "progress"));
+
+		saved_fetch_if_missing = repo->fetch_if_missing;
+		repo->fetch_if_missing = 0;
+
+		/*
+		 * Restrict --dry-run to local packs so alternate-only blobs are
+		 * not reported as deleted; live runs without -l still include
+		 * alternate blobs in drop_oids so repack_promisor_objects()
+		 * does not copy filtered alternate blobs into local packs.
+		 */
+		ret = enumerate_promisor_blobs(repo, &po_args.filter_options,
+					       po_args.local || dry_run,
+					       &drop_oids);
+		if (!ret)
+			ret = repack_exclude_worktree_blobs(repo, &drop_oids);
+
+		repo->fetch_if_missing = saved_fetch_if_missing;
+		if (ret)
+			goto cleanup;
+
+		if (dry_run) {
+			struct oidset_iter iter;
+			const struct object_id *oid;
+
+			oidset_iter_init(&drop_oids, &iter);
+			while ((oid = oidset_iter_next(&iter)))
+				printf("%s\n", oid_to_hex(oid));
+
+			/*
+			 * Only list the candidates to be dropped; skip
+			 * the actual repack
+			 */
+			ret = 0;
+			goto cleanup;
+		}
+	}
+
+	packdir = mkpathdup("%s/pack", repo_get_object_directory(repo));
+	packtmp_name = xstrfmt(".tmp-%d-pack", (int)getpid());
+	packtmp = mkpathdup("%s/%s", packdir, packtmp_name);
 
 	if (geometry.split_factor) {
 		if (pack_everything)
@@ -560,11 +566,15 @@ int cmd_repack(int argc,
 		strvec_push(&cmd.args, "--incremental");
 	}
 
-	if (po_args.filter_options.choice)
+	/*
+	 * With --drop-filtered, filtering applies only to promisor objects
+	 * handled in repack_promisor_objects(). Do not pass --filter to the
+	 * main pack-objects invocation, which repacks locally created
+	 * non-promisor objects that cannot be re-fetched from the remote.
+	 */
+	if (po_args.filter_options.choice && !drop_filtered)
 		strvec_pushf(&cmd.args, "--filter=%s",
 			     expand_list_objects_filter_spec(&po_args.filter_options));
-	else if (filter_to)
-		die(_("option '%s' can only be used along with '%s'"), "--filter-to", "--filter");
 
 	if (geometry.split_factor)
 		cmd.in = -1;
@@ -827,5 +837,5 @@ cleanup:
 	pack_objects_args_release(&po_args);
 	pack_objects_args_release(&cruft_po_args);
 
-	return ret;
+	return ret < 0 ? 1 : ret;
 }
