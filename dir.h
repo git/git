@@ -393,6 +393,10 @@ int simple_length(const char *match);
 int no_wildcard(const char *string);
 char *common_prefix(const struct pathspec *pathspec);
 int report_path_error(const char *ps_matched, const struct pathspec *pathspec);
+/* fmt takes a single %s for the original pathspec element. */
+__attribute__((format (printf, 3, 0)))
+int report_path_error_fmt(const char *ps_matched, const struct pathspec *pathspec,
+			  const char *fmt);
 int within_depth(const char *name, int namelen, int depth, int max_depth);
 
 int fill_directory(struct dir_struct *dir,

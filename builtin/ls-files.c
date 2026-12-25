@@ -9,6 +9,7 @@
 #define DISABLE_SIGN_COMPARE_WARNINGS
 
 #include "builtin.h"
+#include "advice.h"
 #include "config.h"
 #include "convert.h"
 #include "environment.h"
@@ -587,6 +588,37 @@ static int option_parse_exclude_standard(const struct option *opt,
 	return 0;
 }
 
+static int report_unmatched_paths(const struct dir_struct *dir)
+{
+	int show_index = show_cached || show_stage;
+	const char *fmt, *hint;
+
+	/* A combined listing need not describe just one class of files. */
+	if (show_unmerged || show_killed || show_resolve_undo ||
+	    (dir->flags & DIR_SHOW_IGNORED) ||
+	    (show_others && (show_index || show_modified || show_deleted))) {
+		fmt = _("pathspec '%s' did not match any selected files");
+		hint = _("Check the path spelling and the file selection options.");
+	} else if (show_others) {
+		fmt = _("pathspec '%s' did not match any untracked files");
+		hint = _("Use --cached instead of --others to list tracked files.");
+	} else if (show_index) {
+		fmt = _("pathspec '%s' did not match any tracked files");
+		hint = _("Did you forget to 'git add'?");
+	} else if (show_modified) {
+		fmt = _("pathspec '%s' did not match any modified files");
+		hint = _("Check the path spelling and look for unstaged changes.");
+	} else {
+		fmt = _("pathspec '%s' did not match any deleted files");
+		hint = _("Check the path spelling. Is the deletion staged?");
+	}
+
+	if (!report_path_error_fmt(ps_matched, &pathspec, fmt))
+		return 0;
+	advise_if_enabled(ADVICE_LS_FILES_ERROR_UNMATCH, "%s", hint);
+	return 1;
+}
+
 int cmd_ls_files(int argc,
 		 const char **argv,
 		 const char *cmd_prefix,
@@ -779,10 +811,8 @@ int cmd_ls_files(int argc,
 	if (show_resolve_undo)
 		show_ru_info(repo, repo->index);
 
-	if (ps_matched && report_path_error(ps_matched, &pathspec)) {
-		fprintf(stderr, "Did you forget to 'git add'?\n");
-		ret = 1;
-	}
+	if (ps_matched)
+		ret = report_unmatched_paths(&dir);
 
 	string_list_clear(&exclude_list, 0);
 	dir_clear(&dir);
