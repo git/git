@@ -166,6 +166,7 @@ struct fsck_ref_report {
 	const char *path;
 };
 
+struct odb_source;
 struct repository;
 
 struct fsck_options {
@@ -181,6 +182,12 @@ struct fsck_options {
 	struct oidset gitattributes_found;
 	struct oidset gitattributes_done;
 	kh_oid_map_t *object_names;
+
+	/*
+	 * An additional source to consider when reading objects. This can be
+	 * used to verify objects that are not part of the object database.
+	 */
+	struct odb_source *queued_checks_source;
 };
 
 /* descend in all linked child objects
