@@ -478,4 +478,157 @@ test_expect_success 'POST /git-receive-pack (git push) is not retried on 429 or 
 	test_grep "RPC failed; HTTP 502" err
 '
 
+test_expect_success 'Trace2 logs triggering HTTP status code on retryable responses' '
+	test_when_finished "rm -f trace-code-429.event trace-code-502.event trace-code-post.event" &&
+	test_when_finished "rm -rf clone-trace-502" &&
+	test_config http.maxRetries 0 &&
+	test_must_fail env GIT_TRACE2_EVENT="$(pwd)/trace-code-429.event" \
+		git ls-remote "$HTTPD_URL/http_429/trace-status-429/none/repo.git" 2>err &&
+	test_grep "\"key\":\"http/retry-status-code\",\"value\":\"429\"" trace-code-429.event &&
+	test_config http.maxRetries 2 &&
+	test_config http.retryAfter 0 &&
+	test_config http.retryStatusCodes "429,502" &&
+	GIT_TRACE2_EVENT="$(pwd)/trace-code-502.event" \
+		git ls-remote "$HTTPD_URL/http_429/trace-status-502/none/repo.git" >output 2>err &&
+	test_grep "\"key\":\"http/retry-status-code\",\"value\":\"502\"" trace-code-502.event &&
+	test_config_global protocol.version 2 &&
+	test_config_global http.maxRetries 2 &&
+	test_config_global http.retryAfter 0 &&
+	test_config_global http.retryStatusCodes "429,502" &&
+	GIT_TRACE2_EVENT="$(pwd)/trace-code-post.event" \
+		git clone "$HTTPD_URL/http_429/trace-post-only-status-502/none/repo.git" \
+			clone-trace-502 2>err &&
+	test_grep "\"key\":\"http/retry-status-code\",\"value\":\"502\"" trace-code-post.event
+'
+
+test_expect_success 'http.maxTotalRetryTime stops when planned delay exceeds budget' '
+	test_when_finished "rm -f trace-total-delay.event trace-total-hdr.event" &&
+	test_config http.maxRetries 2 &&
+	test_config http.retryAfter 2 &&
+	test_config http.maxTotalRetryTime 1 &&
+	test_must_fail env GIT_TRACE2_EVENT="$(pwd)/trace-total-delay.event" \
+		git ls-remote "$HTTPD_URL/http_429/total-delay/none/repo.git" 2>err &&
+	test_grep "retry would exceed http.maxTotalRetryTime (1 second)" err &&
+	test_grep ! -i "waiting.*retry" err &&
+	test_grep "\"key\":\"http/429-error\",\"value\":\"exceeds-max-total-retry-time\"" \
+		trace-total-delay.event &&
+	test_config http.retryAfter 0 &&
+	test_must_fail env GIT_TRACE2_EVENT="$(pwd)/trace-total-hdr.event" \
+		git ls-remote "$HTTPD_URL/http_429/total-hdr/5/repo.git" 2>err &&
+	test_grep "retry would exceed http.maxTotalRetryTime (1 second)" err &&
+	test_grep ! -i "waiting.*retry" err &&
+	test_grep "\"key\":\"http/429-error\",\"value\":\"exceeds-max-total-retry-time\"" \
+		trace-total-hdr.event
+'
+
+test_expect_success 'http.maxRetryTime check takes precedence over http.maxTotalRetryTime' '
+	test_config http.maxRetries 2 &&
+	test_config http.retryAfter 5 &&
+	test_config http.maxRetryTime 3 &&
+	test_config http.maxTotalRetryTime 1 &&
+	test_must_fail git ls-remote \
+		"$HTTPD_URL/http_429/total-precedence/none/repo.git" 2>err &&
+	test_grep "http.retryAfter exceeds http.maxRetryTime" err &&
+	test_grep ! "maxTotalRetryTime" err
+'
+
+test_expect_success 'http.maxTotalRetryTime skips retry after slow failed 504 attempt' '
+	test_when_finished "rm -f trace-total-slow.event slow-codes" &&
+	test_config http.maxRetries 2 &&
+	test_config http.retryAfter 0 &&
+	test_config http.retryStatusCodes "429,504" &&
+	test_config http.maxTotalRetryTime 1 &&
+	test_must_fail env GIT_TRACE2_EVENT="$(pwd)/trace-total-slow.event" \
+		git ls-remote "$HTTPD_URL/http_429/total-sleep-2-status-504/none/repo.git" 2>err &&
+	test_grep "retry would exceed http.maxTotalRetryTime (1 second)" err &&
+	test_grep "\"key\":\"http/429-error\",\"value\":\"exceeds-max-total-retry-time\"" \
+		trace-total-slow.event &&
+	grep "\"key\":\"http/retry-status-code\",\"value\":\"504\"" \
+		trace-total-slow.event >slow-codes &&
+	test_line_count = 1 slow-codes
+'
+
+test_expect_success 'http.maxTotalRetryTime enforces cumulative budget across retries' '
+	test_when_finished "rm -f trace-total-cum.event cum-sleeps" &&
+	test_config http.maxRetries 3 &&
+	test_config http.retryAfter 3 &&
+	test_config http.maxTotalRetryTime 8 &&
+	test_must_fail env GIT_TRACE2_EVENT="$(pwd)/trace-total-cum.event" \
+		git ls-remote "$HTTPD_URL/http_429/total-cum-fail-2/none/repo.git" 2>err &&
+	grep "\"key\":\"http/retry-sleep-seconds\"" trace-total-cum.event >cum-sleeps &&
+	test_line_count = 1 cum-sleeps &&
+	test_grep "retry would exceed http.maxTotalRetryTime (8 seconds)" err &&
+	test_grep "\"key\":\"http/429-error\",\"value\":\"exceeds-max-total-retry-time\"" \
+		trace-total-cum.event
+'
+
+test_expect_success 'http.maxTotalRetryTime zero or negative disables total time limit' '
+	test_config http.maxRetries 2 &&
+	test_config http.retryAfter 1 &&
+	test_config http.maxTotalRetryTime 0 &&
+	git ls-remote "$HTTPD_URL/http_429/total-zero/none/repo.git" >output 2>err &&
+	test_grep "refs/heads/" output &&
+	test_config http.maxTotalRetryTime -1 &&
+	git ls-remote "$HTTPD_URL/http_429/total-neg/none/repo.git" >output 2>err &&
+	test_grep "refs/heads/" output
+'
+
+test_expect_success 'GIT_HTTP_MAX_TOTAL_RETRY_TIME and urlmatch override config' '
+	test_config http.maxRetries 2 &&
+	test_config http.retryAfter 2 &&
+	test_config http.maxTotalRetryTime 100 &&
+	test_must_fail env GIT_HTTP_MAX_TOTAL_RETRY_TIME=1 \
+		git ls-remote "$HTTPD_URL/http_429/total-env/none/repo.git" 2>err &&
+	test_grep "retry would exceed http.maxTotalRetryTime (1 second)" err &&
+	test_config "http.$HTTPD_URL.maxTotalRetryTime" 1 &&
+	test_must_fail git ls-remote \
+		"$HTTPD_URL/http_429/total-urlmatch/none/repo.git" 2>err &&
+	test_grep "retry would exceed http.maxTotalRetryTime (1 second)" err
+'
+
+test_expect_success 'http.maxTotalRetryTime excludes initial 401 credential lookup' '
+	test_when_finished "rm -f slow-askpass trace-reauth-total.event" &&
+	write_script slow-askpass <<-\EOF &&
+	case "$1" in
+	*Username*)
+		echo user@host
+		;;
+	*Password*)
+		sleep 2
+		echo pass@host
+		;;
+	esac
+	EOF
+	test_config http.maxRetries 2 &&
+	test_config http.retryAfter 0 &&
+	test_config http.maxTotalRetryTime 1 &&
+	env GIT_ASKPASS="$(pwd)/slow-askpass" \
+		GIT_TRACE2_EVENT="$(pwd)/trace-reauth-total.event" \
+		git ls-remote "$HTTPD_URL/auth/http_429/reauth-total/none/repo.git" \
+		>output 2>err &&
+	test_grep "refs/heads/" output &&
+	test_grep "\"key\":\"http/retry-status-code\",\"value\":\"429\"" \
+		trace-reauth-total.event
+'
+
+test_expect_success 'Protocol v2 POST /git-upload-pack honors http.maxTotalRetryTime' '
+	test_when_finished "rm -rf clone-total-post trace-total-post.event post-slow-codes" &&
+	test_config_global protocol.version 2 &&
+	test_config_global http.maxRetries 2 &&
+	test_config_global http.retryAfter 0 &&
+	test_config_global http.retryStatusCodes "429,504" &&
+	test_config_global http.maxTotalRetryTime 1 &&
+	test_must_fail env GIT_TRACE2_EVENT="$(pwd)/trace-total-post.event" \
+		git clone "$HTTPD_URL/http_429/total-post-only-sleep-2-status-504/none/repo.git" \
+			clone-total-post 2>err &&
+	test_grep "retry would exceed http.maxTotalRetryTime (1 second)" err &&
+	test_grep "RPC failed; HTTP 504" err &&
+	test_grep ! -i "waiting.*retry" err &&
+	test_grep "\"key\":\"http/429-error\",\"value\":\"exceeds-max-total-retry-time\"" \
+		trace-total-post.event &&
+	grep "\"key\":\"http/retry-status-code\",\"value\":\"504\"" \
+		trace-total-post.event >post-slow-codes &&
+	test_line_count = 1 post-slow-codes
+'
+
 test_done

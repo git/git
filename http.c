@@ -156,6 +156,7 @@ static int http_schannel_check_revoke = 1;
 static long http_retry_after = 10;
 static long http_max_retries = 0;
 static long http_max_retry_time = 300;
+static long http_max_total_retry_time;
 static char *http_retry_status_codes;
 
 /*
@@ -645,6 +646,12 @@ static int http_options(const char *var, const char *value,
 
 	if (!strcmp("http.maxretrytime", var)) {
 		http_max_retry_time = git_config_int(var, value, ctx->kvi);
+		return 0;
+	}
+
+	if (!strcmp("http.maxtotalretrytime", var)) {
+		http_max_total_retry_time =
+			git_config_int(var, value, ctx->kvi);
 		return 0;
 	}
 
@@ -1564,6 +1571,8 @@ void http_init(struct remote *remote, const char *url, int proactive_auth)
 	set_long_from_env(&http_retry_after, "GIT_HTTP_RETRY_AFTER");
 	set_long_from_env(&http_max_retries, "GIT_HTTP_MAX_RETRIES");
 	set_long_from_env(&http_max_retry_time, "GIT_HTTP_MAX_RETRY_TIME");
+	set_long_from_env(&http_max_total_retry_time,
+			  "GIT_HTTP_MAX_TOTAL_RETRY_TIME");
 	set_from_env(&http_retry_status_codes, "GIT_HTTP_RETRY_STATUS_CODES");
 
 	curl_default = get_curl_handle();
@@ -2052,6 +2061,9 @@ static int handle_curl_result(struct slot_results *results)
 	} else if (is_retryable_http_code(results->http_code)) {
 		trace2_data_intmax("http", the_repository, "http/429-retry-after",
 			results->retry_after);
+		trace2_data_intmax("http", the_repository,
+				   "http/retry-status-code",
+				   results->http_code);
 		return HTTP_RATE_LIMITED;
 	} else {
 		if (results->http_connectcode == 407)
@@ -2519,7 +2531,8 @@ static long handle_rate_limit_retry(long slot_retry_after, size_t attempt)
 	}
 }
 
-int http_retry_wait(long http_code, long slot_retry_after, size_t attempt)
+int http_retry_wait(long http_code, long slot_retry_after, size_t attempt,
+		    uint64_t start_ns)
 {
 	long retry_delay;
 
@@ -2533,6 +2546,26 @@ int http_retry_wait(long http_code, long slot_retry_after, size_t attempt)
 	retry_delay = handle_rate_limit_retry(slot_retry_after, attempt);
 	if (retry_delay < 0)
 		return -1;
+	if (http_max_total_retry_time > 0) {
+		uint64_t now = getnanotime();
+		uint64_t elapsed_ns = now > start_ns ? now - start_ns : 0;
+		/* Round up so fractional seconds count against the budget. */
+		uint64_t elapsed_sec = elapsed_ns / 1000000000ULL +
+				       !!(elapsed_ns % 1000000000ULL);
+		uint64_t budget_sec = (uint64_t)http_max_total_retry_time;
+
+		if (elapsed_sec > budget_sec ||
+		    (uint64_t)retry_delay > budget_sec - elapsed_sec) {
+			error(Q_("retry would exceed http.maxTotalRetryTime (%ld second)",
+				 "retry would exceed http.maxTotalRetryTime (%ld seconds)",
+				 http_max_total_retry_time),
+			      http_max_total_retry_time);
+			trace2_data_string("http", the_repository,
+					   "http/429-error",
+					   "exceeds-max-total-retry-time");
+			return -1;
+		}
+	}
 	if (retry_delay > 0) {
 		if (http_code == 429)
 			warning(_("rate limited, waiting %ld seconds before retry"),
@@ -2555,6 +2588,7 @@ static int http_request_recoverable(const char *url,
 	int i = 3;
 	int ret;
 	size_t attempt = 0;
+	uint64_t retry_start;
 
 	if (!options)
 		options = &empty_opts;
@@ -2562,6 +2596,7 @@ static int http_request_recoverable(const char *url,
 	if (always_auth_proactively())
 		credential_fill(the_repository, &http_auth, 1);
 
+	retry_start = getnanotime();
 	ret = http_request(url, result, target, options);
 
 	if (ret != HTTP_OK && ret != HTTP_REAUTH && ret != HTTP_RATE_LIMITED)
@@ -2577,7 +2612,8 @@ static int http_request_recoverable(const char *url,
 
 	while ((ret == HTTP_REAUTH && --i) ||
 	       (ret == HTTP_RATE_LIMITED &&
-		!http_retry_wait(options->http_code, options->retry_after, ++attempt))) {
+		!http_retry_wait(options->http_code, options->retry_after,
+				 ++attempt, retry_start))) {
 		/*
 		 * The previous request may have put cruft into our output stream; we
 		 * should clear it out before making our next request.
@@ -2602,8 +2638,11 @@ static int http_request_recoverable(const char *url,
 		default:
 			BUG("Unknown http_request target");
 		}
-		if (ret == HTTP_REAUTH)
+		if (ret == HTTP_REAUTH) {
 			http_reauth_prepare(1);
+			if (!attempt)
+				retry_start = getnanotime();
+		}
 
 		ret = http_request(url, result, target, options);
 	}

@@ -202,10 +202,13 @@ int http_get_file(const char *url, const char *filename,
 		  struct http_get_options *options);
 
 /*
- * Wait before retrying a transient HTTP error (1-based attempt count).
- * Returns 0 if the caller should retry, or -1 to stop retrying.
+ * Wait before retrying a transient HTTP error (1-based attempt count),
+ * given the getnanotime() timestamp (monotonic where supported) when
+ * the first attempt started. Returns 0 if the caller should retry, or
+ * -1 to stop retrying.
  */
-int http_retry_wait(long http_code, long slot_retry_after, size_t attempt);
+int http_retry_wait(long http_code, long slot_retry_after, size_t attempt,
+		    uint64_t start_ns);
 
 int http_fetch_ref(const char *base, struct ref *ref);
 
