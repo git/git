@@ -146,6 +146,7 @@ struct wt_status {
 	struct string_list untracked;
 	struct string_list ignored;
 	uint32_t untracked_in_ms;
+	int untracked_cache_used;
 };
 
 size_t wt_status_locate_end(const char *s, size_t len);
