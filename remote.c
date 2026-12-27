@@ -17,6 +17,7 @@
 #include "path.h"
 #include "commit.h"
 #include "diff.h"
+#include "patch-ids.h"
 #include "revision.h"
 #include "dir.h"
 #include "setup.h"
@@ -2456,19 +2457,84 @@ int stat_tracking_info(struct branch *branch, int *num_ours, int *num_theirs,
 				num_ours, num_theirs, abf);
 }
 
+static bool same_author_and_message(struct commit *a, struct commit *b)
+{
+	const char *buf_a = repo_get_commit_buffer(the_repository, a, NULL);
+	const char *buf_b = repo_get_commit_buffer(the_repository, b, NULL);
+	size_t len_a, len_b;
+	const char *author_a = find_commit_header(buf_a, "author", &len_a);
+	const char *author_b = find_commit_header(buf_b, "author", &len_b);
+	const char *message_a = strstr(buf_a, "\n\n");
+	const char *message_b = strstr(buf_b, "\n\n");
+	bool same = author_a && author_b && len_a == len_b &&
+		    !memcmp(author_a, author_b, len_a) &&
+		    message_a && message_b && !strcmp(message_a, message_b);
+
+	repo_unuse_commit_buffer(the_repository, a, buf_a);
+	repo_unuse_commit_buffer(the_repository, b, buf_b);
+	return same;
+}
+
+static bool same_patch(struct commit *a, struct commit *b,
+		       struct diff_options *diffopts)
+{
+	struct object_id id_a, id_b;
+
+	return !commit_patch_id(a, diffopts, &id_a, 0) &&
+	       !commit_patch_id(b, diffopts, &id_b, 0) &&
+	       oideq(&id_a, &id_b);
+}
+
+/*
+ * Do the topmost "nr" commits of both branches match one by one, in the
+ * same order, with the same changes, messages and authors?
+ */
+static bool same_commits_on_top(const char *branch_name, const char *base,
+				int nr)
+{
+	struct commit *ours = lookup_commit_reference_by_name(branch_name);
+	struct commit *theirs = lookup_commit_reference_by_name(base);
+	struct patch_ids ids;
+	bool same = true;
+
+	init_patch_ids(the_repository, &ids);
+	while (same && nr--) {
+		same = ours && theirs &&
+		       !repo_parse_commit(the_repository, ours) &&
+		       !repo_parse_commit(the_repository, theirs) &&
+		       same_author_and_message(ours, theirs) &&
+		       same_patch(ours, theirs, &ids.diffopts);
+		if (same) {
+			ours = ours->parents ? ours->parents->item : NULL;
+			theirs = theirs->parents ? theirs->parents->item : NULL;
+		}
+	}
+	free_patch_ids(&ids);
+	return same;
+}
+
 /*
  * Count the commits that differ between branch_name and base but are not
  * in upstream. Return false when they cannot be counted or upstream
- * accounts for none of the ours and theirs commits.
+ * accounts for none of the ours and theirs commits. Otherwise set
+ * *rebased_cleanly when both sides hold the same commits on top of
+ * upstream.
  */
 static bool stat_outside_upstream(const char *branch_name, const char *base,
 				  const char *upstream, int ours, int theirs,
-				  int *ours_unmerged, int *theirs_unmerged)
+				  int *ours_unmerged, int *theirs_unmerged,
+				  bool *rebased_cleanly)
 {
 	if (stat_branch_pair(branch_name, base, upstream, ours_unmerged,
 			     theirs_unmerged, AHEAD_BEHIND_FULL) < 0)
 		return false;
-	return *ours_unmerged != ours || *theirs_unmerged != theirs;
+	if (*ours_unmerged == ours && *theirs_unmerged == theirs)
+		return false;
+	*rebased_cleanly = *ours_unmerged &&
+			   *ours_unmerged == *theirs_unmerged &&
+			   same_commits_on_top(branch_name, base,
+					       *ours_unmerged);
+	return true;
 }
 
 static char *resolve_compare_branch(struct branch *branch, const char *name)
@@ -2502,6 +2568,7 @@ static void format_branch_comparison(struct strbuf *sb,
 				     const char *push_branch_name,
 				     const char *upstream_name,
 				     int ours_unmerged, int theirs_unmerged,
+				     bool rebased_cleanly,
 				     enum ahead_behind_flags abf,
 				     unsigned flags)
 {
@@ -2547,7 +2614,17 @@ static void format_branch_comparison(struct strbuf *sb,
 					_("  (use \"git pull\" to update your local branch)\n"));
 		}
 	} else {
-		if (upstream_name)
+		if (rebased_cleanly)
+			strbuf_addf(sb,
+				Q_("Your branch and '%s' have diverged,\n"
+				       "and have %d and %d different commit each "
+				       "(rebased cleanly on '%s').\n",
+				   "Your branch and '%s' have diverged,\n"
+				       "and have %d and %d different commits each "
+				       "(rebased cleanly on '%s').\n",
+				   ours + theirs),
+				branch_name, ours, theirs, upstream_name);
+		else if (upstream_name)
 			strbuf_addf(sb,
 				Q_("Your branch and '%s' have diverged,\n"
 				       "and have %d and %d different commit each "
@@ -2614,6 +2691,7 @@ int format_tracking_info(struct branch *branch, struct strbuf *sb,
 		char *upstream_name = NULL;
 		int ours, theirs, cmp;
 		int ours_unmerged = 0, theirs_unmerged = 0;
+		bool rebased_cleanly = false;
 		int is_upstream, is_push;
 		unsigned flags = 0;
 		const char *push_remote_name = NULL;
@@ -2644,7 +2722,8 @@ int format_tracking_info(struct branch *branch, struct strbuf *sb,
 		if (cmp > 0 && ours && theirs && upstream_ref && !is_upstream &&
 		    stat_outside_upstream(branch->refname, full_ref,
 					  upstream_ref, ours, theirs,
-					  &ours_unmerged, &theirs_unmerged))
+					  &ours_unmerged, &theirs_unmerged,
+					  &rebased_cleanly))
 			upstream_name = refs_shorten_unambiguous_ref(
 				get_main_ref_store(the_repository),
 				upstream_ref, 0);
@@ -2691,7 +2770,8 @@ int format_tracking_info(struct branch *branch, struct strbuf *sb,
 		format_branch_comparison(sb, !cmp, ours, theirs, short_ref,
 					 push_remote_name, push_branch_name,
 					 upstream_name, ours_unmerged,
-					 theirs_unmerged, abf, flags);
+					 theirs_unmerged, rebased_cleanly,
+					 abf, flags);
 		reported = 1;
 
 		free(full_ref);
