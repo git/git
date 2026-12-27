@@ -117,4 +117,21 @@ test_expect_success '--keep-going' '
 	test_cmp expect out
 '
 
+test_expect_success 'error on unknown user in repository path' '
+	git config --global unknown.user "~no-such-user/repo" &&
+	git config --global --add unknown.user one &&
+
+	# "one" must not be mistaken for the path to the repository
+	test_must_fail git for-each-repo --config=unknown.user \
+		-- one branch >out 2>err &&
+	test_grep "failed to expand user dir in: .~no-such-user/repo." err &&
+	test_must_be_empty out &&
+
+	test_must_fail git for-each-repo --config=unknown.user --keep-going \
+		-- branch >out 2>err &&
+	test_grep "failed to expand user dir in: .~no-such-user/repo." err &&
+	git -C one branch >expect &&
+	test_cmp expect out
+'
+
 test_done
