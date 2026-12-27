@@ -19,6 +19,9 @@ static int run_command_on_repo(const char *path, const char **argv)
 	struct child_process child = CHILD_PROCESS_INIT;
 	char *abspath = interpolate_path(path, 0);
 
+	if (!abspath)
+		return error(_("failed to expand user dir in: '%s'"), path);
+
 	sanitize_repo_env(&child.env);
 
 	child.git_cmd = 1;
