@@ -427,6 +427,14 @@ int format_tracking_info(struct branch *branch, struct strbuf *sb,
 			 enum ahead_behind_flags abf,
 			 int show_divergence_advice);
 
+/*
+ * Was "refname" ever at "oid" according to its reflog? Then a remote
+ * branch sitting at "oid" carries no work we have not seen, only
+ * commits we have since rewritten, for example with 'commit --amend'
+ * or 'rebase'.
+ */
+bool local_ref_used_to_be_at(const char *refname, const struct object_id *oid);
+
 struct ref *get_local_heads(void);
 
 /*

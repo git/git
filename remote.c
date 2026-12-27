@@ -2537,6 +2537,36 @@ static bool stat_outside_upstream(const char *branch_name, const char *base,
 	return true;
 }
 
+struct reflog_has_tip_cb_data {
+	const struct object_id *target;
+	bool found;
+};
+
+static int reflog_has_tip(const char *refname UNUSED,
+			  struct object_id *old_oid UNUSED,
+			  struct object_id *new_oid,
+			  const char *committer UNUSED,
+			  timestamp_t timestamp UNUSED,
+			  int tz UNUSED, const char *msg UNUSED,
+			  void *cb_data)
+{
+	struct reflog_has_tip_cb_data *cb = cb_data;
+
+	if (!oideq(new_oid, cb->target))
+		return 0;
+	cb->found = true;
+	return 1;
+}
+
+bool local_ref_used_to_be_at(const char *refname, const struct object_id *oid)
+{
+	struct reflog_has_tip_cb_data cb = { .target = oid };
+
+	refs_for_each_reflog_ent_reverse(get_main_ref_store(the_repository),
+					 refname, reflog_has_tip, &cb);
+	return cb.found;
+}
+
 static char *resolve_compare_branch(struct branch *branch, const char *name)
 {
 	const char *resolved = NULL;
@@ -2569,6 +2599,7 @@ static void format_branch_comparison(struct strbuf *sb,
 				     const char *upstream_name,
 				     int ours_unmerged, int theirs_unmerged,
 				     bool rebased_cleanly,
+				     const struct object_id *rewritten_tip,
 				     enum ahead_behind_flags abf,
 				     unsigned flags)
 {
@@ -2645,6 +2676,14 @@ static void format_branch_comparison(struct strbuf *sb,
 				       "respectively.\n",
 				   ours + theirs),
 				branch_name, ours, theirs);
+		if (rewritten_tip && push_remote_name && push_branch_name &&
+		    use_push_advice && advice_enabled(ADVICE_STATUS_HINTS))
+			strbuf_addf(sb,
+				_("  (use \"git push --force-with-lease=%s:%s\" to publish your local commits)\n"),
+				push_branch_name,
+				repo_find_unique_abbrev(the_repository,
+							rewritten_tip,
+							DEFAULT_ABBREV));
 		if (use_divergence_advice && advice_enabled(ADVICE_STATUS_HINTS)) {
 			if (push_remote_name && push_branch_name)
 				strbuf_addf(sb,
@@ -2692,6 +2731,8 @@ int format_tracking_info(struct branch *branch, struct strbuf *sb,
 		int ours, theirs, cmp;
 		int ours_unmerged = 0, theirs_unmerged = 0;
 		bool rebased_cleanly = false;
+		struct object_id pushed_tip;
+		const struct object_id *rewritten_tip = NULL;
 		int is_upstream, is_push;
 		unsigned flags = 0;
 		const char *push_remote_name = NULL;
@@ -2727,6 +2768,12 @@ int format_tracking_info(struct branch *branch, struct strbuf *sb,
 			upstream_name = refs_shorten_unambiguous_ref(
 				get_main_ref_store(the_repository),
 				upstream_ref, 0);
+
+		if (cmp > 0 && ours && theirs && is_push && !is_upstream &&
+		    !refs_read_ref(get_main_ref_store(the_repository),
+				   full_ref, &pushed_tip) &&
+		    local_ref_used_to_be_at(branch->refname, &pushed_tip))
+			rewritten_tip = &pushed_tip;
 
 		if (cmp < 0) {
 			if (is_upstream) {
@@ -2771,7 +2818,7 @@ int format_tracking_info(struct branch *branch, struct strbuf *sb,
 					 push_remote_name, push_branch_name,
 					 upstream_name, ours_unmerged,
 					 theirs_unmerged, rebased_cleanly,
-					 abf, flags);
+					 rewritten_tip, abf, flags);
 		reported = 1;
 
 		free(full_ref);

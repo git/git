@@ -21,6 +21,11 @@ test_expect_success setup '
 	git clone . test &&
 	(
 		cd test &&
+		# Commit dates are hardcoded to 2005, and the reflog entries will have
+		# a matching timestamp. Maintenance may thus immediately expire
+		# reflogs if it was running.
+		git config set gc.reflogExpire never &&
+		git config set gc.reflogExpireUnreachable never &&
 		git checkout -b b1 origin &&
 		git reset --hard HEAD^ &&
 		advance d &&
@@ -523,12 +528,14 @@ test_expect_success 'status.compareBranches with diverged push branch' '
 	git -C test reset --hard upstream/main &&
 	(cd test && advance work82) &&
 	git -C test status >actual &&
+	pushed=$(git -C test rev-parse --short origin/feature8) &&
 	cat >expect <<-EOF &&
 	On branch feature8
 	Your branch is ahead of ${SQ}upstream/main${SQ} by 1 commit.
 
 	Your branch and ${SQ}origin/feature8${SQ} have diverged,
 	and have 1 and 1 different commits each, respectively.
+	  (use "git push --force-with-lease=feature8:$pushed" to publish your local commits)
 
 	nothing to commit, working tree clean
 	EOF
@@ -766,12 +773,14 @@ test_expect_success 'status.compareBranches counts push divergence outside upstr
 		git pull --rebase &&
 		git status >../actual
 	) &&
+	pushed=$(git -C test rev-parse --short origin/feature18) &&
 	cat >expect <<-EOF &&
 	On branch feature18
 	Your branch is ahead of ${SQ}origin/main${SQ} by 1 commit.
 
 	Your branch and ${SQ}origin/feature18${SQ} have diverged,
 	and have 3 and 1 different commits each (1 and 1 not in ${SQ}origin/main${SQ}).
+	  (use "git push --force-with-lease=feature18:$pushed" to publish your local commits)
 
 	nothing to commit, working tree clean
 	EOF
@@ -796,12 +805,14 @@ test_expect_success 'status.compareBranches after a clean rebase of the push bra
 		git pull --rebase &&
 		git status >../actual
 	) &&
+	pushed=$(git -C test rev-parse --short origin/feature19) &&
 	cat >expect <<-EOF &&
 	On branch feature19
 	Your branch is ahead of ${SQ}origin/main${SQ} by 1 commit.
 
 	Your branch and ${SQ}origin/feature19${SQ} have diverged,
 	and have 3 and 1 different commits each (rebased cleanly on ${SQ}origin/main${SQ}).
+	  (use "git push --force-with-lease=feature19:$pushed" to publish your local commits)
 
 	nothing to commit, working tree clean
 	EOF
@@ -817,12 +828,14 @@ test_expect_success 'status.compareBranches after rewording a rebased commit' '
 		git commit --amend -m "work19 reworded" &&
 		git status >../actual
 	) &&
+	pushed=$(git -C test rev-parse --short origin/feature19) &&
 	cat >expect <<-EOF &&
 	On branch feature19
 	Your branch is ahead of ${SQ}origin/main${SQ} by 1 commit.
 
 	Your branch and ${SQ}origin/feature19${SQ} have diverged,
 	and have 3 and 1 different commits each (1 and 1 not in ${SQ}origin/main${SQ}).
+	  (use "git push --force-with-lease=feature19:$pushed" to publish your local commits)
 
 	nothing to commit, working tree clean
 	EOF
@@ -849,12 +862,46 @@ test_expect_success 'status.compareBranches after reordering rebased commits' '
 		git cherry-pick origin/reordered origin/reordered^ &&
 		git status >../actual
 	) &&
+	pushed=$(git -C test rev-parse --short origin/reordered) &&
 	cat >expect <<-EOF &&
 	On branch reordered
 	Your branch is ahead of ${SQ}origin/main${SQ} by 2 commits.
 
 	Your branch and ${SQ}origin/reordered${SQ} have diverged,
 	and have 3 and 2 different commits each (2 and 2 not in ${SQ}origin/main${SQ}).
+	  (use "git push --force-with-lease=reordered:$pushed" to publish your local commits)
+
+	nothing to commit, working tree clean
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'status.compareBranches after someone else rewrote the push branch' '
+	test_config -C test push.default current &&
+	test_config -C test status.compareBranches "@{upstream} @{push}" &&
+	(
+		cd test &&
+		git checkout -b rewritten origin/main &&
+		advance theirs &&
+		git push
+	) &&
+	git checkout rewritten &&
+	git commit --amend -m "theirs reworded" &&
+	git checkout - &&
+	git checkout main &&
+	advance main-rewritten &&
+	git checkout - &&
+	(
+		cd test &&
+		git pull --rebase &&
+		git status >../actual
+	) &&
+	cat >expect <<-EOF &&
+	On branch rewritten
+	Your branch is ahead of ${SQ}origin/main${SQ} by 1 commit.
+
+	Your branch and ${SQ}origin/rewritten${SQ} have diverged,
+	and have 2 and 1 different commits each (1 and 1 not in ${SQ}origin/main${SQ}).
 
 	nothing to commit, working tree clean
 	EOF
