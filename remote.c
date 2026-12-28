@@ -17,6 +17,7 @@
 #include "path.h"
 #include "commit.h"
 #include "diff.h"
+#include "patch-ids.h"
 #include "revision.h"
 #include "dir.h"
 #include "setup.h"
@@ -2342,11 +2343,12 @@ int resolve_remote_symref(struct ref *ref, struct ref *list)
  */
 
 static int stat_branch_pair(const char *branch_name, const char *base,
+			     const char *exclude,
 			     int *num_ours, int *num_theirs,
 			     enum ahead_behind_flags abf)
 {
 	struct object_id oid;
-	struct commit *ours, *theirs;
+	struct commit *ours, *theirs, *excluded = NULL;
 	struct rev_info revs;
 	struct strvec argv = STRVEC_INIT;
 
@@ -2362,6 +2364,14 @@ static int stat_branch_pair(const char *branch_name, const char *base,
 	ours = lookup_commit_reference(the_repository, &oid);
 	if (!ours)
 		return -1;
+
+	if (exclude) {
+		if (refs_read_ref(get_main_ref_store(the_repository), exclude, &oid))
+			return -1;
+		excluded = lookup_commit_reference(the_repository, &oid);
+		if (!excluded)
+			return -1;
+	}
 
 	*num_theirs = *num_ours = 0;
 
@@ -2379,6 +2389,8 @@ static int stat_branch_pair(const char *branch_name, const char *base,
 	strvec_pushf(&argv, "%s...%s",
 		     oid_to_hex(&ours->object.oid),
 		     oid_to_hex(&theirs->object.oid));
+	if (excluded)
+		strvec_pushf(&argv, "^%s", oid_to_hex(&excluded->object.oid));
 	strvec_push(&argv, "--");
 
 	repo_init_revisions(the_repository, &revs, NULL);
@@ -2400,6 +2412,8 @@ static int stat_branch_pair(const char *branch_name, const char *base,
 	/* clear object flags smudged by the above traversal */
 	clear_commit_marks(ours, ALL_REV_FLAGS);
 	clear_commit_marks(theirs, ALL_REV_FLAGS);
+	if (excluded)
+		clear_commit_marks(excluded, ALL_REV_FLAGS);
 
 	strvec_clear(&argv);
 	release_revisions(&revs);
@@ -2439,7 +2453,118 @@ int stat_tracking_info(struct branch *branch, int *num_ours, int *num_theirs,
 	if (!base)
 		return -1;
 
-	return stat_branch_pair(branch->refname, base, num_ours, num_theirs, abf);
+	return stat_branch_pair(branch->refname, base, NULL,
+				num_ours, num_theirs, abf);
+}
+
+static bool same_author_and_message(struct commit *a, struct commit *b)
+{
+	const char *buf_a = repo_get_commit_buffer(the_repository, a, NULL);
+	const char *buf_b = repo_get_commit_buffer(the_repository, b, NULL);
+	size_t len_a, len_b;
+	const char *author_a = find_commit_header(buf_a, "author", &len_a);
+	const char *author_b = find_commit_header(buf_b, "author", &len_b);
+	const char *message_a = strstr(buf_a, "\n\n");
+	const char *message_b = strstr(buf_b, "\n\n");
+	bool same = author_a && author_b && len_a == len_b &&
+		    !memcmp(author_a, author_b, len_a) &&
+		    message_a && message_b && !strcmp(message_a, message_b);
+
+	repo_unuse_commit_buffer(the_repository, a, buf_a);
+	repo_unuse_commit_buffer(the_repository, b, buf_b);
+	return same;
+}
+
+static bool same_patch(struct commit *a, struct commit *b,
+		       struct diff_options *diffopts)
+{
+	struct object_id id_a, id_b;
+
+	return !commit_patch_id(a, diffopts, &id_a, 0) &&
+	       !commit_patch_id(b, diffopts, &id_b, 0) &&
+	       oideq(&id_a, &id_b);
+}
+
+/*
+ * Do the topmost "nr" commits of both branches match one by one, in the
+ * same order, with the same changes, messages and authors?
+ */
+static bool same_commits_on_top(const char *branch_name, const char *base,
+				int nr)
+{
+	struct commit *ours = lookup_commit_reference_by_name(branch_name);
+	struct commit *theirs = lookup_commit_reference_by_name(base);
+	struct patch_ids ids;
+	bool same = true;
+
+	init_patch_ids(the_repository, &ids);
+	while (same && nr--) {
+		same = ours && theirs &&
+		       !repo_parse_commit(the_repository, ours) &&
+		       !repo_parse_commit(the_repository, theirs) &&
+		       same_author_and_message(ours, theirs) &&
+		       same_patch(ours, theirs, &ids.diffopts);
+		if (same) {
+			ours = ours->parents ? ours->parents->item : NULL;
+			theirs = theirs->parents ? theirs->parents->item : NULL;
+		}
+	}
+	free_patch_ids(&ids);
+	return same;
+}
+
+/*
+ * Count the commits that differ between branch_name and base but are not
+ * in upstream. Return false when they cannot be counted or upstream
+ * accounts for none of the ours and theirs commits. Otherwise set
+ * *rebased_cleanly when both sides hold the same commits on top of
+ * upstream.
+ */
+static bool stat_outside_upstream(const char *branch_name, const char *base,
+				  const char *upstream, int ours, int theirs,
+				  int *ours_unmerged, int *theirs_unmerged,
+				  bool *rebased_cleanly)
+{
+	if (stat_branch_pair(branch_name, base, upstream, ours_unmerged,
+			     theirs_unmerged, AHEAD_BEHIND_FULL) < 0)
+		return false;
+	if (*ours_unmerged == ours && *theirs_unmerged == theirs)
+		return false;
+	*rebased_cleanly = *ours_unmerged &&
+			   *ours_unmerged == *theirs_unmerged &&
+			   same_commits_on_top(branch_name, base,
+					       *ours_unmerged);
+	return true;
+}
+
+struct reflog_has_tip_cb_data {
+	const struct object_id *target;
+	bool found;
+};
+
+static int reflog_has_tip(const char *refname UNUSED,
+			  struct object_id *old_oid UNUSED,
+			  struct object_id *new_oid,
+			  const char *committer UNUSED,
+			  timestamp_t timestamp UNUSED,
+			  int tz UNUSED, const char *msg UNUSED,
+			  void *cb_data)
+{
+	struct reflog_has_tip_cb_data *cb = cb_data;
+
+	if (!oideq(new_oid, cb->target))
+		return 0;
+	cb->found = true;
+	return 1;
+}
+
+bool local_ref_used_to_be_at(const char *refname, const struct object_id *oid)
+{
+	struct reflog_has_tip_cb_data cb = { .target = oid };
+
+	refs_for_each_reflog_ent_reverse(get_main_ref_store(the_repository),
+					 refname, reflog_has_tip, &cb);
+	return cb.found;
 }
 
 static char *resolve_compare_branch(struct branch *branch, const char *name)
@@ -2471,6 +2596,10 @@ static void format_branch_comparison(struct strbuf *sb,
 				     const char *branch_name,
 				     const char *push_remote_name,
 				     const char *push_branch_name,
+				     const char *upstream_name,
+				     int ours_unmerged, int theirs_unmerged,
+				     bool rebased_cleanly,
+				     const struct object_id *rewritten_tip,
 				     enum ahead_behind_flags abf,
 				     unsigned flags)
 {
@@ -2516,15 +2645,45 @@ static void format_branch_comparison(struct strbuf *sb,
 					_("  (use \"git pull\" to update your local branch)\n"));
 		}
 	} else {
-		strbuf_addf(sb,
-			Q_("Your branch and '%s' have diverged,\n"
-			       "and have %d and %d different commit each, "
-			       "respectively.\n",
-			   "Your branch and '%s' have diverged,\n"
-			       "and have %d and %d different commits each, "
-			       "respectively.\n",
-			   ours + theirs),
-			branch_name, ours, theirs);
+		if (rebased_cleanly)
+			strbuf_addf(sb,
+				Q_("Your branch and '%s' have diverged,\n"
+				       "and have %d and %d different commit each "
+				       "(rebased cleanly on '%s').\n",
+				   "Your branch and '%s' have diverged,\n"
+				       "and have %d and %d different commits each "
+				       "(rebased cleanly on '%s').\n",
+				   ours + theirs),
+				branch_name, ours, theirs, upstream_name);
+		else if (upstream_name)
+			strbuf_addf(sb,
+				Q_("Your branch and '%s' have diverged,\n"
+				       "and have %d and %d different commit each "
+				       "(%d and %d not in '%s').\n",
+				   "Your branch and '%s' have diverged,\n"
+				       "and have %d and %d different commits each "
+				       "(%d and %d not in '%s').\n",
+				   ours + theirs),
+				branch_name, ours, theirs,
+				ours_unmerged, theirs_unmerged, upstream_name);
+		else
+			strbuf_addf(sb,
+				Q_("Your branch and '%s' have diverged,\n"
+				       "and have %d and %d different commit each, "
+				       "respectively.\n",
+				   "Your branch and '%s' have diverged,\n"
+				       "and have %d and %d different commits each, "
+				       "respectively.\n",
+				   ours + theirs),
+				branch_name, ours, theirs);
+		if (rewritten_tip && push_remote_name && push_branch_name &&
+		    use_push_advice && advice_enabled(ADVICE_STATUS_HINTS))
+			strbuf_addf(sb,
+				_("  (use \"git push --force-with-lease=%s:%s\" to publish your local commits)\n"),
+				push_branch_name,
+				repo_find_unique_abbrev(the_repository,
+							rewritten_tip,
+							DEFAULT_ABBREV));
 		if (use_divergence_advice && advice_enabled(ADVICE_STATUS_HINTS)) {
 			if (push_remote_name && push_branch_name)
 				strbuf_addf(sb,
@@ -2568,7 +2727,12 @@ int format_tracking_info(struct branch *branch, struct strbuf *sb,
 	for (i = 0; i < branches.nr; i++) {
 		char *full_ref;
 		char *short_ref;
+		char *upstream_name = NULL;
 		int ours, theirs, cmp;
+		int ours_unmerged = 0, theirs_unmerged = 0;
+		bool rebased_cleanly = false;
+		struct object_id pushed_tip;
+		const struct object_id *rewritten_tip = NULL;
 		int is_upstream, is_push;
 		unsigned flags = 0;
 		const char *push_remote_name = NULL;
@@ -2593,8 +2757,23 @@ int format_tracking_info(struct branch *branch, struct strbuf *sb,
 		if (is_upstream && (!push_ref || !strcmp(upstream_ref, push_ref)))
 			is_push = 1;
 
-		cmp = stat_branch_pair(branch->refname, full_ref,
+		cmp = stat_branch_pair(branch->refname, full_ref, NULL,
 				       &ours, &theirs, abf);
+
+		if (cmp > 0 && ours && theirs && upstream_ref && !is_upstream &&
+		    stat_outside_upstream(branch->refname, full_ref,
+					  upstream_ref, ours, theirs,
+					  &ours_unmerged, &theirs_unmerged,
+					  &rebased_cleanly))
+			upstream_name = refs_shorten_unambiguous_ref(
+				get_main_ref_store(the_repository),
+				upstream_ref, 0);
+
+		if (cmp > 0 && ours && theirs && is_push && !is_upstream &&
+		    !refs_read_ref(get_main_ref_store(the_repository),
+				   full_ref, &pushed_tip) &&
+		    local_ref_used_to_be_at(branch->refname, &pushed_tip))
+			rewritten_tip = &pushed_tip;
 
 		if (cmp < 0) {
 			if (is_upstream) {
@@ -2637,11 +2816,14 @@ int format_tracking_info(struct branch *branch, struct strbuf *sb,
 		}
 		format_branch_comparison(sb, !cmp, ours, theirs, short_ref,
 					 push_remote_name, push_branch_name,
-					 abf, flags);
+					 upstream_name, ours_unmerged,
+					 theirs_unmerged, rebased_cleanly,
+					 rewritten_tip, abf, flags);
 		reported = 1;
 
 		free(full_ref);
 		free(short_ref);
+		free(upstream_name);
 	}
 
 	string_list_clear(&branches, 0);

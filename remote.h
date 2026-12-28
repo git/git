@@ -304,6 +304,23 @@ struct ref *get_remote_ref(const struct ref *remote_refs, const char *name);
  */
 int remote_find_tracking(struct remote *remote, struct refspec_item *refspec);
 
+/*
+ * Return the remote-tracking ref that refname on the remote is stored
+ * at, or NULL if there is none. The caller frees the result.
+ *
+ * NEEDSWORK: this is a copy of the function that hn/fetch-refmap adds.
+ * Drop it once that topic is merged and use the one from there.
+ */
+static inline char *remote_tracking_refname(struct remote *remote,
+					    const char *refname)
+{
+	struct refspec_item query = { .src = (char *)refname };
+
+	if (remote_find_tracking(remote, &query))
+		return NULL;
+	return query.dst;
+}
+
 /**
  * struct branch holds the configuration for a branch. It can be looked up with
  * branch_get(name) for "refs/heads/{name}", or with branch_get(NULL) for HEAD.
@@ -409,6 +426,14 @@ int stat_tracking_info(struct branch *branch, int *num_ours, int *num_theirs,
 int format_tracking_info(struct branch *branch, struct strbuf *sb,
 			 enum ahead_behind_flags abf,
 			 int show_divergence_advice);
+
+/*
+ * Was "refname" ever at "oid" according to its reflog? Then a remote
+ * branch sitting at "oid" carries no work we have not seen, only
+ * commits we have since rewritten, for example with 'commit --amend'
+ * or 'rebase'.
+ */
+bool local_ref_used_to_be_at(const char *refname, const struct object_id *oid);
 
 struct ref *get_local_heads(void);
 

@@ -21,6 +21,11 @@ test_expect_success setup '
 	git clone . test &&
 	(
 		cd test &&
+		# Commit dates are hardcoded to 2005, and the reflog entries will have
+		# a matching timestamp. Maintenance may thus immediately expire
+		# reflogs if it was running.
+		git config set gc.reflogExpire never &&
+		git config set gc.reflogExpireUnreachable never &&
 		git checkout -b b1 origin &&
 		git reset --hard HEAD^ &&
 		advance d &&
@@ -523,12 +528,14 @@ test_expect_success 'status.compareBranches with diverged push branch' '
 	git -C test reset --hard upstream/main &&
 	(cd test && advance work82) &&
 	git -C test status >actual &&
+	pushed=$(git -C test rev-parse --short origin/feature8) &&
 	cat >expect <<-EOF &&
 	On branch feature8
 	Your branch is ahead of ${SQ}upstream/main${SQ} by 1 commit.
 
 	Your branch and ${SQ}origin/feature8${SQ} have diverged,
 	and have 1 and 1 different commits each, respectively.
+	  (use "git push --force-with-lease=feature8:$pushed" to publish your local commits)
 
 	nothing to commit, working tree clean
 	EOF
@@ -742,6 +749,317 @@ test_expect_success 'status.compareBranches suppresses advice when push tracking
 	Your branch is behind ${SQ}imported/imported/feature17${SQ} by 1 commit, and can be fast-forwarded.
 
 	nothing to commit, working tree clean
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'status.compareBranches counts push divergence outside upstream' '
+	test_config -C test push.default current &&
+	test_config -C test status.compareBranches "@{upstream} @{push}" &&
+	(
+		cd test &&
+		git checkout -b feature18 origin/main &&
+		advance work18 &&
+		git push
+	) &&
+	git checkout main &&
+	advance main18a &&
+	advance main18b &&
+	git checkout - &&
+	(
+		cd test &&
+		echo amended >work18 &&
+		git commit -a --amend --no-edit &&
+		git pull --rebase &&
+		git status >../actual
+	) &&
+	pushed=$(git -C test rev-parse --short origin/feature18) &&
+	cat >expect <<-EOF &&
+	On branch feature18
+	Your branch is ahead of ${SQ}origin/main${SQ} by 1 commit.
+
+	Your branch and ${SQ}origin/feature18${SQ} have diverged,
+	and have 3 and 1 different commits each (1 and 1 not in ${SQ}origin/main${SQ}).
+	  (use "git push --force-with-lease=feature18:$pushed" to publish your local commits)
+
+	nothing to commit, working tree clean
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'status.compareBranches after a clean rebase of the push branch' '
+	test_config -C test push.default current &&
+	test_config -C test status.compareBranches "@{upstream} @{push}" &&
+	(
+		cd test &&
+		git checkout -b feature19 origin/main &&
+		advance work19 &&
+		git push
+	) &&
+	git checkout main &&
+	advance main19a &&
+	advance main19b &&
+	git checkout - &&
+	(
+		cd test &&
+		git pull --rebase &&
+		git status >../actual
+	) &&
+	pushed=$(git -C test rev-parse --short origin/feature19) &&
+	cat >expect <<-EOF &&
+	On branch feature19
+	Your branch is ahead of ${SQ}origin/main${SQ} by 1 commit.
+
+	Your branch and ${SQ}origin/feature19${SQ} have diverged,
+	and have 3 and 1 different commits each (rebased cleanly on ${SQ}origin/main${SQ}).
+	  (use "git push --force-with-lease=feature19:$pushed" to publish your local commits)
+
+	nothing to commit, working tree clean
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'status.compareBranches after rewording a rebased commit' '
+	test_config -C test push.default current &&
+	test_config -C test status.compareBranches "@{upstream} @{push}" &&
+	(
+		cd test &&
+		git checkout feature19 &&
+		git commit --amend -m "work19 reworded" &&
+		git status >../actual
+	) &&
+	pushed=$(git -C test rev-parse --short origin/feature19) &&
+	cat >expect <<-EOF &&
+	On branch feature19
+	Your branch is ahead of ${SQ}origin/main${SQ} by 1 commit.
+
+	Your branch and ${SQ}origin/feature19${SQ} have diverged,
+	and have 3 and 1 different commits each (1 and 1 not in ${SQ}origin/main${SQ}).
+	  (use "git push --force-with-lease=feature19:$pushed" to publish your local commits)
+
+	nothing to commit, working tree clean
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'status.compareBranches after reordering rebased commits' '
+	test_config -C test push.default current &&
+	test_config -C test status.compareBranches "@{upstream} @{push}" &&
+	(
+		cd test &&
+		git checkout -b reordered origin/main &&
+		advance first &&
+		advance second &&
+		git push
+	) &&
+	git checkout main &&
+	advance main-reordered &&
+	git checkout - &&
+	(
+		cd test &&
+		git fetch &&
+		git reset --hard origin/main &&
+		git cherry-pick origin/reordered origin/reordered^ &&
+		git status >../actual
+	) &&
+	pushed=$(git -C test rev-parse --short origin/reordered) &&
+	cat >expect <<-EOF &&
+	On branch reordered
+	Your branch is ahead of ${SQ}origin/main${SQ} by 2 commits.
+
+	Your branch and ${SQ}origin/reordered${SQ} have diverged,
+	and have 3 and 2 different commits each (2 and 2 not in ${SQ}origin/main${SQ}).
+	  (use "git push --force-with-lease=reordered:$pushed" to publish your local commits)
+
+	nothing to commit, working tree clean
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'status.compareBranches after someone else rewrote the push branch' '
+	test_config -C test push.default current &&
+	test_config -C test status.compareBranches "@{upstream} @{push}" &&
+	(
+		cd test &&
+		git checkout -b rewritten origin/main &&
+		advance theirs &&
+		git push
+	) &&
+	git checkout rewritten &&
+	git commit --amend -m "theirs reworded" &&
+	git checkout - &&
+	git checkout main &&
+	advance main-rewritten &&
+	git checkout - &&
+	(
+		cd test &&
+		git pull --rebase &&
+		git status >../actual
+	) &&
+	cat >expect <<-EOF &&
+	On branch rewritten
+	Your branch is ahead of ${SQ}origin/main${SQ} by 1 commit.
+
+	Your branch and ${SQ}origin/rewritten${SQ} have diverged,
+	and have 2 and 1 different commits each (1 and 1 not in ${SQ}origin/main${SQ}).
+
+	nothing to commit, working tree clean
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'push to a push branch someone else updated suggests pulling from it' '
+	(
+		cd test &&
+		git checkout -b feature20 origin/main &&
+		advance work20 &&
+		git push origin feature20
+	) &&
+	git checkout feature20 &&
+	advance other20 &&
+	git checkout - &&
+	(
+		cd test &&
+		advance mine20 &&
+		git fetch &&
+		test_must_fail git push origin feature20 2>../actual
+	) &&
+	url=$(git -C test config remote.origin.url) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        feature20 -> feature20 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because ${SQ}origin/feature20${SQ} has diverged
+	hint: from your current branch. Use ${SQ}git pull origin feature20${SQ}
+	hint: to integrate the remote changes.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'push to the upstream branch' '
+	(
+		cd test &&
+		git checkout -b feature21 origin/main &&
+		advance work21 &&
+		git push -u origin feature21
+	) &&
+	git checkout feature21 &&
+	advance other21 &&
+	git checkout - &&
+	(
+		cd test &&
+		advance mine21 &&
+		git fetch &&
+		test_must_fail git push 2>../actual
+	) &&
+	url=$(git -C test config remote.origin.url) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        feature21 -> feature21 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because the tip of your current branch is behind
+	hint: its remote counterpart. If you want to integrate the remote changes,
+	hint: use ${SQ}git pull${SQ} before pushing again.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
+	EOF
+	test_cmp expect actual &&
+	(
+		cd test &&
+		git pull --rebase &&
+		git push &&
+		echo amended >mine21 &&
+		git commit -a --amend --no-edit &&
+		test_must_fail git push 2>../actual
+	) &&
+	pushed=$(git -C test rev-parse --short origin/feature21) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        feature21 -> feature21 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because ${SQ}origin/feature21${SQ} has diverged
+	hint: from your current branch. Use ${SQ}git pull origin feature21${SQ}
+	hint: to integrate the remote changes, or replace them with
+	hint: ${SQ}git push --force-with-lease=feature21:$pushed origin feature21${SQ}.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'push of another branch to the name of the current branch' '
+	(
+		cd test &&
+		git checkout -b feature22 origin/main &&
+		advance work22 &&
+		git push origin feature22 &&
+		git checkout -b other22 origin/main &&
+		advance mine22 &&
+		git checkout feature22 &&
+		test_must_fail git push origin other22:feature22 2>../actual
+	) &&
+	url=$(git -C test config remote.origin.url) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        other22 -> feature22 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because a pushed branch tip is behind its remote
+	hint: counterpart. If you want to integrate the remote changes, use ${SQ}git pull${SQ}
+	hint: before pushing again.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'push after rewriting pushed commits without the remote-tracking branch' '
+	(
+		cd test &&
+		git checkout -b feature23 origin/main &&
+		advance work23 &&
+		git push -u origin feature23 &&
+		echo amended >work23 &&
+		git commit -a --amend --no-edit &&
+		git branch -dr origin/feature23 &&
+		test_must_fail git push 2>../actual
+	) &&
+	url=$(git -C test config remote.origin.url) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        feature23 -> feature23 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because the tip of your current branch is behind
+	hint: its remote counterpart. If you want to integrate the remote changes,
+	hint: use ${SQ}git pull${SQ} before pushing again.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
+	EOF
+	test_cmp expect actual
+'
+
+test_expect_success 'push after rewriting pushed commits with a stale remote-tracking branch' '
+	(
+		cd test &&
+		git checkout -b feature24 origin/main &&
+		advance work24 &&
+		git push -u origin feature24 &&
+		advance more24 &&
+		git push
+	) &&
+	git branch -f feature24 feature24^ &&
+	(
+		cd test &&
+		git reset --hard HEAD^ &&
+		echo amended >work24 &&
+		git commit -a --amend --no-edit &&
+		test_must_fail git push 2>../actual
+	) &&
+	url=$(git -C test config remote.origin.url) &&
+	cat >expect <<-EOF &&
+	To $url
+	 ! [rejected]        feature24 -> feature24 (non-fast-forward)
+	error: failed to push some refs to ${SQ}$url${SQ}
+	hint: Updates were rejected because the tip of your current branch is behind
+	hint: its remote counterpart. If you want to integrate the remote changes,
+	hint: use ${SQ}git pull${SQ} before pushing again.
+	hint: See the ${SQ}Note about fast-forwards${SQ} in ${SQ}git push --help${SQ} for details.
 	EOF
 	test_cmp expect actual
 '
