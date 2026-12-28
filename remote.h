@@ -304,6 +304,23 @@ struct ref *get_remote_ref(const struct ref *remote_refs, const char *name);
  */
 int remote_find_tracking(struct remote *remote, struct refspec_item *refspec);
 
+/*
+ * Return the remote-tracking ref that refname on the remote is stored
+ * at, or NULL if there is none. The caller frees the result.
+ *
+ * NEEDSWORK: this is a copy of the function that hn/fetch-refmap adds.
+ * Drop it once that topic is merged and use the one from there.
+ */
+static inline char *remote_tracking_refname(struct remote *remote,
+					    const char *refname)
+{
+	struct refspec_item query = { .src = (char *)refname };
+
+	if (remote_find_tracking(remote, &query))
+		return NULL;
+	return query.dst;
+}
+
 /**
  * struct branch holds the configuration for a branch. It can be looked up with
  * branch_get(name) for "refs/heads/{name}", or with branch_get(NULL) for HEAD.
