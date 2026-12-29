@@ -137,6 +137,7 @@ static struct multi_pack_index *load_multi_pack_index_one(struct odb_source_pack
 
 	midx_map = xmmap(NULL, midx_size, PROT_READ, MAP_PRIVATE, fd, 0);
 	close(fd);
+	fd = -1;
 
 	CALLOC_ARRAY(m, 1);
 	m->data = midx_map;
