@@ -143,6 +143,7 @@ void diffcore_break(struct repository *r, int break_score)
     for (i = 0; i < q->nr; i++) {
         struct diff_filepair *p = q->queue[i];
         int score;
+		int marks = 0;
 
         if (DIFF_FILE_VALID(p->one) &&
             DIFF_FILE_VALID(p->two) &&
