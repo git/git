@@ -168,22 +168,28 @@ int have_git_dir(void)
 		|| the_repository->gitdir;
 }
 
-const char *get_git_namespace(void)
+static int git_namespace_local = 1;
+static char *git_config_namespace;
+static const char *git_namespace_override;
+
+int git_namespace_is_local(void)
 {
-	static const char *namespace;
+	return git_namespace_local;
+}
+
+void set_git_namespace_is_local(int is_local)
+{
+	git_namespace_local = is_local;
+}
+
+char *expand_git_namespace(const char *raw_namespace)
+{
 	struct strbuf buf = STRBUF_INIT;
-	const char *raw_namespace;
 	struct string_list components = STRING_LIST_INIT_DUP;
 	struct string_list_item *item;
 
-	if (namespace)
-		return namespace;
-
-	raw_namespace = getenv(GIT_NAMESPACE_ENVIRONMENT);
-	if (!raw_namespace || !*raw_namespace) {
-		namespace = "";
-		return namespace;
-	}
+	if (!raw_namespace || !*raw_namespace)
+		return xstrdup("");
 
 	strbuf_addstr(&buf, raw_namespace);
 
@@ -201,9 +207,51 @@ const char *get_git_namespace(void)
 		die(_("bad git namespace path \"%s\""), raw_namespace);
 	strbuf_addch(&buf, '/');
 
-	namespace = strbuf_detach(&buf, NULL);
+	return strbuf_detach(&buf, NULL);
+}
 
-	return namespace;
+void set_git_config_namespace(const char *raw_namespace)
+{
+	free(git_config_namespace);
+	if (raw_namespace && *raw_namespace)
+		git_config_namespace = expand_git_namespace(raw_namespace);
+	else
+		git_config_namespace = NULL;
+}
+
+const char *set_git_namespace_override(const char *expanded_namespace)
+{
+	const char *prev = git_namespace_override;
+	git_namespace_override = expanded_namespace;
+	return prev;
+}
+
+const char *get_git_namespace(void)
+{
+	static char *env_raw_cached;
+	static char *env_expanded_cached;
+	const char *raw_namespace;
+
+	if (git_namespace_override)
+		return git_namespace_override;
+
+	raw_namespace = getenv(GIT_NAMESPACE_ENVIRONMENT);
+	if (raw_namespace) {
+		if (!*raw_namespace)
+			return "";
+		if (!env_raw_cached || strcmp(env_raw_cached, raw_namespace)) {
+			free(env_raw_cached);
+			free(env_expanded_cached);
+			env_raw_cached = xstrdup(raw_namespace);
+			env_expanded_cached = expand_git_namespace(raw_namespace);
+		}
+		return env_expanded_cached;
+	}
+
+	if (git_namespace_local && git_config_namespace && *git_config_namespace)
+		return git_config_namespace;
+
+	return "";
 }
 
 const char *strip_namespace(const char *namespaced_ref)

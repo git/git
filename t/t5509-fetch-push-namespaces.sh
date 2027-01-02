@@ -27,6 +27,92 @@ test_expect_success setup '
 	git init puller
 '
 
+test_expect_success 'use a ref namespace as a local repository view' '
+	git init local &&
+	(
+		cd local &&
+		git config user.name test &&
+		git config user.email test@example.com &&
+		test_commit local &&
+		commit=$(git rev-parse HEAD) &&
+		git update-ref refs/namespaces/local/refs/heads/main HEAD &&
+		git update-ref -d refs/heads/main HEAD &&
+		env GIT_NAMESPACE=local git branch --show-current >actual &&
+		echo main >expected &&
+		test_cmp expected actual &&
+		env GIT_NAMESPACE=local git update-ref refs/heads/topic HEAD &&
+		env GIT_NAMESPACE=local git show-ref >actual &&
+		printf "%s refs/heads/main\\n%s refs/heads/topic\\n" \
+			"$commit" "$commit" >expected &&
+		test_cmp expected actual
+	)
+'
+
+test_expect_success 'gc protects refs outside the active namespace' '
+	(
+		cd local &&
+		commit=$(env GIT_NAMESPACE=local git rev-parse refs/heads/main) &&
+		tree=$(git rev-parse "$commit^{tree}") &&
+		outside=$(printf outside | git commit-tree "$tree") &&
+		git update-ref refs/heads/outside "$outside" &&
+		env GIT_NAMESPACE=local git gc --prune=now --quiet &&
+		git cat-file -e "$outside"
+	)
+'
+
+test_expect_success 'core.namespace in config.worktree isolates branches and supports pull' '
+	git init --bare ns-bare.git &&
+	git init ns-upstream &&
+	(
+		cd ns-upstream &&
+		git config user.name test &&
+		git config user.email test@example.com &&
+		test_commit base &&
+		git push ../ns-bare.git HEAD:refs/heads/main
+	) &&
+	git clone ns-upstream ns-fork-remote &&
+	(
+		cd ns-fork-remote &&
+		git config user.name test &&
+		git config user.email test@example.com &&
+		test_commit fork-commit
+	) &&
+	(
+		cd ns-upstream &&
+		test_commit upstream-commit &&
+		git push ../ns-bare.git HEAD:refs/heads/main
+	) &&
+	upstream_head=$(git -C ns-upstream rev-parse HEAD) &&
+	base_head=$(git -C ns-upstream rev-parse HEAD^) &&
+	fork_head=$(git -C ns-fork-remote rev-parse HEAD) &&
+	git -C ns-bare.git config extensions.worktreeConfig true &&
+	git -C ns-bare.git config --worktree core.bare true &&
+	git -C ns-bare.git config --unset core.bare &&
+	git -C ns-bare.git worktree add ../ns-wt-canon main &&
+	git -C ns-bare.git update-ref refs/namespaces/fork1/refs/heads/main "$base_head" &&
+	env GIT_NAMESPACE=fork1 git -C ns-bare.git worktree add ../ns-wt-fork main &&
+	git -C ns-wt-fork config --worktree core.namespace fork1 &&
+	git -C ns-wt-fork config --worktree remote.fork.url "$(pwd)/ns-fork-remote" &&
+	git -C ns-wt-fork config --worktree remote.fork.fetch "+refs/heads/*:refs/remotes/fork/*" &&
+	git -C ns-wt-fork config --worktree branch.main.remote fork &&
+	git -C ns-wt-fork config --worktree branch.main.merge refs/heads/main &&
+	echo main >expected-branch &&
+	git -C ns-wt-canon branch --show-current >actual-canon-branch &&
+	git -C ns-wt-fork branch --show-current >actual-fork-branch &&
+	test_cmp expected-branch actual-canon-branch &&
+	test_cmp expected-branch actual-fork-branch &&
+	test "$(git -C ns-wt-canon rev-parse HEAD)" = "$upstream_head" &&
+	test "$(git -C ns-wt-fork rev-parse HEAD)" = "$base_head" &&
+	git -C ns-wt-fork pull --ff-only &&
+	test "$(git -C ns-wt-fork rev-parse HEAD)" = "$fork_head" &&
+	test "$(git -C ns-wt-canon rev-parse HEAD)" = "$upstream_head" &&
+	test "$(env GIT_NAMESPACE="" git -C ns-wt-fork rev-parse refs/heads/main)" = "$upstream_head" &&
+	test_must_fail env GIT_NAMESPACE=fork1 git -C ns-bare.git worktree add ../ns-wt-fork-dup main &&
+	git -C ns-bare.git worktree list --porcelain >wt-list &&
+	test_grep "^HEAD $upstream_head$" wt-list &&
+	test_grep "^HEAD $fork_head$" wt-list
+'
+
 test_expect_success 'pushing into a repository using a ref namespace' '
 	(
 		cd original &&
